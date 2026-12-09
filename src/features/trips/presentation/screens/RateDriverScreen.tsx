@@ -16,6 +16,7 @@ import { CreateRatingData } from '../../domain/repositories/trip.repository';
 import { useTripStore } from '../store/trip.store';
 import { colors } from '../../../../config/colors';
 import { RideStackParamList } from '../../../../navigation/types';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type RateDriverScreenRouteProp = RouteProp<RideStackParamList, 'RateDriver'>;
 type RateDriverScreenNavigationProp = NativeStackNavigationProp<
@@ -111,14 +112,8 @@ export const RateDriverScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.black} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Calificar Conductor</Text>
-        <View style={styles.headerRight} />
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader title="Calificar conductor" onBack={() => navigation.goBack()} />
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         {/* Driver Info */}
@@ -220,7 +215,7 @@ export const RateDriverScreen = () => {
           Enviar Calificación
         </Button>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -228,27 +223,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F5F5',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
-  },
-  backButton: {
-    padding: 8,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.black,
-  },
-  headerRight: {
-    width: 40,
   },
   loadingContainer: {
     flex: 1,

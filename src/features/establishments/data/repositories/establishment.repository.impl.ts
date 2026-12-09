@@ -9,6 +9,7 @@ import {
 } from '../../domain/repositories/establishment.repository';
 import { EstablishmentMapper, PromotionMapper } from '../mappers/establishment.mapper';
 import { EstablishmentRow, PromotionRow } from '../models/establishment.model';
+import { sortFeaturedFirst } from '../../../../core/utils/monetization';
 
 export class EstablishmentRepositoryImpl implements IEstablishmentRepository {
   async getEstablishments(params?: GetEstablishmentsParams): Promise<Either<Failure, { establishments: Establishment[]; total: number }>> {
@@ -42,7 +43,8 @@ export class EstablishmentRepositoryImpl implements IEstablishmentRepository {
       }
 
       return right({
-        establishments,
+        // Paying businesses (featured) are shown first.
+        establishments: sortFeaturedFirst(establishments),
         total: count || 0,
       });
     } catch (error: any) {

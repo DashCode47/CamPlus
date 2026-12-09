@@ -1,0 +1,36 @@
+import notifee, { EventType } from '@notifee/react-native';
+import { navigationRef } from '../../../navigation/RootNavigator';
+import { productAnalytics } from '../../../services/product-analytics';
+import { DigestKind, NotificationRoute } from '../domain/notification-prefs';
+
+/** Opens the right screen when a CamPlus notification is tapped. */
+const openRoute = (route?: NotificationRoute) => {
+  const nav = navigationRef.current;
+  if (!nav) {return;}
+  if (route === 'events') {nav.navigate('Main', { screen: 'events' });}
+  else if (route === 'establishments') {nav.navigate('Main', { screen: 'establishments' });}
+  else if (route === 'schedule') {nav.navigate('Main', { screen: 'home', params: { screen: 'Schedule' } });}
+};
+
+const handleOpen = (data?: Record<string, unknown>) => {
+  const route = data?.route as NotificationRoute | undefined;
+  const kind = (data?.kind as DigestKind | undefined) ?? (route ? undefined : 'class');
+  productAnalytics.track('notification_opened', { kind: kind ?? 'other' });
+  // Wait for the navigator if the app was just launched by the tap.
+  const tryOpen = (attempt = 0) => {
+    if (navigationRef.current?.isReady?.()) {openRoute(route);}
+    else if (attempt < 20) {setTimeout(() => tryOpen(attempt + 1), 250);}
+  };
+  tryOpen();
+};
+
+/** Call once at startup. Returns the unsubscribe function. */
+export const registerNotificationTapHandler = () => {
+  notifee.getInitialNotification().then(initial => {
+    if (initial) {handleOpen(initial.notification.data);}
+  }).catch(() => {});
+
+  return notifee.onForegroundEvent(({ type, detail }) => {
+    if (type === EventType.PRESS) {handleOpen(detail.notification?.data);}
+  });
+};

@@ -1,4 +1,5 @@
 import { Product, ProductCategory } from '../../domain/entities/product.entity';
+import { isCurrentlyFeatured } from '../../../../core/utils/monetization';
 
 export class ProductMapper {
   static toEntity(model: any): Product {
@@ -18,8 +19,10 @@ export class ProductMapper {
       } : undefined,
       contact: model.contact,
       isActive: model.isActive,
-      createdAt: model.createdAt,
-      updatedAt: model.updatedAt,
+      isFeatured: isCurrentlyFeatured(model.isFeatured, model.featuredUntil),
+      featuredUntil: model.featuredUntil ?? null,
+      createdAt: model.created_at ?? model.createdAt,
+      updatedAt: model.updated_at ?? model.updatedAt,
     };
   }
 }

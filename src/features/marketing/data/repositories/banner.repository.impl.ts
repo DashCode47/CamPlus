@@ -6,6 +6,11 @@ import { IBannerRepository } from '../../domain/repositories/banner.repository';
 import { BannerMapper } from '../mappers/banner.mapper';
 import { BannerRow } from '../models/marketing.model';
 
+/** A sponsor banner is shown only inside its paid campaign window. */
+const isWithinCampaign = (banner: Banner, now = Date.now()) =>
+  (!banner.startsAt || new Date(banner.startsAt).getTime() <= now) &&
+  (!banner.endsAt || new Date(banner.endsAt).getTime() > now);
+
 export class BannerRepositoryImpl implements IBannerRepository {
   async getActiveBanners(): Promise<Either<Failure, Banner[]>> {
     try {
@@ -16,7 +21,11 @@ export class BannerRepositoryImpl implements IBannerRepository {
         .order('createdAt', { ascending: false });
 
       if (error) return left(new ServerFailure(error.message));
-      return right((data as unknown as BannerRow[] || []).map(BannerMapper.toEntity));
+      const banners = (data as unknown as BannerRow[] || [])
+        .map(BannerMapper.toEntity)
+        .filter(b => isWithinCampaign(b))
+        .sort((a, b) => b.priority - a.priority); // stable: keeps newest-first within a priority
+      return right(banners);
     } catch (error: any) {
       return left(new ServerFailure(error.message));
     }

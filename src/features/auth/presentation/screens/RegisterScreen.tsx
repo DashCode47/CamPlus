@@ -20,15 +20,9 @@ import { AuthStackParamList } from '../../../../navigation/types';
 import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CAREER_LIST } from '../../../../types/career.types';
+import { AVAILABLE_INTERESTS } from '../../../../config/interests';
 
 type RegisterScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Register'>;
-
-const AVAILABLE_INTERESTS = [
-    'Música', 'Videojuegos', 'Deportes', 'Cine',
-    'Tecnología', 'Conocer gente', 'Fiestas', 'Gimnasio',
-    'Comida', 'Robótica', 'Arte', 'Lectura',
-    'Fotografía', 'Viajes', 'Emprendimiento', 'Voluntariado'
-];
 
 const GENDER_OPTIONS = [
     { value: 'M', label: 'Masculino' },

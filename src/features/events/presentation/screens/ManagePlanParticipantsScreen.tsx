@@ -9,7 +9,6 @@ import {
   RefreshControl,
   Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -20,6 +19,7 @@ import { usePlanStore } from '../store/plan.store';
 import { EventStackParamList } from '../../../../navigation/types';
 import { ConfirmationModal } from '../../../../components/modals/ConfirmationModal';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type NavigationProp = NativeStackNavigationProp<EventStackParamList>;
 type ScreenRouteProp = RouteProp<EventStackParamList, 'ManagePlanParticipants'>;
@@ -155,31 +155,19 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-            <MaterialCommunityIcons name="arrow-left" size={24} color={colors.primaryDark} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Participantes</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+      <View style={styles.container}>
+        <ScreenHeader title="Participantes" onBack={() => navigation.goBack()} />
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.primaryDark} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Participantes</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Participantes" onBack={() => navigation.goBack()} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -339,7 +327,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
         message={successModal.message}
         onClose={() => setSuccessModal(prev => ({ ...prev, visible: false }))}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -347,29 +335,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F3F4F6',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-  },
-  headerSpacer: {
-    width: 40,
   },
   scrollContent: {
     paddingHorizontal: 20,

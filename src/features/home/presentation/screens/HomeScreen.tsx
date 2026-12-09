@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   SafeAreaView,
   StatusBar,
   Image,
+  Linking,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,19 +19,39 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { globalStyles } from '../../../../config/globalStyles';
 import { navigationRef } from '../../../../navigation/RootNavigator';
 import { BENEFIT_DETAILS, BENEFIT_STACK } from '../../../../config/constants';
-import { HorizontalIcon } from '../../../../assets/svg/HorizontalIcon';
 import useHome from '../hooks/useHome';
-import { EstablishmentCard } from '../../../establishments/presentation/components/EstablishmentCard';
 import EstablishmentModal from '../../../establishments/presentation/components/EstablishmentModal';
 import { HomeSkeletonLoader } from '../components/HomeSkeletonLoader';
 import { Establishment, Promotion } from '../../../establishments/domain/entities/establishment.entity';
+import { Banner } from '../../../marketing/domain/entities/banner.entity';
+import { analytics } from '../../../../services/analytics.service';
+import { productAnalytics } from '../../../../services/product-analytics';
+import { useDigestScheduler } from '../../../notifications/presentation/hooks/useDigestScheduler';
+import { MyDayCard } from '../../../schedule/presentation/components/MyDayCard';
+import { useScheduleStore } from '../../../schedule/presentation/store/schedule.store';
+import { todayHeadline } from '../../../schedule/utils/schedule.utils';
+import { isSetupDone } from '../../../onboarding/utils/setup-storage';
 
 type NavigationProp = NativeStackNavigationProp<HomeStackParamList>;
+
+const BANNER_WIDTH = 220;
+const MAX_BENEFITS = 8;
+
+const SectionHeader: React.FC<{ title: string; action?: string; onAction?: () => void }> = ({ title, action, onAction }) => (
+  <View style={styles.sectionHeader}>
+    <Text style={styles.sectionTitle}>{title}</Text>
+    {action && onAction ? (
+      <TouchableOpacity onPress={onAction} hitSlop={8} style={styles.sectionAction}>
+        <Text style={styles.sectionActionText}>{action}</Text>
+        <MaterialCommunityIcons name="chevron-right" size={18} color={colors.primary} />
+      </TouchableOpacity>
+    ) : null}
+  </View>
+);
 
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
-  const [promotionsWithEstablishments, setPromotionsWithEstablishments] = useState<Array<{ promotion: Promotion; establishment: Establishment }>>([]);
 
   const {
     profile,
@@ -43,6 +64,8 @@ export const HomeScreen: React.FC = () => {
     bannersLoading,
   } = useHome();
 
+  useDigestScheduler();
+
   const [showEstablishmentModal, setShowEstablishmentModal] = useState(false);
   const [selectedEstablishment, setSelectedEstablishment] = useState<Establishment | null>(null);
 
@@ -52,17 +75,76 @@ export const HomeScreen: React.FC = () => {
     fetchActiveBanners();
   }, []);
 
+  // First login on this device: show "Configura tu CamPlus" once.
   useEffect(() => {
-    if (establishments.length > 0) {
-      const promotionsData: Array<{ promotion: Promotion; establishment: Establishment }> = [];
-      establishments.forEach(establishment => {
-        (establishment.promotions || []).filter(p => p.isActive).forEach(promotion => {
-          promotionsData.push({ promotion, establishment });
-        });
+    if (!profile?.id) {return;}
+    let active = true;
+    isSetupDone(profile.id).then(done => {
+      if (active && !done) {navigationRef.current?.navigate('Setup');}
+    });
+    return () => {
+      active = false;
+    };
+  }, [profile?.id]);
+
+  useEffect(() => {
+    analytics.trackImpressions('BANNER', banners.map(b => b.id));
+  }, [banners]);
+
+  // Featured (paid) first, then those with an active promotion.
+  const benefitItems = useMemo(
+    () =>
+      establishments
+        .map(establishment => ({
+          establishment,
+          promotion: (establishment.promotions || []).find(p => p.isActive),
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.establishment.isFeatured) - Number(a.establishment.isFeatured) ||
+            Number(!!b.promotion) - Number(!!a.promotion),
+        )
+        .slice(0, MAX_BENEFITS),
+    [establishments],
+  );
+
+  useEffect(() => {
+    analytics.trackImpressions('ESTABLISHMENT', benefitItems.map(i => i.establishment.id));
+  }, [benefitItems]);
+
+  const openTab = (tab: string) => () => navigation.getParent()?.navigate(tab as never);
+
+  const openEstablishment = (establishment: Establishment, promotion?: Promotion) => {
+    analytics.trackClick('ESTABLISHMENT', establishment.id);
+    if (promotion) {
+      navigationRef.current?.navigate(BENEFIT_STACK, {
+        screen: BENEFIT_DETAILS,
+        params: { data: { promotion, establishment } },
       });
-      setPromotionsWithEstablishments(promotionsData.slice(0, 10));
+    } else {
+      setSelectedEstablishment(establishment);
+      setShowEstablishmentModal(true);
     }
-  }, [establishments]);
+  };
+
+  const firstName = (profile?.name || 'estudiante').split(' ')[0];
+  const scheduleClasses = useScheduleStore(state => state.classes);
+  const headline = todayHeadline(scheduleClasses);
+
+  const shortcuts: Array<{ label: string; icon: string; color: string; tint: string; onPress: () => void }> = [
+    { label: 'Horario', icon: 'calendar-clock', color: colors.primary, tint: `${colors.primary}14`, onPress: () => navigation.navigate('Schedule') },
+    { label: 'Empleos', icon: 'briefcase-outline', color: '#2F6FDE', tint: '#2F6FDE14', onPress: () => navigation.navigate('Jobs') },
+    { label: 'Beneficios', icon: 'ticket-percent-outline', color: '#D98E04', tint: `${colors.accent}26`, onPress: openTab('establishments') },
+    { label: 'Eventos', icon: 'party-popper', color: '#8E44AD', tint: '#8E44AD14', onPress: openTab('events') },
+    { label: 'Confesiones', icon: 'incognito', color: '#C0392B', tint: '#C0392B14', onPress: () => navigation.navigate('Confessions') },
+  ];
+
+  const handleBannerPress = (banner: Banner) => {
+    analytics.trackClick('BANNER', banner.id);
+    if (banner.linkUrl) {
+      Linking.openURL(banner.linkUrl).catch(() => {});
+    }
+  };
 
   if (establishmentsLoading || bannersLoading) {
     return (
@@ -87,10 +169,7 @@ export const HomeScreen: React.FC = () => {
           style={styles.profileButton}
           onPress={() => navigation.navigate('Profile')}>
           {profile?.avatarUrl ? (
-            <Image
-              source={{ uri: profile.avatarUrl }}
-              style={styles.profileAvatar}
-            />
+            <Image source={{ uri: profile.avatarUrl }} style={styles.profileAvatar} />
           ) : (
             <View style={styles.profileAvatarPlaceholder}>
               <MaterialCommunityIcons name="account" size={24} color={colors.primary} />
@@ -98,145 +177,146 @@ export const HomeScreen: React.FC = () => {
           )}
         </TouchableOpacity>
 
-        <View style={styles.logoContainer}>
-          <HorizontalIcon width={120} height={20} />
+        <View style={styles.greeting}>
+          <Text style={styles.greetingTitle} numberOfLines={1}>
+            Hola, {firstName}
+          </Text>
+          <Text style={[styles.greetingSubtitle, headline && styles.greetingHeadline]} numberOfLines={1}>
+            {headline || profile?.career || 'Estudiante'}
+          </Text>
         </View>
 
-        <TouchableOpacity style={styles.notificationButton}>
-          <MaterialCommunityIcons name="bell" size={24} color={colors.white} />
-          <View style={styles.notificationDot} />
+        <TouchableOpacity
+          style={styles.notificationButton}
+          onPress={() => navigation.navigate('NotificationSettings')}
+          accessibilityLabel="Notificaciones">
+          <MaterialCommunityIcons name="bell-outline" size={22} color={colors.primaryDark} />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={{
+          paddingTop: 8,
           paddingBottom: globalStyles.getBottomSafeArea(insets) + 20,
         }}
         showsVerticalScrollIndicator={false}>
 
-        <View style={styles.welcomeSection}>
-          <Text style={styles.welcomeTitle}>
-            Bienvenido, {profile?.name || 'Usuario'}
-          </Text>
-          <Text style={styles.welcomeSubtitle}>
-            {profile?.career || 'Estudiante'}
-          </Text>
+        {/* 1. Lo de hoy: razón diaria para abrir la app */}
+        <MyDayCard
+          onOpenSchedule={() => {
+            productAnalytics.track('my_day_open_schedule');
+            navigation.navigate('Schedule');
+          }}
+          onOpenEvents={openTab('events')}
+        />
+
+        {/* 2. Accesos rápidos */}
+        <View style={styles.shortcuts}>
+          {shortcuts.map(item => (
+            <TouchableOpacity
+              key={item.label}
+              style={styles.shortcut}
+              activeOpacity={0.8}
+              onPress={() => {
+                productAnalytics.track('home_shortcut', { shortcut: item.label.toLowerCase() });
+                item.onPress();
+              }}>
+              <View style={[styles.shortcutIcon, { backgroundColor: item.tint }]}>
+                <MaterialCommunityIcons name={item.icon} size={24} color={item.color} />
+              </View>
+              <Text style={styles.shortcutLabel} numberOfLines={1}>{item.label}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
+        {/* 3. Destacados (patrocinados) */}
         {banners.length > 0 && (
-          <View style={styles.bannerSection}>
+          <View style={styles.block}>
+            <SectionHeader title="Destacados" />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.bannerScrollContent}
-              snapToInterval={296}
-              decelerationRate="fast"
-            >
-              {banners.map((banner) => (
+              contentContainerStyle={styles.hScroll}
+              snapToInterval={BANNER_WIDTH + 12}
+              decelerationRate="fast">
+              {banners.map(banner => (
                 <TouchableOpacity
                   key={banner.id}
                   style={styles.bannerCard}
                   activeOpacity={0.9}
-                >
+                  onPress={() => handleBannerPress(banner)}>
                   {banner.imageUrl ? (
-                    <Image
-                      source={{ uri: banner.imageUrl }}
-                      style={styles.bannerCardImage}
-                      resizeMode="cover"
-                    />
+                    <Image source={{ uri: banner.imageUrl }} style={styles.fill} resizeMode="cover" />
                   ) : (
-                    <View style={[styles.bannerCardImage, styles.bannerCardImagePlaceholder]}>
-                      <MaterialCommunityIcons name="image" size={48} color="rgba(255,255,255,0.5)" />
+                    <View style={[styles.fill, styles.bannerPlaceholder]}>
+                      <MaterialCommunityIcons name="image" size={40} color="rgba(255,255,255,0.5)" />
                     </View>
                   )}
-                  <View style={styles.bannerCardGradient} />
-                  {/* <View style={styles.bannerCardContent}>
-                    <Text style={styles.bannerCardTitle} numberOfLines={2}>
-                      {banner.title}
-                    </Text>
-                    {banner.description ? (
-                      <Text style={styles.bannerCardDescription} numberOfLines={2}>
-                        {banner.description}
-                      </Text>
-                    ) : null}
-                  </View> */}
+                  {banner.sponsorName ? (
+                    <View style={styles.sponsorTag}>
+                      <Text style={styles.sponsorTagText} numberOfLines={1}>Patrocinado · {banner.sponsorName}</Text>
+                    </View>
+                  ) : null}
                 </TouchableOpacity>
               ))}
             </ScrollView>
           </View>
         )}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Establecimientos</Text>
-        </View>
-        <View style={styles.establishmentsList}>
-          {establishments.length > 0 ? (
-            establishments.map((establishment) => (
-              <EstablishmentCard
-                key={establishment.id}
-                establishment={establishment}
-                onPress={() => {
-                  const firstPromotion = (establishment.promotions || []).find(p => p.isActive);
-                  if (firstPromotion) {
-                    navigationRef.current?.navigate(BENEFIT_STACK, {
-                      screen: BENEFIT_DETAILS,
-                      params: { data: { promotion: firstPromotion, establishment } },
-                    });
-                  } else {
-                    setSelectedEstablishment(establishment);
-                    setShowEstablishmentModal(true);
-                  }
-                }}
-              />
-            ))
-          ) : (
-            <View style={styles.emptyState}>
-              <MaterialCommunityIcons name="store-off" size={48} color="#ccc" />
-              <Text style={styles.emptyStateText}>No hay establecimientos disponibles</Text>
-            </View>
-          )}
-        </View>
-
-        {promotionsWithEstablishments.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Beneficios activos</Text>
+        {/* 4. Beneficios: un solo carrusel (antes: lista completa + chips) */}
+        <View style={styles.block}>
+          <SectionHeader title="Beneficios para ti" action="Ver todos" onAction={openTab('establishments')} />
+          {benefitItems.length > 0 ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.promotionsChipsContainer}>
-              {promotionsWithEstablishments.map((item) => (
+              contentContainerStyle={styles.hScroll}>
+              {benefitItems.map(({ establishment, promotion }) => (
                 <TouchableOpacity
-                  key={`${item.establishment.id}-${item.promotion.id}`}
-                  style={styles.promotionChipContainer}
-                  onPress={() =>
-                    navigationRef.current?.navigate(BENEFIT_STACK, {
-                      screen: BENEFIT_DETAILS,
-                      params: { data: { promotion: item.promotion, establishment: item.establishment } },
-                    })
-                  }
-                  activeOpacity={0.7}>
-                  <View style={styles.promotionChipCircle}>
-                    {item.establishment.imageUrl ? (
+                  key={establishment.id}
+                  style={[styles.benefitCard, establishment.isFeatured && styles.benefitCardFeatured]}
+                  activeOpacity={0.85}
+                  onPress={() => openEstablishment(establishment, promotion)}>
+                  <View style={styles.benefitImageWrap}>
+                    {promotion?.imageUrl || establishment.imageUrl ? (
                       <Image
-                        source={{ uri: item.establishment.imageUrl }}
-                        style={styles.promotionChipImage}
+                        source={{ uri: promotion?.imageUrl || establishment.imageUrl }}
+                        style={styles.fill}
                         resizeMode="cover"
                       />
                     ) : (
-                      <View style={styles.promotionChipPlaceholder}>
-                        <MaterialCommunityIcons name="store" size={24} color={colors.primary} />
+                      <View style={[styles.fill, styles.benefitPlaceholder]}>
+                        <MaterialCommunityIcons name="store" size={28} color={colors.primary} />
                       </View>
                     )}
+                    {promotion?.discount ? (
+                      <View style={styles.discountTag}>
+                        <Text style={styles.discountText}>-{promotion.discount}%</Text>
+                      </View>
+                    ) : null}
+                    {establishment.isFeatured ? (
+                      <View style={styles.featuredTag}>
+                        <Text style={styles.featuredText}>★ Destacado</Text>
+                      </View>
+                    ) : null}
                   </View>
-                  <Text style={styles.promotionChipText} numberOfLines={2}>
-                    {item.promotion.title || item.establishment.name}
-                  </Text>
+                  <View style={styles.benefitBody}>
+                    <Text style={styles.benefitName} numberOfLines={1}>{establishment.name}</Text>
+                    <Text style={styles.benefitPromo} numberOfLines={2}>
+                      {promotion?.title || establishment.description || establishment.address || 'Ver establecimiento'}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               ))}
             </ScrollView>
-          </View>
-        )}
+          ) : (
+            <View style={styles.emptyState}>
+              <MaterialCommunityIcons name="store-off" size={40} color="#ccc" />
+              <Text style={styles.emptyStateText}>Aún no hay beneficios disponibles</Text>
+            </View>
+          )}
+        </View>
       </ScrollView>
 
       {selectedEstablishment && (
@@ -254,224 +334,85 @@ export const HomeScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6f8f7',
-    paddingTop: 20,
-  },
-  bgBlobContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 500,
-    overflow: 'hidden',
-    zIndex: 0,
-  },
+  container: { flex: 1, backgroundColor: '#f6f8f7', paddingTop: 20 },
+  fill: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  bgBlobContainer: { position: 'absolute', top: 0, left: 0, right: 0, height: 420, overflow: 'hidden', zIndex: 0 },
   bgBlobPrimary: {
-    position: 'absolute',
-    top: -80,
-    left: -80,
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: `${colors.primary}1A`,
+    position: 'absolute', top: -100, left: -100, width: 300, height: 300, borderRadius: 150,
+    backgroundColor: `${colors.primary}12`,
   },
   bgBlobAccent: {
-    position: 'absolute',
-    top: 40,
-    right: -80,
-    width: 288,
-    height: 288,
-    borderRadius: 144,
-    backgroundColor: `${colors.accent}33`,
+    position: 'absolute', top: -40, right: -100, width: 260, height: 260, borderRadius: 130,
+    backgroundColor: `${colors.accent}26`,
   },
+
   topNavBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: 'transparent',
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 20, paddingVertical: 12,
   },
-  profileButton: {
-    width: 40,
-    height: 40,
-  },
-  profileAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
+  profileButton: { width: 44, height: 44 },
+  profileAvatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.white },
   profileAvatarPlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F0F0F0',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
+    width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white,
+    justifyContent: 'center', alignItems: 'center',
   },
-  logoContainer: {
-    flex: 1,
-    alignItems: 'center',
-  },
+  greeting: { flex: 1 },
+  greetingTitle: { fontSize: 22, fontWeight: '800', color: colors.primaryDark },
+  greetingSubtitle: { fontSize: 13, color: '#6B6F6C', marginTop: 1 },
+  greetingHeadline: { color: colors.primary, fontWeight: '600' },
   notificationButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
+    width: 44, height: 44, borderRadius: 14, backgroundColor: colors.white,
+    justifyContent: 'center', alignItems: 'center',
+    shadowColor: colors.primaryDark, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 1,
   },
-  notificationDot: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
+  scrollView: { flex: 1 },
+
+  shortcuts: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 28 },
+  shortcut: { alignItems: 'center', width: 70 },
+  shortcutIcon: { width: 56, height: 56, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginBottom: 6 },
+  shortcutLabel: { fontSize: 11, fontWeight: '600', color: colors.primaryDark },
+
+  block: { marginBottom: 28 },
+  sectionHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 20, marginBottom: 12,
   },
-  scrollView: {
-    flex: 1,
-  },
-  welcomeSection: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
-  welcomeTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginBottom: 4,
-  },
-  welcomeSubtitle: {
-    fontSize: 16,
-    color: '#666',
-    fontWeight: '400',
-  },
-  section: {
-    paddingHorizontal: 20,
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginBottom: 16,
-  },
-  promotionsChipsContainer: {
-    flexDirection: 'row',
-    gap: 16,
-    paddingRight: 20,
-  },
-  promotionChipContainer: {
-    alignItems: 'center',
-    width: 80,
-  },
-  promotionChipCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    marginBottom: 8,
-    borderWidth: 2,
-    borderColor: colors.primary,
-  },
-  promotionChipImage: {
-    width: '100%',
-    height: '100%',
-  },
-  promotionChipPlaceholder: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
-  },
-  promotionChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.primaryDark,
-    textAlign: 'center',
-    lineHeight: 14,
-  },
-  establishmentsList: {
-    paddingHorizontal: 20,
-    gap: 12,
-    marginBottom: 24,
-  },
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-  },
-  emptyStateText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#999',
-  },
-  bannerSection: {
-    marginBottom: 24,
-    paddingVertical: 4,
-  },
-  bannerScrollContent: {
-    paddingHorizontal: 20,
-    gap: 16,
-  },
+  sectionTitle: { fontSize: 19, fontWeight: '800', color: colors.primaryDark },
+  sectionAction: { flexDirection: 'row', alignItems: 'center' },
+  sectionActionText: { fontSize: 14, fontWeight: '600', color: colors.primary },
+  hScroll: { paddingHorizontal: 20, gap: 12 },
+
   bannerCard: {
-    width: 280,
-    height: 340,
-    borderRadius: 20,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 5,
+    width: BANNER_WIDTH, height: 270, borderRadius: 20, overflow: 'hidden', backgroundColor: '#e8ece9',
   },
-  bannerCardImage: {
-    ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '100%',
+  bannerPlaceholder: { backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center' },
+  sponsorTag: {
+    position: 'absolute', top: 10, left: 10, right: 10, alignSelf: 'flex-start',
+    backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3,
   },
-  bannerCardImagePlaceholder: {
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
+  sponsorTagText: { color: colors.white, fontSize: 10, fontWeight: '600' },
+
+  benefitCard: {
+    width: 168, backgroundColor: colors.white, borderRadius: 18, overflow: 'hidden',
+    borderWidth: 1, borderColor: '#EDF0EE',
   },
-  bannerCardGradient: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.primary,
-    opacity: 0.1,
+  benefitCardFeatured: { borderColor: colors.accent, borderWidth: 2 },
+  benefitImageWrap: { height: 104, backgroundColor: '#F1F4F2' },
+  benefitPlaceholder: { justifyContent: 'center', alignItems: 'center' },
+  discountTag: {
+    position: 'absolute', bottom: 8, left: 8, backgroundColor: colors.primary,
+    borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2,
   },
-  bannerCardContent: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 20,
+  discountText: { color: colors.white, fontSize: 12, fontWeight: '800' },
+  featuredTag: {
+    position: 'absolute', top: 8, left: 8, backgroundColor: colors.accent,
+    borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2,
   },
-  bannerCardTitle: {
-    fontSize: 21,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 4,
-    lineHeight: 26,
-  },
-  bannerCardDescription: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.8)',
-    lineHeight: 20,
-  },
+  featuredText: { color: colors.primaryDark, fontSize: 10, fontWeight: '800' },
+  benefitBody: { padding: 12, gap: 2 },
+  benefitName: { fontSize: 14, fontWeight: '700', color: colors.primaryDark },
+  benefitPromo: { fontSize: 12, color: '#6B6F6C', lineHeight: 16 },
+
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
+  emptyStateText: { marginTop: 12, fontSize: 14, color: '#999' },
 });

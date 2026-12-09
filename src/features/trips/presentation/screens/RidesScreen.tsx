@@ -4,7 +4,7 @@ import {
   View,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
+
   TouchableOpacity,
   Text,
   TextInput,
@@ -24,6 +24,7 @@ import { useTripStore } from '../store/trip.store';
 import { globalStyles, FONT_FAMILY } from '../../../../config/globalStyles';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
 
 type RidesScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'RidesList'>;
 
@@ -302,21 +303,17 @@ export const RidesScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        {/* <TouchableOpacity
-          style={styles.headerBackButton}
-          onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.primary} />
-        </TouchableOpacity> */}
-        <View style={styles.headerTitleRow}>
-          <Text style={styles.headerTitle}>Viajes Compartidos</Text>
-          <TouchableOpacity onPress={() => setInfoModalVisible(true)} style={styles.infoButton}>
-            <MaterialCommunityIcons name="shield-check" size={20} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
-        <View style={styles.headerSpacer} />
+    <View style={styles.container}>
+      <ScreenHeader
+        title="Viajes Compartidos"
+        right={
+          <HeaderButton
+            icon="shield-check"
+            accessibilityLabel="Plataforma 100% estudiantil"
+            onPress={() => setInfoModalVisible(true)}
+          />
+        }
+      />
 
         <Modal
           visible={infoModalVisible}
@@ -340,7 +337,6 @@ export const RidesScreen = () => {
             </View>
           </TouchableOpacity>
         </Modal>
-      </View>
 
       <ScrollView
         style={styles.scrollView}
@@ -663,7 +659,7 @@ export const RidesScreen = () => {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -674,46 +670,6 @@ const styles = StyleSheet.create({
   },
 
   // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 8,
-  },
-  headerBackButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.white,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  headerTitleRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primary,
-    textAlign: 'center',
-  },
-  infoButton: {
-    padding: 2,
-  },
-  headerSpacer: {
-    width: 40,
-  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

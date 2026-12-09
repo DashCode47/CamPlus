@@ -9,6 +9,7 @@ import { GetCurrentUserUseCase } from '../../domain/usecases/get_current_user.us
 import { UpdateProfileUseCase } from '../../domain/usecases/update_profile.usecase';
 import { UpdateAvatarUseCase } from '../../domain/usecases/update_avatar.usecase';
 import { NoParams } from '../../../../core/usecase/usecase';
+import { resetUserState } from '../../../../core/session/reset-user-state';
 
 const repository = new AuthRepositoryImpl();
 const loginUseCase = new LoginUseCase(repository);
@@ -32,6 +33,8 @@ interface AuthStore {
   clearError: () => void;
 }
 
+import { productAnalytics } from '../../../../services/product-analytics';
+
 export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   isLoading: false,
@@ -42,6 +45,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     const result = await loginUseCase.execute(data);
     if (result.isRight()) {
       set({ user: result.value, isLoading: false });
+      productAnalytics.identify(result.value);
+      productAnalytics.login();
     } else {
       set({ error: result.value.message, isLoading: false });
       throw new Error(result.value.message);
@@ -53,6 +58,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     const result = await registerUseCase.execute(data);
     if (result.isRight()) {
       set({ user: result.value, isLoading: false });
+      productAnalytics.identify(result.value);
+      productAnalytics.signUp();
     } else {
       set({ error: result.value.message, isLoading: false });
       throw new Error(result.value.message);
@@ -63,6 +70,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     set({ isLoading: true, error: null });
     const result = await logoutUseCase.execute(new NoParams());
     if (result.isRight()) {
+      resetUserState();
       set({ user: null, isLoading: false });
     } else {
       set({ error: result.value.message, isLoading: false });
@@ -74,6 +82,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     const result = await getCurrentUserUseCase.execute(new NoParams());
     if (result.isRight()) {
       set({ user: result.value, isLoading: false });
+      productAnalytics.identify(result.value);
     } else {
       set({ error: result.value.message, isLoading: false });
     }
@@ -84,6 +93,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     const result = await updateProfileUseCase.execute(data);
     if (result.isRight()) {
       set({ user: result.value, isLoading: false });
+      productAnalytics.identify(result.value);
     } else {
       set({ error: result.value.message, isLoading: false });
       throw new Error(result.value.message);

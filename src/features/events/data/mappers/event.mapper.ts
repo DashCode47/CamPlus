@@ -18,6 +18,8 @@ export class EventMapper {
       price: Number(row.precio) ?? 0,
       creatorId: row.creado_por,
       imageUrl: row.imagen,
+      isFeatured: !!row.is_featured,
+      ticketUrl: row.ticket_url ?? null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       attendeesCount,

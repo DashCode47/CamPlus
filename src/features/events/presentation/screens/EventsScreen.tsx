@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  SafeAreaView,
   StatusBar,
   ActivityIndicator,
   RefreshControl,
@@ -27,6 +26,7 @@ import { EventStackParamList } from '../../../../navigation/types';
 import { PlansTab } from '../components/PlansTab';
 import { PlanDetailSheet } from '../components/PlanDetailSheet';
 import { usePlanStore } from '../store/plan.store';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type EventsScreenNavigationProp = NativeStackNavigationProp<EventStackParamList, 'EventsList'>;
 
@@ -80,7 +80,8 @@ export const EventsScreen = () => {
     const now = new Date();
     return events
       .filter(event => new Date(event.startTime) >= now)
-      .sort((a, b) => b.attendeesCount - a.attendeesCount)
+      // Destacados (pagados) primero, luego por asistentes
+      .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.attendeesCount - a.attendeesCount)
       .slice(0, 5);
   }, [events]);
 
@@ -275,7 +276,7 @@ export const EventsScreen = () => {
             style={styles.featuredGradient}
           />
           {/* Badge */}
-          {index === 0 && (
+          {item.isFeatured && (
             <View style={styles.featuredBadge}>
               <Text style={styles.featuredBadgeText}>DESTACADO</Text>
             </View>
@@ -408,13 +409,10 @@ export const EventsScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#F6F8F7" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Eventos y Planes</Text>
-      </View>
+      <ScreenHeader title="Eventos y Planes" />
 
       {/* Tabs */}
       <View style={styles.tabsContainer}>
@@ -558,7 +556,7 @@ export const EventsScreen = () => {
           navigation.navigate('PlanComments', { planId: id, planTitle: title });
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -569,64 +567,6 @@ const styles = StyleSheet.create({
   },
 
   // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 12,
-    backgroundColor: 'rgba(246, 248, 247, 0.9)',
-  },
-  headerLeft: {
-    width: 40,
-  },
-  logoContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-    transform: [{ rotate: '-6deg' }],
-  },
-  logoText: {
-    fontSize: 20,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.white,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primary,
-    flex: 1,
-    textAlign: 'center',
-    letterSpacing: -0.5,
-  },
-  headerRight: {
-    width: 40,
-    alignItems: 'flex-end',
-  },
-  notificationButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.white,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: `${colors.primary}1A`,
-  },
 
   // Scroll
   scrollView: {
@@ -668,11 +608,11 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   featuredCardInner: {
+    shadowOffset: { width: 0, height: 8 },
     width: '100%',
     aspectRatio: 4 / 5,
     overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.15,
     shadowRadius: 16,
     elevation: 8,
@@ -780,15 +720,16 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   calendarDaySelected: {
+    shadowOffset: { width: 0, height: 4 },
     backgroundColor: colors.primary,
     borderColor: colors.primary,
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
   },
   calendarDayToday: {
+    shadowOffset: { width: 0, height: 8 },
     minWidth: 64,
     height: 84,
     backgroundColor: colors.primary,
@@ -799,7 +740,6 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     transform: [{ translateY: -4 }],
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4,
     shadowRadius: 12,
     elevation: 8,
@@ -842,11 +782,11 @@ const styles = StyleSheet.create({
 
   // Event Card
   eventCard: {
+    shadowOffset: { width: 0, height: 2 },
     backgroundColor: colors.white,
     borderRadius: 16,
     padding: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
     elevation: 2,
@@ -990,6 +930,7 @@ const styles = StyleSheet.create({
 
   // FAB
   fab: {
+    shadowOffset: { width: 0, height: 8 },
     position: 'absolute',
     bottom: globalStyles.bottomNavigatorHeight + 24,
     right: 24,
@@ -1000,7 +941,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4,
     shadowRadius: 16,
     elevation: 8,
@@ -1013,12 +953,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(246, 248, 247, 0.95)',
   },
   tabsWrapper: {
+    shadowOffset: { width: 0, height: 2 },
     backgroundColor: colors.white,
     padding: 4,
     borderRadius: 100,
     flexDirection: 'row',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 4,
     elevation: 2,
@@ -1035,9 +975,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   tabActive: {
+    shadowOffset: { width: 0, height: 4 },
     backgroundColor: colors.primary,
     shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,

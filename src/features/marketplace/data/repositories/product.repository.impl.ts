@@ -2,6 +2,10 @@ import { supabase } from '../../../../lib/supabase';
 import { Product, ProductCategory } from '../../domain/entities/product.entity';
 import { IProductRepository } from '../../domain/repositories/product.repository';
 import { ProductMapper } from '../mappers/product.mapper';
+import { sortFeaturedFirst } from '../../../../core/utils/monetization';
+
+// The table is `products` (timestamps are created_at / updated_at).
+const PRODUCTS_TABLE = 'products';
 
 export class ProductRepositoryImpl implements IProductRepository {
   async getProducts(params?: { category?: ProductCategory; search?: string; page?: number; limit?: number }) {
@@ -11,10 +15,10 @@ export class ProductRepositoryImpl implements IProductRepository {
     const to = from + limit - 1;
 
     let query = supabase
-      .from('Product')
+      .from(PRODUCTS_TABLE)
       .select('*, author:profiles!authorId(id, full_name, avatar_url)', { count: 'exact' })
       .eq('isActive', true)
-      .order('createdAt', { ascending: false })
+      .order('created_at', { ascending: false })
       .range(from, to);
 
     if (params?.category) {
@@ -42,14 +46,15 @@ export class ProductRepositoryImpl implements IProductRepository {
     });
 
     return {
-      products,
+      // Paid (featured) listings appear first; works before and after the monetization migration.
+      products: sortFeaturedFirst(products),
       total: count || 0,
     };
   }
 
   async getProductById(id: string): Promise<Product | null> {
     const { data, error } = await supabase
-      .from('Product')
+      .from(PRODUCTS_TABLE)
       .select('*, author:profiles!authorId(id, full_name, avatar_url)')
       .eq('id', id)
       .single();
@@ -71,7 +76,7 @@ export class ProductRepositoryImpl implements IProductRepository {
   async createProduct(data: { title: string; description: string; price: number; category: ProductCategory; imageUrls?: string[]; contact?: string; authorId: string }): Promise<Product> {
     const urls = data.imageUrls ?? [];
     const { data: product, error } = await supabase
-      .from('Product')
+      .from(PRODUCTS_TABLE)
       .insert({
         title: data.title,
         description: data.description,
@@ -93,13 +98,20 @@ export class ProductRepositoryImpl implements IProductRepository {
 
   async updateProduct(id: string, data: Partial<Product>): Promise<Product> {
     const { data: product, error } = await supabase
-      .from('Product')
+      .from(PRODUCTS_TABLE)
       .update({
-        ...data,
-        updatedAt: new Date().toISOString(),
+        title: data.title,
+        description: data.description,
+        price: data.price,
+        category: data.category,
+        imageUrl: data.imageUrl,
+        imageUrls: data.imageUrls,
+        contact: data.contact,
+        isActive: data.isActive,
+        updated_at: new Date().toISOString(),
       })
       .eq('id', id)
-      .select('*, author:User(id, name, profiles(avatar_url))')
+      .select('*, author:profiles!authorId(id, full_name, avatar_url)')
       .single();
 
     if (error) throw error;
@@ -109,7 +121,7 @@ export class ProductRepositoryImpl implements IProductRepository {
 
   async deleteProduct(id: string): Promise<void> {
     const { error } = await supabase
-      .from('Product')
+      .from(PRODUCTS_TABLE)
       .update({ isActive: false })
       .eq('id', id);
 

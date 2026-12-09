@@ -14,6 +14,10 @@ import { EstablishmentsScreen } from '../features/establishments/presentation/sc
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
+/** Gap between the tab bar and the bottom edge: safe area minus this, never below the minimum. */
+const NAVBAR_LIFT = 16;
+const NAVBAR_MIN_BOTTOM = 12;
+
 export const MainTabNavigator = () => {
     const insets = useSafeAreaInsets();
     const [currentRoute, setCurrentRoute] = useState('home');
@@ -43,7 +47,8 @@ export const MainTabNavigator = () => {
                     return (
                         <View style={{
                             position: 'absolute',
-                            bottom: insets.bottom > 0 ? insets.bottom : 0,
+                            // Close to the edge, just clear of the home indicator.
+                            bottom: Math.max(insets.bottom - NAVBAR_LIFT, NAVBAR_MIN_BOTTOM),
                             left: 0,
                             right: 0,
                             zIndex: 1000,

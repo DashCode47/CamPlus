@@ -21,6 +21,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../../../config/colors';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import Carousel, { ICarouselInstance } from 'react-native-reanimated-carousel';
+import { formatListingPrice, openWhatsApp, isPhoneNumber } from '../../../../core/utils/monetization';
+import { analytics } from '../../../../services/analytics.service';
 
 type PostDetailsScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'PostDetails'>;
 type PostDetailsScreenRouteProp = RouteProp<PostStackParamList, 'PostDetails'>;
@@ -28,14 +30,6 @@ type PostDetailsScreenRouteProp = RouteProp<PostStackParamList, 'PostDetails'>;
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // Helper to format price
-const formatPrice = (price: number) => {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(price);
-};
 
 // Helper to get category label
 const getCategoryLabel = (category: string) => {
@@ -44,6 +38,8 @@ const getCategoryLabel = (category: string) => {
     'UNIFORMS': 'Uniformes',
     'TECHNOLOGY': 'Tecnología',
     'HOME': 'Hogar',
+    'HOUSING': 'Arriendo',
+    'SERVICES': 'Servicios',
     'OTHER': 'Otros',
   };
   return categoryMap[category] || category;
@@ -80,7 +76,7 @@ export const PostDetailsScreen = () => {
     if (isProduct && productData) {
       return {
         title: productData.title,
-        price: formatPrice(productData.price),
+        price: formatListingPrice(productData.price, productData.category === 'HOUSING'),
         category: getCategoryLabel(productData.category),
         description: productData.description,
         imageUrl: productData.imageUrl,
@@ -139,10 +135,13 @@ export const PostDetailsScreen = () => {
 
   const handleContact = () => {
     if (displayData.contact) {
-      // If contact is a phone number, open dialer
-      const phoneRegex = /^\+?[\d\s-]+$/;
-      if (phoneRegex.test(displayData.contact.replace(/\s/g, ''))) {
-        Linking.openURL(`tel:${displayData.contact}`);
+      if (productData?.id) analytics.trackContact('PRODUCT', productData.id);
+      // Phone numbers open WhatsApp (how students actually talk); fall back to the dialer.
+      if (isPhoneNumber(displayData.contact)) {
+        const message = `Hola, vi tu anuncio "${displayData.title ?? ''}" en CamPlus. ¿Sigue disponible?`;
+        openWhatsApp(displayData.contact, message).catch(() =>
+          Linking.openURL(`tel:${displayData.contact}`),
+        );
       } else {
         // Show contact info in alert
         Alert.alert('Contacto', displayData.contact);

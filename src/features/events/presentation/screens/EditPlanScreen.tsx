@@ -30,6 +30,7 @@ import {
   getCategoryEmoji,
 } from '../../../../components/forms/CategoryPickerModal';
 import { ParticipantCounter } from '../../../../components/forms/ParticipantCounter';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type NavigationProp = NativeStackNavigationProp<EventStackParamList, 'EditPlan'>;
 type RouteProps = RouteProp<EventStackParamList, 'EditPlan'>;
@@ -194,14 +195,8 @@ export const EditPlanScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-          <MaterialCommunityIcons name="arrow-left" size={22} color={colors.primary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Editar Plan</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+    <View style={styles.safeArea}>
+      <ScreenHeader title="Editar plan" onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.scrollView}
@@ -404,7 +399,7 @@ export const EditPlanScreen = () => {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -413,27 +408,6 @@ const BACKGROUND_COLOR = '#F6F8F7';
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: BACKGROUND_COLOR },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    backgroundColor: `${BACKGROUND_COLOR}F2`,
-  },
-  backButton: {
-    width: 40, height: 40,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    justifyContent: 'center', alignItems: 'center',
-    borderWidth: 1, borderColor: 'rgba(16, 90, 57, 0.1)',
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 4 },
-      android: { elevation: 2 },
-    }),
-  },
-  headerTitle: { fontSize: 18, fontFamily: FONT_FAMILY.BOLD, color: colors.primary, flex: 1, textAlign: 'center' },
-  headerSpacer: { width: 40 },
   scrollView: { flex: 1 },
   scrollContent: { paddingHorizontal: 20, paddingTop: 8 },
   fieldSpacing: { marginBottom: 24 },

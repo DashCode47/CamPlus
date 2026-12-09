@@ -33,6 +33,10 @@ export interface Establishment {
   instagram?: string;
   tiktok?: string;
   isActive: boolean;
+  /** True only while the business' paid featured period is active. */
+  isFeatured: boolean;
+  featuredUntil?: string | null;
+  sponsorTier?: 'BASIC' | 'PREMIUM' | null;
   createdAt: string;
   updatedAt: string;
   promotions: Promotion[];

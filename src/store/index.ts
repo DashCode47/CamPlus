@@ -8,3 +8,5 @@ export { useEstablishmentStore } from '../features/establishments/presentation/s
 export { useMarketingStore } from '../features/marketing/presentation/store/marketing.store';
 export { usePostStore } from '../features/posts/presentation/store/post.store';
 export { useMarketplaceStore } from '../features/marketplace/presentation/store/marketplace.store';
+export { useJobStore } from '../features/jobs/presentation/store/job.store';
+export { useScheduleStore } from '../features/schedule/presentation/store/schedule.store';

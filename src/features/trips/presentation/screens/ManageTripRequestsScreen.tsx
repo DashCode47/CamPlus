@@ -20,6 +20,7 @@ import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { ConfirmationModal } from '../../../../components/modals/ConfirmationModal';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type ManageTripRequestsScreenRouteProp = RouteProp<RideStackParamList, 'ManageTripRequests'>;
 type ManageTripRequestsScreenNavigationProp = NativeStackNavigationProp<
@@ -125,18 +126,9 @@ export const ManageTripRequestsScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.7}>
-          <MaterialCommunityIcons name="chevron-left" size={20} color={colors.primaryDark} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Gestionar Solicitudes</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Solicitudes" onBack={() => navigation.goBack()} />
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         {/* Statistics Cards */}
@@ -262,7 +254,7 @@ export const ManageTripRequestsScreen = () => {
           setErrorMessage('');
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -275,32 +267,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    backgroundColor: colors.white,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
-    borderRadius: 20,
-    padding: 8,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    textAlign: 'center',
-  },
-  headerSpacer: {
-    width: 40,
   },
   scrollView: {
     flex: 1,

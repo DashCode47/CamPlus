@@ -1,4 +1,4 @@
-export type ProductCategory = 'BOOKS' | 'UNIFORMS' | 'TECHNOLOGY' | 'HOME' | 'OTHER';
+export type ProductCategory = 'BOOKS' | 'UNIFORMS' | 'TECHNOLOGY' | 'HOME' | 'HOUSING' | 'SERVICES' | 'OTHER';
 
 export interface ProductAuthor {
   id: string;
@@ -18,6 +18,9 @@ export interface Product {
   author?: ProductAuthor;
   contact?: string;
   isActive: boolean;
+  /** True only while the paid featured period is active. */
+  isFeatured: boolean;
+  featuredUntil?: string | null;
   createdAt: string;
   updatedAt: string;
 }

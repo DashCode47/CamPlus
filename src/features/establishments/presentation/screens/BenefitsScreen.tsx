@@ -5,7 +5,6 @@ import {
     StyleSheet,
     ScrollView,
     TouchableOpacity,
-    SafeAreaView,
     StatusBar,
     Dimensions,
     Image,
@@ -20,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Promotion, Establishment } from '../../domain/entities/establishment.entity';
 import { BENEFIT_DETAILS } from '../../../../config/constants';
 import { useEstablishmentStore } from '../store/establishment.store';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type BenefitsScreenNavigationProp = NativeStackNavigationProp<BenefitsStackParamList>;
 
@@ -152,12 +152,10 @@ export const BenefitsScreen = () => {
     }, [establishments, selectedCategory]);
 
     return (
-        <SafeAreaView style={styles.container}>
+        <View style={styles.container}>
             <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
 
-            <View style={[styles.header, { paddingTop: insets.top }]}>
-                <Text style={styles.headerTitle}>Beneficios</Text>
-            </View>
+            <ScreenHeader title="Beneficios" />
 
             <ScrollView
                 style={styles.scrollView}
@@ -240,7 +238,7 @@ export const BenefitsScreen = () => {
                     )}
                 </View>
             </ScrollView>
-        </SafeAreaView>
+        </View>
     );
 };
 
@@ -248,18 +246,6 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: colors.white,
-    },
-    header: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 20,
-        paddingVertical: 16,
-        backgroundColor: colors.white,
-    },
-    headerTitle: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#131413',
     },
     scrollView: {
         flex: 1,

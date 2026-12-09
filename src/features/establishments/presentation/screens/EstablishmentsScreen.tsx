@@ -5,15 +5,14 @@ import {
     StyleSheet,
     ScrollView,
     TouchableOpacity,
-    SafeAreaView,
     StatusBar,
     Image,
     TextInput,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
 import { EstablishmentListItem } from '../components/EstablishmentListItem';
 import { CategoryFilter } from '../components/CategoryFilter';
 import useHome from '../../../home/presentation/hooks/useHome'; // Using existing hook to fetch establishments
@@ -21,11 +20,11 @@ import { Establishment } from '../../domain/entities/establishment.entity';
 import EstablishmentModal from '../components/EstablishmentModal';
 
 export const EstablishmentsScreen: React.FC = () => {
-    const navigation = useNavigation();
     const insets = useSafeAreaInsets();
     const { establishments, fetchEstablishments, establishmentsLoading } = useHome();
     const [selectedCategory, setSelectedCategory] = useState('Todos');
     const [searchQuery, setSearchQuery] = useState('');
+    const [searchOpen, setSearchOpen] = useState(false);
     const [showModal, setShowModal] = useState(false);
     const [selectedEstablishment, setSelectedEstablishment] = useState<Establishment | null>(null);
 
@@ -55,22 +54,37 @@ export const EstablishmentsScreen: React.FC = () => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
+        <View style={styles.container}>
             <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
 
-            {/* Header */}
-            <View style={[styles.header, { paddingTop: insets.top }]}>
-                <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}>
-                    <MaterialCommunityIcons name="arrow-left" size={24} color={colors.primary} />
-                </TouchableOpacity>
-                <View style={styles.headerTitleContainer}>
-                    <Text style={styles.headerSubtitle}>CAMPLUS</Text>
-                    <Text style={styles.headerTitle}>Establecimientos</Text>
+            <ScreenHeader
+                title="Establecimientos"
+                right={
+                    <HeaderButton
+                        icon={searchOpen ? 'close' : 'magnify'}
+                        accessibilityLabel="Buscar"
+                        onPress={() => {
+                            if (searchOpen) {setSearchQuery('');}
+                            setSearchOpen(!searchOpen);
+                        }}
+                    />
+                }
+            />
+
+            {searchOpen && (
+                <View style={styles.searchBox}>
+                    <MaterialCommunityIcons name="magnify" size={20} color="#94A3B8" />
+                    <TextInput
+                        style={styles.searchInput}
+                        placeholder="Buscar establecimiento"
+                        placeholderTextColor="#94A3B8"
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                        autoFocus
+                        returnKeyType="search"
+                    />
                 </View>
-                <TouchableOpacity style={styles.headerButton}>
-                    <MaterialCommunityIcons name="magnify" size={24} color={colors.primary} />
-                </TouchableOpacity>
-            </View>
+            )}
 
             {/* Categories */}
             <CategoryFilter
@@ -107,7 +121,7 @@ export const EstablishmentsScreen: React.FC = () => {
                     establishment={selectedEstablishment}
                 />
             )}
-        </SafeAreaView>
+        </View>
     );
 };
 
@@ -116,42 +130,18 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#f6f8f7',
     },
-    header: {
+    searchBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingBottom: 16,
-        backgroundColor: 'rgba(246, 248, 247, 0.8)',
-    },
-    headerButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        gap: 8,
+        marginHorizontal: 20,
+        marginBottom: 12,
+        paddingHorizontal: 14,
+        height: 44,
+        borderRadius: 14,
         backgroundColor: colors.white,
-        justifyContent: 'center',
-        alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
     },
-    headerTitleContainer: {
-        alignItems: 'center',
-    },
-    headerSubtitle: {
-        fontSize: 10,
-        fontFamily: 'LeagueSpartan-Black',
-        color: `${colors.primary}99`,
-        letterSpacing: 2,
-        textTransform: 'uppercase',
-    },
-    headerTitle: {
-        fontSize: 20,
-        fontFamily: 'LeagueSpartan-Bold',
-        color: colors.primaryDark,
-    },
+    searchInput: { flex: 1, fontSize: 15, color: colors.primaryDark },
     scrollContent: {
         padding: 20,
         gap: 24,

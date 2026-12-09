@@ -12,13 +12,12 @@ interface EstablishmentListItemProps {
 export const EstablishmentListItem: React.FC<EstablishmentListItemProps> = ({ establishment, onPress }) => {
     // Mocking some data for the premium feel if not in entity
     const rating = 4.8;
-    const isRecommended = Math.random() > 0.5; // Mocking for UI demonstration
     const distance = "5 min"; // Mocking
     const isOpen = true; // Mocking
 
     return (
         <TouchableOpacity
-            style={styles.card}
+            style={[styles.card, establishment.isFeatured && styles.cardFeatured]}
             onPress={onPress}
             activeOpacity={0.9}
         >
@@ -35,9 +34,9 @@ export const EstablishmentListItem: React.FC<EstablishmentListItemProps> = ({ es
                     </View>
                 )}
 
-                {isRecommended && (
+                {establishment.isFeatured && (
                     <View style={styles.badgeRecommended}>
-                        <Text style={styles.badgeText}>RECOMENDADO</Text>
+                        <Text style={styles.badgeText}>★ DESTACADO</Text>
                     </View>
                 )}
 
@@ -94,6 +93,10 @@ const styles = StyleSheet.create({
         elevation: 4,
         borderWidth: 1,
         borderColor: `${colors.primary}08`,
+    },
+    cardFeatured: {
+        borderWidth: 2,
+        borderColor: colors.accent,
     },
     imageContainer: {
         width: '100%',

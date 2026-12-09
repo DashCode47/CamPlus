@@ -23,6 +23,7 @@ import { colors } from '../../../../config/colors';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useAuthStore } from '../store/auth.store';
 import { CareerName, CAREER_LIST } from '../../../../types/career.types';
+import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -418,27 +419,13 @@ export const ProfileScreen = () => {
                 </View>
             </Modal>
 
-            <SafeAreaView style={styles.safeArea}>
+            <View style={styles.safeArea}>
                 {/* Header Nav */}
-                <View style={styles.topNav}>
-                    <TouchableOpacity
-                        style={styles.navButton}
-                        onPress={() => navigation.goBack()}
-                        activeOpacity={0.7}
-                    >
-                        <MaterialCommunityIcons name="chevron-left" size={28} color={THEME.primary} />
-                    </TouchableOpacity>
-
-                    <Text style={styles.sectionTitle}>Mi Perfil</Text>
-
-                    <TouchableOpacity
-                        style={[styles.navButton, styles.editButton]}
-                        onPress={handleEditOpen}
-                        activeOpacity={0.7}
-                    >
-                        <MaterialCommunityIcons name="pencil" size={20} color={THEME.primary} />
-                    </TouchableOpacity>
-                </View>
+                <ScreenHeader
+                  title="Mi perfil"
+                  onBack={() => navigation.goBack()}
+                  right={<HeaderButton icon="pencil" accessibilityLabel="Editar perfil" onPress={handleEditOpen} />}
+                />
 
                 <ScrollView
                     style={styles.scrollView}
@@ -546,6 +533,18 @@ export const ProfileScreen = () => {
                         </View>
                     </View>
 
+                    {/* Settings */}
+                    <View style={styles.settingsContainer}>
+                        <TouchableOpacity
+                            style={styles.settingsButton}
+                            onPress={() => navigation.navigate('NotificationSettings' as never)}
+                        >
+                            <MaterialCommunityIcons name="bell-outline" size={20} color={THEME.primary} />
+                            <Text style={styles.settingsButtonText}>Notificaciones</Text>
+                            <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+                        </TouchableOpacity>
+                    </View>
+
                     {/* Footer actions */}
                     <View style={styles.logoutContainer}>
                         <TouchableOpacity
@@ -557,7 +556,7 @@ export const ProfileScreen = () => {
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
-            </SafeAreaView>
+            </View>
 
             {/* Logout Modal */}
             <Modal
@@ -606,7 +605,6 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: THEME.bgLight,
         paddingBottom: 30,
-        paddingTop: 20,
     },
     centerContainer: {
         flex: 1,
@@ -658,29 +656,6 @@ const styles = StyleSheet.create({
     },
     safeArea: {
         flex: 1,
-    },
-    topNav: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingVertical: 12,
-    },
-    navButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: 'rgba(255, 255, 255, 0.9)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 3,
-    },
-    editButton: {
-        backgroundColor: 'rgba(247, 182, 52, 0.2)', // accent-yellow 20%
     },
     scrollView: {
         flex: 1,
@@ -774,42 +749,6 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         color: THEME.primary,
-    },
-    statsContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: THEME.surface,
-        marginHorizontal: 20,
-        paddingVertical: 16,
-        borderRadius: 24,
-        marginBottom: 32,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 5 },
-        shadowOpacity: 0.05,
-        shadowRadius: 15,
-        elevation: 2,
-        borderWidth: 1,
-        borderColor: '#f1f5f9',
-    },
-    statItem: {
-        flex: 1,
-        alignItems: 'center',
-    },
-    statDivider: {
-        width: 1,
-        height: '60%',
-        backgroundColor: '#f1f5f9',
-    },
-    statValue: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: THEME.textMain,
-    },
-    statLabel: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: THEME.textMuted,
-        marginTop: 2,
     },
     section: {
         marginBottom: 32,
@@ -905,6 +844,17 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
+    settingsContainer: { paddingHorizontal: 20, marginBottom: 20 },
+    settingsButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        paddingVertical: 16,
+        paddingHorizontal: 18,
+    },
+    settingsButtonText: { flex: 1, fontSize: 16, fontWeight: '600', color: THEME.textMain },
     logoutContainer: {
         alignItems: 'center',
         paddingBottom: 40,

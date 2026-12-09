@@ -6,7 +6,6 @@ import {
   Image,
   Text,
   ScrollView,
-  SafeAreaView,
   TextInput,
   Modal,
   Platform,
@@ -19,13 +18,12 @@ import { ProductCategory } from '../../../marketplace/domain/entities/product.en
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import * as ImagePicker from 'react-native-image-picker';
 import { colors } from '../../../../config/colors';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type CreatePostScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'CreatePost'>;
 
 export const CreatePostScreen = () => {
-  const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [price, setPrice] = useState('');
@@ -147,33 +145,18 @@ export const CreatePostScreen = () => {
     'Tecnología': 'TECHNOLOGY',
     'Libros': 'BOOKS',
     'Ropa': 'UNIFORMS',
-    'Servicios': 'OTHER',
+    'Servicios': 'SERVICES',
+    'Arriendos': 'HOUSING',
     'Otros': 'OTHER',
   };
 
   const paymentMethods = ['Todas', 'Efectivo', 'Transferencia', 'Tarjeta'];
-  const categories = ['Tecnología', 'Libros', 'Ropa', 'Servicios', 'Otros'];
+  const categories = ['Tecnología', 'Libros', 'Ropa', 'Arriendos', 'Servicios', 'Otros'];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="chevron-left" size={24} color={colors.black} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Crear publicación</Text>
-        <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.notificationButton}>
-            <MaterialCommunityIcons name="bell" size={20} color={colors.white} />
-            <View style={styles.notificationDot} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.bookmarkButton}>
-            <MaterialCommunityIcons name="bookmark" size={20} color={colors.white} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      <ScreenHeader title="Crear publicación" onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.scrollView}
@@ -461,7 +444,7 @@ export const CreatePostScreen = () => {
         </View>
       </Modal>
 
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -469,57 +452,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: colors.white,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
-    borderRadius: 8,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#131413',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  notificationButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  notificationDot: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  bookmarkButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   scrollView: {
     flex: 1,

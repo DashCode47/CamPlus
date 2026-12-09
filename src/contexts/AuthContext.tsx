@@ -3,6 +3,7 @@ import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from '../features/auth/presentation/store/auth.store';
 import { saveUserFCMToken } from '../services/notificationService';
+import { resetUserState } from '../core/session/reset-user-state';
 
 interface AuthContextType {
   isAuthenticated: boolean;
@@ -22,9 +23,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const fetchCurrentUser = useAuthStore(state => state.fetchCurrentUser);
   const storeUser = useAuthStore(state => state.user);
 
+  // Who the per-user stores currently belong to.
+  const ownerId = React.useRef<string | null | undefined>(undefined);
+
   useEffect(() => {
     // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
+      ownerId.current = session?.user?.id ?? null;
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
@@ -37,6 +42,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Session ended (logout or expiry) or a different student signed in:
+      // drop the previous student's data before anything renders it.
+      const nextId = session?.user?.id ?? null;
+      if (ownerId.current !== undefined && ownerId.current !== nextId) {
+        resetUserState();
+      }
+      ownerId.current = nextId;
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);

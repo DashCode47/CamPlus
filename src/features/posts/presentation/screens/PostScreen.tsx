@@ -8,7 +8,7 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  SafeAreaView,
+
   ScrollView,
 } from 'react-native';
 // import LinearGradient from 'react-native-linear-gradient';
@@ -25,6 +25,7 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { globalStyles } from '../../../../config/globalStyles';
 import { colors } from '../../../../config/colors';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type PostScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'Feed'>;
 
@@ -35,6 +36,8 @@ const categoryMapping: { [key: string]: ProductCategory | undefined } = {
   'Uniformes': 'UNIFORMS',
   'Tecnología': 'TECHNOLOGY',
   'Hogar': 'HOME',
+  'Arriendos': 'HOUSING',
+  'Servicios': 'SERVICES',
   'Otros': 'OTHER',
 };
 
@@ -183,21 +186,20 @@ export const PostScreen = () => {
 
   const categories = [
     { label: 'Todo', icon: 'view-grid' },
+    { label: 'Arriendos', icon: 'home-city' },
     { label: 'Libros', icon: 'book-open-variant' },
     { label: 'Tecnología', icon: 'laptop' },
     { label: 'Uniformes', icon: 'tshirt-crew' },
     { label: 'Hogar', icon: 'sofa' },
+    { label: 'Servicios', icon: 'room-service-outline' },
     { label: 'Otros', icon: 'dots-horizontal' },
   ];
 
   if (selectedType === 'MARKETPLACE') {
     return (
-      <SafeAreaView style={styles.container}>
-        {/* Header */}
+      <View style={styles.container}>
+        <ScreenHeader title="Marketplace" />
         <View style={styles.marketplaceHeader}>
-          <View style={styles.headerTop}>
-            <Text style={styles.headerTitle}>Marketplace</Text>
-          </View>
           <View style={styles.searchContainer}>
             <View style={styles.searchInputContainer}>
               <MaterialCommunityIcons
@@ -260,7 +262,7 @@ export const PostScreen = () => {
           activeOpacity={0.8}>
           <MaterialCommunityIcons name="plus" size={32} color={colors.white} />
         </TouchableOpacity>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -309,48 +311,8 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   marketplaceHeader: {
-    backgroundColor: colors.white,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 20,
     paddingBottom: 12,
-    gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
-  },
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  backButton: {
-    padding: 8,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.black,
-    flex: 1,
-    textAlign: 'center',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  notificationButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  bookmarkButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: colors.accent,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -361,7 +323,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F5F5',
+    backgroundColor: colors.white,
     borderRadius: 12,
     paddingHorizontal: 16,
     height: 48,

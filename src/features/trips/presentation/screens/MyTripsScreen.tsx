@@ -3,7 +3,6 @@ import {
   View,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
   RefreshControl,
   ActivityIndicator,
   TouchableOpacity,
@@ -26,6 +25,7 @@ import { colors } from '../../../../config/colors';
 import { RideStackParamList } from '../../../../navigation/types';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type MyTripsScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'MyTrips'>;
 
@@ -130,31 +130,19 @@ export const MyTripsScreen = () => {
 
   if (loading && trips.length === 0) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-            <MaterialCommunityIcons name="arrow-left" size={24} color={colors.black} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Mis Viajes</Text>
-          <View style={styles.headerRight} />
-        </View>
+      <View style={styles.container}>
+        <ScreenHeader title="Mis viajes" onBack={() => navigation.goBack()} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.loadingText}>Cargando viajes...</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header} >
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.black} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Mis Viajes</Text>
-        <View style={styles.headerRight} />
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader title="Mis viajes" onBack={() => navigation.goBack()} />
 
       <View style={styles.filterContainer}>
         <View style={styles.filterButtons}>
@@ -334,7 +322,7 @@ export const MyTripsScreen = () => {
           setErrorMessage('');
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -343,27 +331,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5F5F5',
     paddingBottom: 70,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
-  },
-  backButton: {
-    padding: 8,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.black,
-  },
-  headerRight: {
-    width: 40,
   },
   filterContainer: {
     padding: 16,

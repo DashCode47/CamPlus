@@ -3,9 +3,12 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AppState, AppStateStatus } from 'react-native';
 import { RootStackParamList } from './types';
+import { productAnalytics } from '../services/product-analytics';
+import { registerNotificationTapHandler } from '../features/notifications/services/notification-tap';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
 import { OnboardingScreen } from '../features/onboarding/presentation/screens/OnboardingScreen';
+import { SetupScreen } from '../features/onboarding/presentation/screens/SetupScreen';
 import { useAuth } from '../contexts/AuthContext';
 import { SplashScreen } from '../features/onboarding/presentation/screens/SplashScreen';
 import { useOnboardingStore } from '../features/onboarding/presentation/store/onboarding.store';
@@ -14,13 +17,34 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const navigationRef: any = React.createRef()
 
+// Screen names for GA4 (Screens report + cohorts by feature used).
+const getActiveRouteName = (state: any): string | undefined => {
+  if (!state) {return undefined;}
+  const route = state.routes[state.index ?? 0];
+  return route.state ? getActiveRouteName(route.state) : route.name;
+};
+
+productAnalytics.init();
+
 export const RootNavigator = () => {
+  const lastScreen = React.useRef<string | undefined>(undefined);
+  const onNavigationStateChange = (state: any) => {
+    const name = getActiveRouteName(state);
+    if (name && name !== lastScreen.current) {
+      lastScreen.current = name;
+      productAnalytics.screen(name);
+    }
+  };
+
   const { isAuthenticated, loading: authLoading } = useAuth();
   const {
     isCompleted: onboardingCompleted,
     isLoading: onboardingLoading,
     checkOnboardingStatus
   } = useOnboardingStore();
+
+  // Tapping a class reminder or campus notification opens the right screen.
+  useEffect(() => registerNotificationTapHandler(), []);
 
   useEffect(() => {
     // Check on mount
@@ -86,13 +110,21 @@ export const RootNavigator = () => {
   };
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={() => onNavigationStateChange(navigationRef.current?.getRootState())}
+      onStateChange={onNavigationStateChange}>
       <Stack.Navigator
         screenOptions={{ headerShown: false }}
         initialRouteName={getInitialRouteName()}>
         <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         <Stack.Screen name="Auth" component={AuthNavigator} />
         <Stack.Screen name="Main" component={MainTabNavigator} />
+        <Stack.Screen
+          name="Setup"
+          component={SetupScreen}
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

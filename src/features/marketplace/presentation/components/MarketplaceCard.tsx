@@ -1,8 +1,10 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity, Image, View, Text, Dimensions } from 'react-native';
+import { StyleSheet, TouchableOpacity, Image, View, Text, Dimensions, Alert } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Product } from '../../domain/entities/product.entity';
 import { colors } from '../../../../config/colors';
+import { formatListingPrice, openWhatsApp } from '../../../../core/utils/monetization';
+import { analytics } from '../../../../services/analytics.service';
 
 interface MarketplaceCardProps {
   product: Product;
@@ -12,15 +14,9 @@ interface MarketplaceCardProps {
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - 48) / 2;
 
-// Helper to format price
-const formatPrice = (price: number) => {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(price);
-};
+// Ecuador uses US dollars
+const formatPrice = (price: number, category: string) =>
+  formatListingPrice(price, category === 'HOUSING');
 
 // Helper to get category label
 const getCategoryLabel = (category: string) => {
@@ -29,14 +25,38 @@ const getCategoryLabel = (category: string) => {
     'UNIFORMS': 'Uniformes',
     'TECHNOLOGY': 'Tecnología',
     'HOME': 'Hogar',
+    'HOUSING': 'Arriendo',
+    'SERVICES': 'Servicios',
     'OTHER': 'Otros',
   };
   return categoryMap[category] || category;
 };
 
 export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
+  React.useEffect(() => {
+    analytics.trackImpression('PRODUCT', product.id);
+  }, [product.id]);
+
+  const handlePress = () => {
+    analytics.trackClick('PRODUCT', product.id);
+    onPress();
+  };
+
+  const handleContact = async () => {
+    analytics.trackContact('PRODUCT', product.id);
+    const opened = product.contact
+      ? await openWhatsApp(product.contact, `Hola, vi tu anuncio "${product.title}" en CamPlus. ¿Sigue disponible?`).catch(() => false)
+      : false;
+    if (!opened) {
+      Alert.alert('Contactar', product.contact || 'Información de contacto no disponible');
+    }
+  };
+
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}>
+    <TouchableOpacity
+      style={[styles.card, product.isFeatured && styles.cardFeatured]}
+      onPress={handlePress}
+      activeOpacity={0.8}>
       {/* Product Image */}
       <View style={styles.imageContainer}>
         {product.imageUrl ? (
@@ -50,6 +70,12 @@ export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
         <View style={styles.categoryBadge}>
           <Text style={styles.categoryBadgeText}>{getCategoryLabel(product.category)}</Text>
         </View>
+        {product.isFeatured && (
+          <View style={styles.featuredBadge}>
+            <MaterialCommunityIcons name="star" size={10} color={colors.primaryDark} />
+            <Text style={styles.featuredBadgeText}>Destacado</Text>
+          </View>
+        )}
       </View>
 
       {/* Product Info */}
@@ -59,7 +85,7 @@ export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
         </Text>
 
         {/* Price */}
-        <Text style={styles.priceText}>{formatPrice(product.price)}</Text>
+        <Text style={styles.priceText}>{formatPrice(product.price, product.category)}</Text>
 
         {/* Profile Picture and Contact Button */}
         <View style={styles.footer}>
@@ -76,7 +102,7 @@ export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
             style={styles.contactButton}
             onPress={(e) => {
               e.stopPropagation();
-              // Handle contact action
+              handleContact();
             }}>
             <Text style={styles.contactButtonText}>Contactar</Text>
           </TouchableOpacity>
@@ -98,6 +124,27 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  cardFeatured: {
+    borderWidth: 2,
+    borderColor: colors.accent,
+  },
+  featuredBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: colors.accent,
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  featuredBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.primaryDark,
   },
   imageContainer: {
     width: '100%',

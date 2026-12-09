@@ -5,6 +5,7 @@ export type RootStackParamList = {
   Onboarding: undefined;
   Auth: undefined;
   Main: undefined;
+  Setup: undefined;
 };
 
 export type AuthStackParamList = {
@@ -30,6 +31,11 @@ export type HomeStackParamList = {
   CreatePost: undefined;
   BenefitStack: undefined;
   Profile: undefined;
+  Jobs: undefined;
+  Schedule: undefined;
+  Confessions: undefined;
+  Moderation: undefined;
+  NotificationSettings: undefined;
 };
 
 export type RideStackParamList = {

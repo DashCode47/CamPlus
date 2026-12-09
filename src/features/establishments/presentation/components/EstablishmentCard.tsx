@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { Establishment } from '../../domain/entities/establishment.entity';
+import { analytics } from '../../../../services/analytics.service';
 
 interface EstablishmentCardProps {
     establishment: Establishment;
@@ -12,8 +13,20 @@ interface EstablishmentCardProps {
 export const EstablishmentCard: React.FC<EstablishmentCardProps> = ({ establishment, onPress }) => {
     const activePromotionsCount = establishment.promotions?.filter(p => p.isActive).length || 0;
 
+    React.useEffect(() => {
+        analytics.trackImpression('ESTABLISHMENT', establishment.id);
+    }, [establishment.id]);
+
+    const handlePress = () => {
+        analytics.trackClick('ESTABLISHMENT', establishment.id);
+        onPress();
+    };
+
     return (
-        <TouchableOpacity style={styles.establishmentCard} onPress={onPress} activeOpacity={0.85}>
+        <TouchableOpacity
+            style={[styles.establishmentCard, establishment.isFeatured && styles.establishmentCardFeatured]}
+            onPress={handlePress}
+            activeOpacity={0.85}>
             <View style={styles.establishmentCardImageContainer}>
                 {establishment.imageUrl ? (
                     <Image
@@ -33,6 +46,12 @@ export const EstablishmentCard: React.FC<EstablishmentCardProps> = ({ establishm
                     <Text style={styles.establishmentCardName} numberOfLines={1}>
                         {establishment.name}
                     </Text>
+                    {establishment.isFeatured && (
+                        <View style={styles.featuredBadge}>
+                            <MaterialCommunityIcons name="star" size={11} color={colors.primaryDark} />
+                            <Text style={styles.featuredBadgeText}>Destacado</Text>
+                        </View>
+                    )}
                     {activePromotionsCount > 0 && (
                         <View style={styles.benefitsBadge}>
                             <MaterialCommunityIcons name="tag" size={11} color="#fff" />
@@ -77,6 +96,24 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
         elevation: 2,
         marginBottom: 12,
+    },
+    establishmentCardFeatured: {
+        borderWidth: 2,
+        borderColor: colors.accent,
+    },
+    featuredBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        backgroundColor: colors.accent,
+        borderRadius: 10,
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+    },
+    featuredBadgeText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: colors.primaryDark,
     },
     establishmentCardImageContainer: {
         width: 90,

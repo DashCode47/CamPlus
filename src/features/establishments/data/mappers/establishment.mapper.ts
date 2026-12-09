@@ -1,5 +1,6 @@
 import { Establishment, Promotion, PromotionCategory } from '../../domain/entities/establishment.entity';
 import { EstablishmentRow, PromotionRow } from '../models/establishment.model';
+import { isCurrentlyFeatured } from '../../../../core/utils/monetization';
 
 export class EstablishmentMapper {
   static toEntity(row: EstablishmentRow): Establishment {
@@ -15,6 +16,9 @@ export class EstablishmentMapper {
       instagram: row.instagram,
       tiktok: row.tiktok,
       isActive: row.isActive ?? row.is_active ?? true,
+      isFeatured: isCurrentlyFeatured(row.isFeatured, row.featuredUntil),
+      featuredUntil: row.featuredUntil ?? null,
+      sponsorTier: row.sponsorTier ?? null,
       createdAt: row.createdAt || row.created_at,
       updatedAt: row.updatedAt || row.updated_at,
       promotions: row.promotions?.map(PromotionMapper.toEntity) || [],

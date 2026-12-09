@@ -33,6 +33,9 @@ export interface EstablishmentRow {
   instagram?: string;
   tiktok?: string;
   isActive: boolean;
+  isFeatured?: boolean;
+  featuredUntil?: string | null;
+  sponsorTier?: 'BASIC' | 'PREMIUM' | null;
   is_active?: boolean;
   createdAt: string;
   created_at: string;

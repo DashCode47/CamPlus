@@ -16,6 +16,8 @@ export interface EventRow {
   precio: number;
   creado_por: string;
   imagen: string | null;
+  is_featured?: boolean | null;
+  ticket_url?: string | null;
   created_at: string;
   updated_at: string;
   profiles?: ProfileRow | null;

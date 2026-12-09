@@ -12,10 +12,8 @@ export const MarketplaceStack = () => {
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
-        contentStyle: {
-          backgroundColor: '#fff',
-          paddingTop: 20,
-        },
+        // Each screen handles its own top safe area (see ScreenHeader).
+        contentStyle: { backgroundColor: '#F6F8F7' },
       }}
     >
       <Stack.Screen name="Feed" component={PostScreen} />

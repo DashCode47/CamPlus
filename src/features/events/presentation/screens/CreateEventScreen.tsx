@@ -6,7 +6,6 @@ import {
   Image,
   Text,
   ScrollView,
-  SafeAreaView,
   TextInput as RNTextInput,
   Modal,
   Platform,
@@ -24,7 +23,7 @@ import * as ImagePicker from 'react-native-image-picker';
 import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
-import { globalStyles } from '../../../../config/globalStyles';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type CreateEventScreenNavigationProp = NativeStackNavigationProp<EventStackParamList, 'CreateEvent'>;
 
@@ -315,17 +314,9 @@ export const CreateEventScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top }]}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="arrow-left" size={28} color={colors.black} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Crear Nuevo Evento</Text>
-        <View style={styles.headerButton} />
-      </View>
+      <ScreenHeader title="Crear evento" onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.scrollView}
@@ -928,7 +919,7 @@ export const CreateEventScreen = () => {
         message={errorMessage}
         onClose={() => setShowErrorModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -936,30 +927,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F5F5',
-    paddingTop: globalStyles.screenHeight * 0.06,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E0E0E0',
-  },
-  headerButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: colors.black,
-    flex: 1,
-    textAlign: 'center',
   },
   scrollView: {
     flex: 1,

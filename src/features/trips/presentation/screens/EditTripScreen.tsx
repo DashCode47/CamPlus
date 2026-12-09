@@ -18,6 +18,7 @@ import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type EditTripScreenRouteProp = RouteProp<RideStackParamList, 'EditTrip'>;
 type EditTripScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'EditTrip'>;
@@ -266,14 +267,8 @@ export const EditTripScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.black} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Editar Viaje</Text>
-        <View style={styles.headerRight} />
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader title="Editar viaje" onBack={() => navigation.goBack()} />
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         <Text style={styles.sectionTitle}>Información del Viaje</Text>
@@ -635,7 +630,7 @@ export const EditTripScreen = () => {
           navigation.navigate('TripDetail', { tripId });
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -644,27 +639,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5F5F5',
     paddingBottom: 70,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
-  },
-  backButton: {
-    padding: 8,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.black,
-  },
-  headerRight: {
-    width: 40,
   },
   loadingContainer: {
     flex: 1,
@@ -720,33 +694,12 @@ const styles = StyleSheet.create({
     color: '#666',
     marginTop: 4,
   },
-  dateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    padding: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
-    marginBottom: 8,
-  },
-  dateText: {
-    fontSize: 16,
-    color: colors.black,
-    marginLeft: 12,
-    flex: 1,
-  },
   pickerButton: {
     backgroundColor: colors.primary,
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 8,
-  },
-  pickerButtonText: {
-    color: colors.white,
-    fontSize: 16,
-    fontWeight: 'bold',
   },
   seatsContainer: {
     flexDirection: 'row',

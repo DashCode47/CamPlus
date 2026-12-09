@@ -102,7 +102,7 @@ export const AnimatedNavigator = ({ currentRoute, onNavigate }: AnimatedNavigato
 const styles = StyleSheet.create({
     wrapper: {
         position: 'absolute',
-        bottom: 24,
+        bottom: 0,
         left: 0,
         right: 0,
         alignItems: 'center',
@@ -116,8 +116,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#1E2A25',
         borderRadius: 32,
         paddingVertical: 6,
-        paddingLeft: 8,
-        paddingRight: 24,
+        paddingHorizontal: 6,
         shadowColor: colors.primary,
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.3,

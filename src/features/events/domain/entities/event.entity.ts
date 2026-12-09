@@ -26,6 +26,8 @@ export interface Event {
   price: number;
   creatorId: string;
   imageUrl: string | null;
+  isFeatured: boolean;
+  ticketUrl: string | null;
   createdAt: string;
   updatedAt: string;
   attendeesCount: number;
