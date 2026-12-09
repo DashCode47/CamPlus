@@ -69,18 +69,16 @@ export const useEstablishmentStore = create<EstablishmentState>((set, get) => ({
     );
   },
 
+  // Returns its own result and leaves the shared list and `isLoading` alone,
+  // so calling it does not flash the Home skeleton or replace the Home list.
   getEstablishmentsWithPromotions: async () => {
-    set({ isLoading: true, error: null });
     const result = await repository.getEstablishments({ hasActivePromotions: true, limit: 100 });
     return result.fold(
       (failure) => {
-        set({ error: failure.message, isLoading: false });
+        set({ error: failure.message });
         return [];
       },
-      (data) => {
-        set({ isLoading: false });
-        return data.establishments;
-      }
+      (data) => data.establishments
     );
   }
 }));

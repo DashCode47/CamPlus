@@ -17,6 +17,7 @@ import { AVAILABLE_INTERESTS, MAX_INTERESTS } from '../../../../config/interests
 import { useAuthStore } from '../../../../store';
 import { useEventStore } from '../../../events/presentation/store/event.store';
 import { useEstablishmentStore } from '../../../establishments/presentation/store/establishment.store';
+import { Establishment } from '../../../establishments/domain/entities/establishment.entity';
 import { useScheduleStore } from '../../../schedule/presentation/store/schedule.store';
 import { ClassFormModal } from '../../../schedule/presentation/components/ClassFormModal';
 import { isoDay } from '../../../schedule/utils/schedule.utils';
@@ -37,7 +38,10 @@ export const SetupScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { user, updateProfile } = useAuthStore();
   const { events, fetchEvents } = useEventStore();
-  const { establishments, fetchEstablishments } = useEstablishmentStore();
+  const { establishments, fetchEstablishments, getEstablishmentsWithPromotions } = useEstablishmentStore();
+  // Businesses with a running promotion, fetched on their own: they may be older than
+  // the 10 newest the shared list holds.
+  const [withPromotions, setWithPromotions] = useState<Establishment[]>([]);
   const { classes, saveClass, removeClass, fetchSchedule, hasLoaded } = useScheduleStore();
 
   // Ask for interests only if registration didn't capture them (older accounts).
@@ -59,13 +63,19 @@ export const SetupScreen: React.FC = () => {
     Promise.all([
       fetchEvents(),
       establishments.length ? Promise.resolve() : fetchEstablishments(),
+      getEstablishmentsWithPromotions().then(setWithPromotions),
       hasLoaded ? Promise.resolve() : fetchSchedule(),
     ]).finally(() => setLoadingContent(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const forYouEvents = useMemo(() => eventsForYou(events, interests), [events, interests]);
-  const forYouBenefits = useMemo(() => benefitsForYou(establishments, interests), [establishments, interests]);
+  const forYouBenefits = useMemo(() => {
+    // Promotion holders first, then the rest (featured partners are the fallback), no repeats.
+    const seen = new Set<string>();
+    const pool = [...withPromotions, ...establishments].filter(e => !seen.has(e.id) && !!seen.add(e.id));
+    return benefitsForYou(pool, interests);
+  }, [withPromotions, establishments, interests]);
 
   // Log each step once, as it is shown (funnel: where do students drop?).
   useEffect(() => {

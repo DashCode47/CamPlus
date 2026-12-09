@@ -26,6 +26,7 @@ const PLAN_CATEGORIES = [
   { key: PlanCategory.DEPORTE, label: 'Deporte', emoji: '⚽' },
   { key: PlanCategory.CINE, label: 'Cine', emoji: '🎬' },
   { key: PlanCategory.MUSICA, label: 'Música', emoji: '🎵' },
+  { key: PlanCategory.VIDEOJUEGOS, label: 'Videojuegos', emoji: '🎮' },
   { key: PlanCategory.VIAJE, label: 'Viaje', emoji: '✈️' },
   { key: PlanCategory.COMIDA, label: 'Comida', emoji: '🍕' },
   { key: PlanCategory.OTRO, label: 'Otro', emoji: '🎨' },

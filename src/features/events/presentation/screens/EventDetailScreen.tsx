@@ -181,6 +181,15 @@ export const EventDetailScreen = () => {
           {/* Event Title */}
           <Text style={styles.eventTitle}>{event.title}</Text>
 
+          {!event.isAccepted && (
+            <View style={styles.pendingNotice}>
+              <MaterialCommunityIcons name="clock-outline" size={18} color="#B45309" />
+              <Text style={styles.pendingNoticeText}>
+                En revisión. Solo tú lo ves hasta que lo aprueben; después aparecerá para todos.
+              </Text>
+            </View>
+          )}
+
           {/* Date / Time / Location Row */}
           <View style={styles.infoRow}>
             <View style={styles.infoItem}>
@@ -383,6 +392,22 @@ const styles = StyleSheet.create({
   },
 
   // Title
+  pendingNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 16,
+  },
+  pendingNoticeText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#92400E',
+  },
   eventTitle: {
     fontSize: 28,
     fontWeight: '800',

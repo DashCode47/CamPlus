@@ -2,24 +2,29 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
-import { Establishment } from '../../domain/entities/establishment.entity';
+import { Establishment, isPromotionAvailable } from '../../domain/entities/establishment.entity';
 
 interface EstablishmentListItemProps {
     establishment: Establishment;
     onPress: () => void;
 }
 
+/**
+ * A business card in the Lugares list. Shows only what the database has: no invented
+ * rating, category, opening hours or distance (those were hardcoded before).
+ */
 export const EstablishmentListItem: React.FC<EstablishmentListItemProps> = ({ establishment, onPress }) => {
-    // Mocking some data for the premium feel if not in entity
-    const rating = 4.8;
-    const distance = "5 min"; // Mocking
-    const isOpen = true; // Mocking
+    const description = establishment.description?.trim();
+    const address = establishment.address?.trim();
+    const hasBenefit = (establishment.promotions || []).some(p => isPromotionAvailable(p));
 
     return (
         <TouchableOpacity
             style={[styles.card, establishment.isFeatured && styles.cardFeatured]}
             onPress={onPress}
             activeOpacity={0.9}
+            accessibilityRole="button"
+            accessibilityLabel={establishment.name}
         >
             <View style={styles.imageContainer}>
                 {establishment.imageUrl ? (
@@ -39,43 +44,32 @@ export const EstablishmentListItem: React.FC<EstablishmentListItemProps> = ({ es
                         <Text style={styles.badgeText}>★ DESTACADO</Text>
                     </View>
                 )}
-
-                <TouchableOpacity style={styles.bookmarkButton}>
-                    <MaterialCommunityIcons name="bookmark" size={20} color={colors.white} />
-                </TouchableOpacity>
-
-                <View style={styles.ratingBadge}>
-                    <MaterialCommunityIcons name="star" size={14} color={colors.accent} />
-                    <Text style={styles.ratingText}>{rating}</Text>
-                </View>
             </View>
 
             <View style={styles.content}>
-                <View style={styles.headerRow}>
-                    <Text style={styles.name} numberOfLines={1}>{establishment.name}</Text>
-                    <Text style={styles.category} numberOfLines={1}>CAFETERÍA</Text>
-                </View>
+                <Text style={styles.name} numberOfLines={1}>{establishment.name}</Text>
 
-                <View style={styles.footerRow}>
-                    <View style={styles.statusContainer}>
-                        <MaterialCommunityIcons
-                            name={isOpen ? "clock-outline" : "lock-outline"}
-                            size={16}
-                            color={isOpen ? colors.primary : '#94A3B8'}
-                        />
-                        <Text style={[
-                            styles.statusText,
-                            { color: isOpen ? colors.primary : '#94A3B8' }
-                        ]}>
-                            {isOpen ? "Abierto ahora" : "Cerrado"}
-                        </Text>
-                    </View>
+                {description ? (
+                    <Text style={styles.description} numberOfLines={2}>{description}</Text>
+                ) : null}
 
-                    <View style={styles.distanceContainer}>
-                        <MaterialCommunityIcons name="map-marker-distance" size={16} color="#94A3B8" />
-                        <Text style={styles.distanceText}>A {distance}</Text>
+                {(address || hasBenefit) && (
+                    <View style={styles.footerRow}>
+                        {address ? (
+                            <View style={styles.addressContainer}>
+                                <MaterialCommunityIcons name="map-marker-outline" size={16} color="#94A3B8" />
+                                <Text style={styles.addressText} numberOfLines={1}>{address}</Text>
+                            </View>
+                        ) : <View style={styles.addressContainer} />}
+
+                        {hasBenefit && (
+                            <View style={styles.benefitChip}>
+                                <MaterialCommunityIcons name="ticket-percent" size={14} color={colors.primaryDark} />
+                                <Text style={styles.benefitText}>Beneficio</Text>
+                            </View>
+                        )}
                     </View>
-                </View>
+                )}
             </View>
         </TouchableOpacity>
     );
@@ -129,78 +123,50 @@ const styles = StyleSheet.create({
         color: colors.primaryDark,
         letterSpacing: -0.2,
     },
-    bookmarkButton: {
-        position: 'absolute',
-        top: 12,
-        right: 12,
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    ratingBadge: {
-        position: 'absolute',
-        bottom: 12,
-        left: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(255, 255, 255, 0.9)',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 12,
-        gap: 4,
-    },
-    ratingText: {
-        fontSize: 14,
-        fontFamily: 'LeagueSpartan-Bold',
-        color: colors.primaryDark,
-    },
     content: {
         padding: 20,
-        gap: 12,
-    },
-    headerRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
+        gap: 8,
     },
     name: {
         fontSize: 20,
         fontFamily: 'LeagueSpartan-Bold',
         color: colors.primaryDark,
-        flex: 1,
-        marginRight: 8,
     },
-    category: {
-        fontSize: 11,
-        fontFamily: 'LeagueSpartan-Bold',
-        color: `${colors.primary}B3`,
-        textTransform: 'uppercase',
+    description: {
+        fontSize: 14,
+        lineHeight: 20,
+        color: '#64748B',
+    },
+    addressContainer: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    addressText: {
+        flexShrink: 1,
+        fontSize: 14,
+        fontFamily: 'LeagueSpartan-Medium',
+        color: '#64748B',
+    },
+    benefitChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 12,
+        backgroundColor: colors.accent,
+    },
+    benefitText: {
+        fontSize: 12,
+        fontWeight: '800',
+        color: colors.primaryDark,
     },
     footerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 16,
-    },
-    statusContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    statusText: {
-        fontSize: 14,
-        fontFamily: 'LeagueSpartan-SemiBold',
-    },
-    distanceContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    distanceText: {
-        fontSize: 14,
-        fontFamily: 'LeagueSpartan-Medium',
-        color: '#64748B',
+        gap: 12,
+        marginTop: 4,
     },
 });

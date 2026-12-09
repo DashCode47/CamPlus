@@ -215,7 +215,7 @@ DROP TYPE IF EXISTS "EventCategory", "TripRequestStatus", "TripStatus",
 
 - **Supabase Documentation:** https://supabase.com/docs
 - **Migration Guide:** See `../SUPABASE_MIGRATION.md` for complete migration plan
-- **Setup Guide:** See `../SUPABASE_SETUP_GUIDE.md` for MCP configuration
+- **Setup Guide:** See `../docs/SUPABASE_SETUP_GUIDE.md` for MCP configuration
 
 ## Troubleshooting
 

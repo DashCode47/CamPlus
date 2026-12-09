@@ -3,6 +3,7 @@ import {
   Establishment,
   Promotion,
   PromotionCategory,
+  isPromotionAvailable,
 } from '../../establishments/domain/entities/establishment.entity';
 
 /** Which event categories each interest points to. */
@@ -54,7 +55,7 @@ export const benefitsForYou = (establishments: Establishment[], interests: strin
   const wanted = categoriesFor(interests, PROMO_MATCH);
   return establishments
     .map(establishment => {
-      const active = (establishment.promotions || []).filter(p => p.isActive);
+      const active = (establishment.promotions || []).filter(p => isPromotionAvailable(p));
       const promotion: Promotion | undefined = active.find(p => wanted.has(p.category)) ?? active[0];
       return { establishment, promotion, matches: !!promotion && wanted.has(promotion.category) };
     })

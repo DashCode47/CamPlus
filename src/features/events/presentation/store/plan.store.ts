@@ -4,6 +4,7 @@ import { PlanRepositoryImpl } from '../../data/repositories/plan.repository.impl
 import { GetPlansParams, CreatePlanRequest, SendMessageRequest } from '../../domain/repositories/plan.repository';
 import { JoinPlanUseCase } from '../../domain/usecases/join_plan.usecase';
 import { LeavePlanUseCase } from '../../domain/usecases/leave_plan.usecase';
+import { toDateKey } from '../utils/plan-format';
 
 const repository = new PlanRepositoryImpl();
 const joinPlanUseCase = new JoinPlanUseCase(repository);
@@ -36,6 +37,12 @@ interface PlanState {
   subscribeToPlans: () => () => void;
 }
 
+/** How long the feed waits after a realtime change before reloading, to batch bursts. */
+const PLANS_RELOAD_DELAY_MS = 2000;
+
+/** Filters of the last fetchPlans call, reused when realtime asks for a refetch. */
+let lastPlansParams: GetPlansParams | undefined;
+
 export const usePlanStore = create<PlanState>((set, get) => ({
   plans: [],
   myPlans: [],
@@ -43,9 +50,11 @@ export const usePlanStore = create<PlanState>((set, get) => ({
   isLoading: false,
   error: null,
 
+  // Lists upcoming plans by default (from today on); past ones are not useful to join.
   fetchPlans: async (params) => {
+    lastPlansParams = params;
     set({ isLoading: true, error: null });
-    const result = await repository.getPlans(params);
+    const result = await repository.getPlans({ dateFrom: toDateKey(new Date()), ...params });
     result.fold(
       (failure) => set({ error: failure.message, isLoading: false }),
       (plans) => set({ plans, isLoading: false })
@@ -227,12 +236,23 @@ export const usePlanStore = create<PlanState>((set, get) => ({
     });
   },
 
+  // Every join, leave or approval on campus fires here for every user watching
+  // the feed, so changes are batched into one reload instead of one each.
   subscribeToPlans: () => {
-    return repository.subscribeToPlans(() => {
-      get().fetchPlans();
-      get().fetchMyPlans();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = repository.subscribeToPlans(() => {
+      if (timer) { return; }
+      timer = setTimeout(() => {
+        timer = null;
+        get().fetchPlans(lastPlansParams);
+        get().fetchMyPlans();
+      }, PLANS_RELOAD_DELAY_MS);
     }, (failure) => {
       set({ error: failure.message });
     });
+    return () => {
+      if (timer) { clearTimeout(timer); }
+      unsubscribe();
+    };
   },
 }));

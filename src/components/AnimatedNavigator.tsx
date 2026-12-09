@@ -21,7 +21,8 @@ interface AnimatedNavigatorProps {
 
 const navigationItems: NavigationItem[] = [
     { key: 'home', icon: 'home-outline', iconActive: 'home' },
-    { key: 'establishments', icon: 'storefront-outline', iconActive: 'storefront' },
+    // Negocios (Beneficios + Lugares). The route keeps its old name, 'posts'.
+    // Ticket icon, not a storefront: that would look like the marketplace's 'store' icon next to it.
     { key: 'posts', icon: 'ticket-percent-outline', iconActive: 'ticket-percent' },
     { key: 'marketplace', icon: 'store-outline', iconActive: 'store' },
     { key: 'rides', icon: 'car-outline', iconActive: 'car' },

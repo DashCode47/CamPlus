@@ -1,7 +1,7 @@
 import { supabase } from '../../../../lib/supabase';
 import { Either, left, right } from '../../../../core/utils/either';
 import { Failure, ServerFailure } from '../../../../core/errors/failure';
-import { Establishment, Promotion } from '../../domain/entities/establishment.entity';
+import { Establishment, Promotion, isPromotionAvailable } from '../../domain/entities/establishment.entity';
 import { 
   IEstablishmentRepository, 
   GetEstablishmentsParams, 
@@ -19,12 +19,20 @@ export class EstablishmentRepositoryImpl implements IEstablishmentRepository {
       const from = (page - 1) * limit;
       const to = from + limit - 1;
 
-      let query = supabase
-        .from('establishments')
-        .select(`
-          *,
-          promotions:promotions(*)
-        `, { count: 'exact' })
+      let query = params?.hasActivePromotions
+        // Filter in the database: only businesses with a promotion running now, and only
+        // those promotions. Filtering after paging would miss older businesses.
+        ? supabase
+            .from('establishments')
+            .select('*, promotions:promotions!inner(*)', { count: 'exact' })
+            .eq('promotions.is_active', true)
+            .lte('promotions.startDate', new Date().toISOString())
+            .gte('promotions.endDate', new Date().toISOString())
+        : supabase
+            .from('establishments')
+            .select('*, promotions:promotions(*)', { count: 'exact' });
+
+      query = query
         .eq('isActive', true)
         .order('created_at', { ascending: false })
         .range(from, to);
@@ -36,10 +44,9 @@ export class EstablishmentRepositoryImpl implements IEstablishmentRepository {
       let establishments = (data as unknown as EstablishmentRow[] || []).map(EstablishmentMapper.toEntity);
 
       if (params?.hasActivePromotions) {
-        establishments = establishments.filter(
-          est => est.promotions && est.promotions.length > 0 &&
-          est.promotions.some(p => p.isActive)
-        );
+        establishments = establishments
+          .map(est => ({ ...est, promotions: (est.promotions || []).filter(p => isPromotionAvailable(p)) }))
+          .filter(est => est.promotions.length > 0);
       }
 
       return right({

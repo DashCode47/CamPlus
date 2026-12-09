@@ -7,6 +7,7 @@ export enum PlanCategory {
   MUSICA = 'MUSICA',
   VIAJE = 'VIAJE',
   COMIDA = 'COMIDA',
+  VIDEOJUEGOS = 'VIDEOJUEGOS',
   OTRO = 'OTRO',
 }
 

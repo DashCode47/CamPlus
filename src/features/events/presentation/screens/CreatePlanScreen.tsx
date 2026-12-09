@@ -14,6 +14,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { EventStackParamList } from '../../../../navigation/types';
+import { toDateKey } from '../utils/plan-format';
 import { usePlanStore } from '../store/plan.store';
 import { PlanCategory } from '../../domain/entities/plan.entity';
 import { colors } from '../../../../config/colors';
@@ -185,7 +186,7 @@ export const CreatePlanScreen = () => {
 
     try {
       setLoading(true);
-      const dateStr = date.toISOString().split('T')[0];
+      const dateStr = toDateKey(date);
       const timeStr = formatTimeDisplay(startTime);
 
       const success = await createPlan({

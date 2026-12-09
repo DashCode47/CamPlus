@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions } from 'react-native';
-import { Plan } from '../../domain/entities/plan.entity';
+import { Plan, PlanParticipantStatus } from '../../domain/entities/plan.entity';
 import { usePlanStore } from '../store/plan.store';
+import { parsePlanDate } from '../utils/plan-format';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -9,13 +10,22 @@ export const usePlanDetailSheet = (
   planId: string | null,
   visible: boolean,
   onClose: () => void,
-  onJoin: () => void,
+  onJoin: (leave: boolean) => Promise<void> | void,
 ) => {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [loading, setLoading] = useState(false);
   const [joiningLoading, setJoiningLoading] = useState(false);
   const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const fetchPlanById = usePlanStore(s => s.fetchPlanById);
+  const currentPlan = usePlanStore(s => s.currentPlan);
+
+  // A join from the feed row can finish after the sheet opened; take the
+  // fresher copy so the button never shows a stale state.
+  useEffect(() => {
+    if (visible && currentPlan && currentPlan.id === planId) {
+      setPlan(currentPlan);
+    }
+  }, [currentPlan, visible, planId]);
 
   useEffect(() => {
     if (visible && planId) {
@@ -65,7 +75,8 @@ export const usePlanDetailSheet = (
     try {
       setJoiningLoading(true);
       // onJoin now calls store.joinPlan / store.leavePlan which refreshes the list
-      await onJoin();
+      // Decide from the plan this sheet shows, not from the feed list.
+      await onJoin(!!plan?.isParticipating);
       // Refetch this plan's detail so the sheet UI updates too
       await fetchPlanDetails();
     } catch (error) {
@@ -83,6 +94,7 @@ export const usePlanDetailSheet = (
       DEPORTE: '⚽',
       CINE: '🎬',
       MUSICA: '🎵',
+      VIDEOJUEGOS: '🎮',
       VIAJE: '✈️',
       COMIDA: '🍕',
       OTRO: '⭐',
@@ -93,7 +105,7 @@ export const usePlanDetailSheet = (
   const formatTime = (time: string) => time.slice(0, 5);
 
   const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
+    const date = parsePlanDate(dateStr);
     return date.toLocaleDateString('es-ES', {
       weekday: 'short',
       day: 'numeric',
@@ -101,7 +113,9 @@ export const usePlanDetailSheet = (
     });
   };
 
-  const activeParticipants = plan?.participants?.filter(p => p.leftAt === null) ?? [];
+  const activeParticipants = plan?.participants?.filter(
+    p => p.leftAt === null && p.status === PlanParticipantStatus.APPROVED,
+  ) ?? [];
   const displayParticipants = activeParticipants.slice(0, 3);
   const additionalCount = Math.max(activeParticipants.length - 3, 0);
 

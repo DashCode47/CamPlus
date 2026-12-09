@@ -10,7 +10,6 @@ import { RideStack } from './RideStack';
 import { EventStack } from './EventStack';
 import { BenefitsNavigator } from './BenefitsNavigator';
 import { useNavbar } from '../contexts/NavbarContext';
-import { EstablishmentsScreen } from '../features/establishments/presentation/screens/EstablishmentsScreen';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -67,10 +66,6 @@ export const MainTabNavigator = () => {
                 <Tab.Screen
                     name="home"
                     component={HomeStack}
-                />
-                <Tab.Screen
-                    name="establishments"
-                    component={EstablishmentsScreen}
                 />
                 <Tab.Screen
                     name="posts"

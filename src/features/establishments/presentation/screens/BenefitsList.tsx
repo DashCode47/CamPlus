@@ -5,7 +5,6 @@ import {
     StyleSheet,
     ScrollView,
     TouchableOpacity,
-    StatusBar,
     Dimensions,
     Image,
     ActivityIndicator,
@@ -16,10 +15,9 @@ import { BenefitsStackParamList } from '../../../../navigation/types';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Promotion, Establishment } from '../../domain/entities/establishment.entity';
+import { Promotion, Establishment, isPromotionAvailable } from '../../domain/entities/establishment.entity';
 import { BENEFIT_DETAILS } from '../../../../config/constants';
 import { useEstablishmentStore } from '../store/establishment.store';
-import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type BenefitsScreenNavigationProp = NativeStackNavigationProp<BenefitsStackParamList>;
 
@@ -110,24 +108,40 @@ const MasonryBenefitCard: React.FC<MasonryBenefitCardProps> = ({
     );
 };
 
-export const BenefitsScreen = () => {
+interface BenefitsListProps {
+    /** Text from the screen's search box: matches the business name or the promotion title. */
+    query?: string;
+    /** Reports how many benefits are running, for the counter in the segment. */
+    onCount?: (count: number) => void;
+}
+
+/** The "Beneficios" view of the Negocios tab (see BusinessesScreen). */
+export const BenefitsList: React.FC<BenefitsListProps> = ({ query = '', onCount }) => {
     const insets = useSafeAreaInsets();
     const navigation = useNavigation<BenefitsScreenNavigationProp>();
     const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
 
-    const { establishments, isLoading: loading, fetchEstablishments } = useEstablishmentStore();
+    const getEstablishmentsWithPromotions = useEstablishmentStore(state => state.getEstablishmentsWithPromotions);
+    // Own list, not the store's shared page of the 10 newest businesses: businesses with
+    // promotions can be older and would never show up there.
+    const [establishments, setEstablishments] = useState<Establishment[]>([]);
+    const [loading, setLoading] = useState(true);
 
     const categories = ['Todos', 'Comida', 'Bebidas', 'Entretenimiento', 'Otros'];
 
     useEffect(() => {
-        fetchEstablishments();
-    }, []);
+        let cancelled = false;
+        getEstablishmentsWithPromotions()
+            .then(list => { if (!cancelled) {setEstablishments(list);} })
+            .finally(() => { if (!cancelled) {setLoading(false);} });
+        return () => { cancelled = true; };
+    }, [getEstablishmentsWithPromotions]);
 
     const promotionsWithEstablishments = useMemo(() => {
         const allPromotionsData: Array<{ promotion: Promotion; establishment: Establishment }> = [];
 
         establishments.forEach(establishment => {
-            const activePromotions = (establishment.promotions || []).filter(promo => promo.isActive);
+            const activePromotions = (establishment.promotions || []).filter(promo => isPromotionAvailable(promo));
 
             activePromotions.forEach(promotion => {
                 allPromotionsData.push({ promotion, establishment });
@@ -143,24 +157,31 @@ export const BenefitsScreen = () => {
         };
 
         const categoryFilter = categoryMap[selectedCategory] || 'ALL';
+        const q = query.trim().toLowerCase();
 
-        if (categoryFilter === 'ALL') {
-            return allPromotionsData;
-        }
+        return allPromotionsData.filter(item =>
+            (categoryFilter === 'ALL' || item.promotion.category === categoryFilter) &&
+            (!q ||
+                item.establishment.name.toLowerCase().includes(q) ||
+                (item.promotion.title || '').toLowerCase().includes(q)),
+        );
+    }, [establishments, selectedCategory, query]);
 
-        return allPromotionsData.filter(item => item.promotion.category === categoryFilter);
-    }, [establishments, selectedCategory]);
+    const totalBenefits = useMemo(
+        () => establishments.reduce((n, e) => n + (e.promotions || []).filter(p => isPromotionAvailable(p)).length, 0),
+        [establishments],
+    );
+    useEffect(() => {
+        if (!loading) {onCount?.(totalBenefits);}
+    }, [loading, totalBenefits, onCount]);
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
-
-            <ScreenHeader title="Beneficios" />
-
             <ScrollView
                 style={styles.scrollView}
                 contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
-                showsVerticalScrollIndicator={false}>
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled">
 
                 <ScrollView
                     horizontal
@@ -233,7 +254,11 @@ export const BenefitsScreen = () => {
                     ) : (
                         <View style={styles.emptyState}>
                             <MaterialCommunityIcons name="tag-off" size={48} color="#ccc" />
-                            <Text style={styles.emptyStateText}>No hay beneficios disponibles</Text>
+                            <Text style={styles.emptyStateText}>
+                                {query.trim() || selectedCategory !== 'Todos'
+                                    ? 'Ningún beneficio coincide'
+                                    : 'No hay beneficios disponibles'}
+                            </Text>
                         </View>
                     )}
                 </View>
@@ -243,9 +268,9 @@ export const BenefitsScreen = () => {
 };
 
 const styles = StyleSheet.create({
+    // Transparent: the Negocios screen sets the background for both views.
     container: {
         flex: 1,
-        backgroundColor: colors.white,
     },
     scrollView: {
         flex: 1,

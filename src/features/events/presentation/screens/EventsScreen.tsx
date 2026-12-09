@@ -16,7 +16,7 @@ import {
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors } from '../../../../config/colors';
 import { globalStyles, FONT_FAMILY } from '../../../../config/globalStyles';
@@ -26,6 +26,8 @@ import { EventStackParamList } from '../../../../navigation/types';
 import { PlansTab } from '../components/PlansTab';
 import { PlanDetailSheet } from '../components/PlanDetailSheet';
 import { usePlanStore } from '../store/plan.store';
+import { parsePlanDate, toDateKey } from '../utils/plan-format';
+import { SegmentedControl } from '../../../../components/SegmentedControl';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type EventsScreenNavigationProp = NativeStackNavigationProp<EventStackParamList, 'EventsList'>;
@@ -56,11 +58,17 @@ export const EventsScreen = () => {
   const insets = useSafeAreaInsets();
 
   const { events, isLoading: loading, fetchEvents, attendEvent, cancelAttendance } = useEventStore();
-  const { joinPlan, leavePlan, plans } = usePlanStore();
+  const { joinPlan, leavePlan, fetchPlans, fetchMyPlans } = usePlanStore();
 
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [activeTab, setActiveTab] = useState<TabType>('eventos');
+  const route = useRoute<RouteProp<EventStackParamList, 'EventsList'>>();
+  const [activeTab, setActiveTab] = useState<TabType>(route.params?.tab ?? 'eventos');
+
+  // Links like Home's "Ver planes para hoy" pick the view, also when the tab is already open.
+  useEffect(() => {
+    if (route.params?.tab) {setActiveTab(route.params.tab);}
+  }, [route.params?.tab]);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [planSheetVisible, setPlanSheetVisible] = useState(false);
   const featuredScrollRef = useRef<FlatList>(null);
@@ -71,15 +79,16 @@ export const EventsScreen = () => {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await fetchEvents();
+    await Promise.all([fetchEvents(), fetchPlans(), fetchMyPlans()]);
     setRefreshing(false);
-  }, [fetchEvents]);
+  }, [fetchEvents, fetchPlans, fetchMyPlans]);
 
   // Get featured events (upcoming events with images or most attendees)
   const featuredEvents = useMemo(() => {
     const now = new Date();
     return events
-      .filter(event => new Date(event.startTime) >= now)
+      // Keep an event until it ends, not just until it starts.
+      .filter(event => new Date(event.endTime ?? event.startTime) >= now)
       // Destacados (pagados) primero, luego por asistentes
       .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.attendeesCount - a.attendeesCount)
       .slice(0, 5);
@@ -97,7 +106,8 @@ export const EventsScreen = () => {
       eventDate.setHours(0, 0, 0, 0);
       // Only include future events or today's events
       if (eventDate >= today) {
-        const dateKey = eventDate.toISOString().split('T')[0];
+        // Local day: toISOString() is UTC and put evening events on the next day.
+        const dateKey = toDateKey(eventDate);
         eventDatesMap.set(dateKey, (eventDatesMap.get(dateKey) || 0) + 1);
       }
     });
@@ -107,7 +117,7 @@ export const EventsScreen = () => {
     const sortedDates = Array.from(eventDatesMap.keys()).sort();
 
     sortedDates.forEach(dateKey => {
-      const date = new Date(dateKey);
+      const date = parsePlanDate(dateKey);
       const isToday = date.getTime() === today.getTime();
 
       days.push({
@@ -137,12 +147,8 @@ export const EventsScreen = () => {
 
   // Get events for selected date
   const eventsForSelectedDate = useMemo(() => {
-    const selectedDateStr = selectedDate.toISOString().split('T')[0];
-    return events.filter(event => {
-      const eventDate = new Date(event.startTime);
-      const eventDateStr = eventDate.toISOString().split('T')[0];
-      return eventDateStr === selectedDateStr;
-    });
+    const selectedDateStr = toDateKey(selectedDate);
+    return events.filter(event => toDateKey(new Date(event.startTime)) === selectedDateStr);
   }, [events, selectedDate]);
 
   // Auto-select first day with events on load
@@ -228,10 +234,6 @@ export const EventsScreen = () => {
     setPlanSheetVisible(true);
   };
 
-  const handleCreatePlan = () => {
-    navigation.navigate('CreatePlan');
-  };
-
   const handleClosePlanSheet = () => {
     setPlanSheetVisible(false);
     setTimeout(() => {
@@ -239,10 +241,9 @@ export const EventsScreen = () => {
     }, 300);
   };
 
-  const handleJoinPlan = async () => {
-    if (!selectedPlanId) return;
-    const plan = plans.find(p => p.id === selectedPlanId);
-    if (plan?.isParticipating) {
+  const handleJoinPlan = async (leave: boolean) => {
+    if (!selectedPlanId) { return; }
+    if (leave) {
       await leavePlan(selectedPlanId);
     } else {
       await joinPlan(selectedPlanId);
@@ -276,7 +277,11 @@ export const EventsScreen = () => {
             style={styles.featuredGradient}
           />
           {/* Badge */}
-          {item.isFeatured && (
+          {!item.isAccepted ? (
+            <View style={[styles.featuredBadge, styles.pendingBadge]}>
+              <Text style={[styles.featuredBadgeText, styles.pendingBadgeText]}>EN REVISIÓN</Text>
+            </View>
+          ) : item.isFeatured && (
             <View style={styles.featuredBadge}>
               <Text style={styles.featuredBadgeText}>DESTACADO</Text>
             </View>
@@ -299,12 +304,19 @@ export const EventsScreen = () => {
     );
   };
 
+  // The strip lists only days with events, which can be weeks or months apart,
+  // so each chip says its month (and the year when it isn't this one).
+  const monthLabel = (date: Date): string => {
+    const month = date.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '').toUpperCase();
+    return date.getFullYear() === new Date().getFullYear() ? month : `${month} ${date.getFullYear()}`;
+  };
+
   const renderCalendarDay = (day: CalendarDay) => {
-    const isSelected = day.date.toISOString().split('T')[0] === selectedDate.toISOString().split('T')[0];
+    const isSelected = toDateKey(day.date) === toDateKey(selectedDate);
 
     return (
       <TouchableOpacity
-        key={day.date.toISOString()}
+        key={toDateKey(day.date)}
         style={[
           styles.calendarDay,
           day.isToday && isSelected && styles.calendarDayToday,
@@ -323,6 +335,12 @@ export const EventsScreen = () => {
           (isSelected || day.isToday) && isSelected && styles.calendarDayNumberActive,
         ]}>
           {day.dayNumber}
+        </Text>
+        <Text style={[
+          styles.calendarDayMonth,
+          isSelected && styles.calendarDayNameActive,
+        ]}>
+          {monthLabel(day.date)}
         </Text>
         {day.hasEvents && isSelected && (
           <View style={styles.calendarDayDot} />
@@ -366,6 +384,13 @@ export const EventsScreen = () => {
                 </Text>
               </View>
             </View>
+
+            {!event.isAccepted && (
+              <View style={styles.pendingPill}>
+                <MaterialCommunityIcons name="clock-outline" size={13} color="#B45309" />
+                <Text style={styles.pendingPillText}>En revisión · solo tú lo ves</Text>
+              </View>
+            )}
 
             <View style={styles.eventInfoContainer}>
               <View style={styles.eventInfoRow}>
@@ -414,39 +439,15 @@ export const EventsScreen = () => {
 
       <ScreenHeader title="Eventos y Planes" />
 
-      {/* Tabs */}
-      <View style={styles.tabsContainer}>
-        <View style={styles.tabsWrapper}>
-          <TouchableOpacity
-            style={[
-              styles.tab,
-              activeTab === 'eventos' && styles.tabActive,
-            ]}
-            onPress={() => setActiveTab('eventos')}
-            activeOpacity={0.7}>
-            <Text style={[
-              styles.tabText,
-              activeTab === 'eventos' && styles.tabTextActive,
-            ]}>
-              Eventos
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.tab,
-              activeTab === 'planes' && styles.tabActive,
-            ]}
-            onPress={() => setActiveTab('planes')}
-            activeOpacity={0.7}>
-            <Text style={[
-              styles.tabText,
-              activeTab === 'planes' && styles.tabTextActive,
-            ]}>
-              Planes
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <SegmentedControl
+        style={styles.segments}
+        value={activeTab}
+        onChange={setActiveTab}
+        segments={[
+          { key: 'eventos', label: 'Eventos', icon: 'calendar-star' },
+          { key: 'planes', label: 'Planes', icon: 'account-group-outline' },
+        ]}
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -487,7 +488,7 @@ export const EventsScreen = () => {
             {/* Weekly Calendar Strip */}
             {calendarDays.length > 0 && (
               <View style={styles.calendarSection}>
-                <Text style={styles.calendarTitle}>Calendario Semanal</Text>
+                <Text style={styles.calendarTitle}>Fechas con eventos</Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -532,19 +533,20 @@ export const EventsScreen = () => {
         {activeTab === 'planes' && (
           <PlansTab
             onPlanPress={handlePlanPress}
-            onCreatePress={handleCreatePlan}
             onMyPlansPress={() => navigation.navigate('MyPlans')}
           />
         )}
       </ScrollView>
 
-      {/* Floating Action Button */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={activeTab === 'eventos' ? handleCreateEvent : handleCreatePlan}
-        activeOpacity={0.9}>
-        <MaterialCommunityIcons name="plus" size={28} color={colors.white} />
-      </TouchableOpacity>
+      {/* Floating Action Button (plans are created from the composer in the Planes tab) */}
+      {activeTab === 'eventos' && (
+        <TouchableOpacity
+          style={styles.fab}
+          onPress={handleCreateEvent}
+          activeOpacity={0.9}>
+          <MaterialCommunityIcons name="plus" size={28} color={colors.white} />
+        </TouchableOpacity>
+      )}
 
       {/* Plan Detail Sheet */}
       <PlanDetailSheet
@@ -554,6 +556,10 @@ export const EventsScreen = () => {
         onJoin={handleJoinPlan}
         onViewComments={(id, title) => {
           navigation.navigate('PlanComments', { planId: id, planTitle: title });
+        }}
+        onManage={(id) => {
+          handleClosePlanSheet();
+          navigation.navigate('ManagePlanParticipants', { planId: id });
         }}
       />
     </View>
@@ -653,6 +659,28 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 16,
   },
+  pendingBadge: {
+    backgroundColor: '#FEF3C7',
+  },
+  pendingBadgeText: {
+    color: '#B45309',
+  },
+  pendingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    marginTop: 6,
+  },
+  pendingPillText: {
+    fontSize: 12,
+    fontFamily: FONT_FAMILY.BOLD,
+    color: '#B45309',
+  },
   featuredBadgeText: {
     fontSize: 10,
     fontFamily: FONT_FAMILY.BOLD,
@@ -709,8 +737,9 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   calendarDay: {
-    minWidth: 60,
-    height: 72,
+    minWidth: 64,
+    height: 84,
+    paddingHorizontal: 8,
     backgroundColor: colors.white,
     borderRadius: 12,
     justifyContent: 'center',
@@ -730,8 +759,8 @@ const styles = StyleSheet.create({
   },
   calendarDayToday: {
     shadowOffset: { width: 0, height: 8 },
-    minWidth: 64,
-    height: 84,
+    minWidth: 68,
+    height: 96,
     backgroundColor: colors.primary,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -758,6 +787,12 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontFamily: FONT_FAMILY.BOLD,
     color: colors.primaryDark,
+  },
+  calendarDayMonth: {
+    fontSize: 10,
+    fontFamily: FONT_FAMILY.SEMI_BOLD,
+    color: '#9CA3AF',
+    marginTop: 2,
   },
   calendarDayNumberActive: {
     color: colors.white,
@@ -947,47 +982,8 @@ const styles = StyleSheet.create({
   },
 
   // Tabs
-  tabsContainer: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    backgroundColor: 'rgba(246, 248, 247, 0.95)',
-  },
-  tabsWrapper: {
-    shadowOffset: { width: 0, height: 2 },
-    backgroundColor: colors.white,
-    padding: 4,
-    borderRadius: 100,
-    flexDirection: 'row',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
-  tabActive: {
-    shadowOffset: { width: 0, height: 4 },
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  tabText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: '#6B7280',
-  },
-  tabTextActive: {
-    color: colors.white,
+  segments: {
+    marginHorizontal: 20,
+    marginBottom: 16,
   },
 });

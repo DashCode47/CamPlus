@@ -113,6 +113,12 @@ export const HomeScreen: React.FC = () => {
   }, [benefitItems]);
 
   const openTab = (tab: string) => () => navigation.getParent()?.navigate(tab as never);
+  // "Ver planes para hoy" lands on the Planes view of the Eventos tab.
+  const openPlans = () =>
+    navigation.getParent()?.navigate('events' as never, { screen: 'EventsList', params: { tab: 'planes' } } as never);
+  // The Negocios tab is registered as 'posts'; it opens on its Beneficios view.
+  const openBenefits = () =>
+    navigation.getParent()?.navigate('posts' as never, { screen: 'BenefitsList', params: { segment: 'benefits' } } as never);
 
   const openEstablishment = (establishment: Establishment, promotion?: Promotion) => {
     analytics.trackClick('ESTABLISHMENT', establishment.id);
@@ -134,7 +140,7 @@ export const HomeScreen: React.FC = () => {
   const shortcuts: Array<{ label: string; icon: string; color: string; tint: string; onPress: () => void }> = [
     { label: 'Horario', icon: 'calendar-clock', color: colors.primary, tint: `${colors.primary}14`, onPress: () => navigation.navigate('Schedule') },
     { label: 'Empleos', icon: 'briefcase-outline', color: '#2F6FDE', tint: '#2F6FDE14', onPress: () => navigation.navigate('Jobs') },
-    { label: 'Beneficios', icon: 'ticket-percent-outline', color: '#D98E04', tint: `${colors.accent}26`, onPress: openTab('establishments') },
+    { label: 'Beneficios', icon: 'ticket-percent-outline', color: '#D98E04', tint: `${colors.accent}26`, onPress: openBenefits },
     { label: 'Eventos', icon: 'party-popper', color: '#8E44AD', tint: '#8E44AD14', onPress: openTab('events') },
     { label: 'Confesiones', icon: 'incognito', color: '#C0392B', tint: '#C0392B14', onPress: () => navigation.navigate('Confessions') },
   ];
@@ -208,7 +214,7 @@ export const HomeScreen: React.FC = () => {
             productAnalytics.track('my_day_open_schedule');
             navigation.navigate('Schedule');
           }}
-          onOpenEvents={openTab('events')}
+          onOpenEvents={openPlans}
         />
 
         {/* 2. Accesos rápidos */}
@@ -266,7 +272,7 @@ export const HomeScreen: React.FC = () => {
 
         {/* 4. Beneficios: un solo carrusel (antes: lista completa + chips) */}
         <View style={styles.block}>
-          <SectionHeader title="Beneficios para ti" action="Ver todos" onAction={openTab('establishments')} />
+          <SectionHeader title="Beneficios para ti" action="Ver todos" onAction={openBenefits} />
           {benefitItems.length > 0 ? (
             <ScrollView
               horizontal

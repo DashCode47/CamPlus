@@ -10,6 +10,7 @@ import {
   SafeAreaView,
   Linking,
   Alert,
+  Share,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -23,6 +24,9 @@ import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import Carousel, { ICarouselInstance } from 'react-native-reanimated-carousel';
 import { formatListingPrice, openWhatsApp, isPhoneNumber } from '../../../../core/utils/monetization';
 import { analytics } from '../../../../services/analytics.service';
+import { useAuthStore, useMarketplaceStore } from '../../../../store';
+import { FormattedText } from '../../../../components/FormattedText';
+import { stripChatFormatting } from '../../../../core/utils/chat-format';
 
 type PostDetailsScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'PostDetails'>;
 type PostDetailsScreenRouteProp = RouteProp<PostStackParamList, 'PostDetails'>;
@@ -51,7 +55,9 @@ export const PostDetailsScreen = () => {
   const route = useRoute<PostDetailsScreenRouteProp>();
   const { postData, productData } = route.params;
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isBookmarked, setIsBookmarked] = useState(false);
+  const user = useAuthStore(s => s.user);
+  const favoriteIds = useMarketplaceStore(s => s.favoriteIds);
+  const toggleFavorite = useMarketplaceStore(s => s.toggleFavorite);
   const carouselRef = useRef<ICarouselInstance>(null);
 
   useHideNavbar(true);
@@ -59,6 +65,17 @@ export const PostDetailsScreen = () => {
   // Determine if we're showing a Product or a Post
   const isProduct = !!productData;
   const data = productData || postData;
+  // Only marketplace products can be saved (old posts have no table behind them).
+  const isBookmarked = !!productData && favoriteIds.includes(productData.id);
+  const seller = productData?.author;
+  const isOwnProduct = !!productData && !!user && productData.authorId === user.id;
+
+  const handleToggleSave = () => {
+    if (!productData) return;
+    toggleFavorite(productData).catch(() =>
+      Alert.alert('No se pudo guardar', 'Revisa tu conexión e inténtalo de nuevo.'),
+    );
+  };
 
   if (!data) {
     return (
@@ -151,6 +168,18 @@ export const PostDetailsScreen = () => {
     }
   };
 
+  // The app has no links into a product, so share it as text someone can act on.
+  const handleShare = () => {
+    // Shared text goes to any app, so drop the *bold*/_italic_ marks.
+    const summary = stripChatFormatting(displayData.description ?? '').split('\n').map(l => l.trim()).find(Boolean);
+    const lines = [
+      [displayData.title, displayData.price].filter(Boolean).join(' · '),
+      summary && summary !== displayData.title ? summary : null,
+      'Míralo en el Marketplace de CamPlus.',
+    ].filter(Boolean);
+    Share.share({ message: lines.join('\n') }).catch(() => {});
+  };
+
   // Format date
   const formatDate = (dateString: string) => {
     try {
@@ -175,18 +204,22 @@ export const PostDetailsScreen = () => {
           <MaterialCommunityIcons name="chevron-left" size={24} color={colors.black} />
         </TouchableOpacity>
         <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.notificationButton}>
+          <TouchableOpacity
+            style={styles.notificationButton}
+            onPress={handleShare}
+            accessibilityLabel="Compartir">
             <MaterialCommunityIcons name="share-variant" size={20} color={colors.white} />
           </TouchableOpacity>
-          <TouchableOpacity
+          {isProduct && <TouchableOpacity
             style={styles.bookmarkButton}
-            onPress={() => setIsBookmarked(!isBookmarked)}>
+            onPress={handleToggleSave}
+            accessibilityLabel={isBookmarked ? 'Quitar de guardados' : 'Guardar'}>
             <MaterialCommunityIcons
               name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
               size={20}
               color={colors.white}
             />
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </View>
       </View>
 
@@ -238,15 +271,18 @@ export const PostDetailsScreen = () => {
           {/* Title */}
           <View style={styles.titleSection}>
             <Text style={styles.productTitle}>{displayData.title}</Text>
-            <TouchableOpacity
-              style={styles.titleBookmark}
-              onPress={() => setIsBookmarked(!isBookmarked)}>
-              <MaterialCommunityIcons
-                name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-                size={24}
-                color="#999"
-              />
-            </TouchableOpacity>
+            {isProduct && (
+              <TouchableOpacity
+                style={styles.titleBookmark}
+                onPress={handleToggleSave}
+                accessibilityLabel={isBookmarked ? 'Quitar de guardados' : 'Guardar'}>
+                <MaterialCommunityIcons
+                  name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                  size={24}
+                  color={isBookmarked ? colors.primary : '#999'}
+                />
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Price */}
@@ -270,7 +306,7 @@ export const PostDetailsScreen = () => {
           {/* Description */}
           <View style={styles.descriptionSection}>
             <Text style={styles.descriptionTitle}>Descripción</Text>
-            <Text style={styles.descriptionText}>{displayData.description}</Text>
+            <FormattedText style={styles.descriptionText}>{displayData.description ?? ''}</FormattedText>
           </View>
 
           {/* Contact Info */}
@@ -290,21 +326,31 @@ export const PostDetailsScreen = () => {
           {/* Divider */}
           <View style={styles.divider} />
 
-          {/* Seller Info */}
-          <View style={styles.sellerSection}>
-            <Text style={styles.sellerSectionTitle}>Información del vendedor</Text>
-            <View style={styles.sellerCard}>
-              <View style={styles.sellerLeft}>
-                <View style={styles.sellerAvatarPlaceholder}>
-                  <MaterialCommunityIcons name="account" size={24} color="#666" />
-                </View>
-                <View style={styles.sellerInfo}>
-                  <Text style={styles.sellerName}>Vendedor</Text>
-                  <Text style={styles.sellerCareer}>Estudiante</Text>
+          {/* Seller Info: the product's author, from their profile. */}
+          {seller && (
+            <View style={styles.sellerSection}>
+              <Text style={styles.sellerSectionTitle}>Información del vendedor</Text>
+              <View style={styles.sellerCard}>
+                <View style={styles.sellerLeft}>
+                  {seller.avatarUrl ? (
+                    <Image source={{ uri: seller.avatarUrl }} style={styles.sellerAvatar} />
+                  ) : (
+                    <View style={styles.sellerAvatarPlaceholder}>
+                      <Text style={styles.sellerInitial}>
+                        {(seller.name || '?').trim().charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.sellerInfo}>
+                    <Text style={styles.sellerName}>
+                      {isOwnProduct ? `${seller.name || 'Tú'} (tú)` : seller.name || 'Estudiante'}
+                    </Text>
+                    <Text style={styles.sellerCareer}>{seller.career || 'Estudiante'}</Text>
+                  </View>
                 </View>
               </View>
             </View>
-          </View>
+          )}
         </View>
       </ScrollView>
 
@@ -530,6 +576,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#D9D9D9',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  sellerInitial: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.primary,
   },
   sellerInfo: {
     flex: 1,

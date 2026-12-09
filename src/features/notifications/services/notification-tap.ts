@@ -8,7 +8,10 @@ const openRoute = (route?: NotificationRoute) => {
   const nav = navigationRef.current;
   if (!nav) {return;}
   if (route === 'events') {nav.navigate('Main', { screen: 'events' });}
-  else if (route === 'establishments') {nav.navigate('Main', { screen: 'establishments' });}
+  // The Negocios tab is registered as 'posts' in MainTabNavigator; open its Beneficios view.
+  else if (route === 'benefits' || route === 'establishments') {
+    nav.navigate('Main', { screen: 'posts', params: { screen: 'BenefitsList', params: { segment: 'benefits' } } });
+  }
   else if (route === 'schedule') {nav.navigate('Main', { screen: 'home', params: { screen: 'Schedule' } });}
 };
 

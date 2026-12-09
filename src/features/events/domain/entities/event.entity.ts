@@ -27,6 +27,8 @@ export interface Event {
   creatorId: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  /** Approved by a moderator; until then only its creator sees it. */
+  isAccepted: boolean;
   ticketUrl: string | null;
   createdAt: string;
   updatedAt: string;

@@ -32,7 +32,8 @@ export const useEventStore = create<EventState>((set, get) => ({
 
   fetchEvents: async (params) => {
     set({ isLoading: true, error: null });
-    const result = await repository.getEvents(params);
+    // Lists only events that are still on unless the caller says otherwise.
+    const result = await repository.getEvents({ upcoming: true, ...params });
     result.fold(
       (failure) => set({ error: failure.message, isLoading: false }),
       (events) => set({ events, isLoading: false })

@@ -32,6 +32,7 @@ const getCategoryConfig = (category: PlanCategory) => {
     [PlanCategory.DEPORTE]: { color: '#D1FAE5', emoji: '⚽' },
     [PlanCategory.CINE]: { color: '#E0E7FF', emoji: '🎬' },
     [PlanCategory.MUSICA]: { color: '#FAE8FF', emoji: '🎵' },
+    [PlanCategory.VIDEOJUEGOS]: { color: '#DCFCE7', emoji: '🎮' },
     [PlanCategory.VIAJE]: { color: '#FED7AA', emoji: '✈️' },
     [PlanCategory.COMIDA]: { color: '#FEE2E2', emoji: '🍕' },
     [PlanCategory.OTRO]: { color: '#E5E7EB', emoji: '⭐' },
@@ -248,7 +249,7 @@ export const MyPlansScreen: React.FC = () => {
                   onPress={() => navigation.navigate('ManagePlanParticipants', { planId: plan.id })}
                   activeOpacity={0.7}>
                   <MaterialCommunityIcons name="account-group" size={16} color={colors.white} />
-                  <Text style={styles.actionButtonPrimaryText}>Participanstes</Text>
+                  <Text style={styles.actionButtonPrimaryText}>Participantes</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.actionButtonEdit}

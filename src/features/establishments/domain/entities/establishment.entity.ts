@@ -21,6 +21,18 @@ export interface Promotion {
   updatedAt: string;
 }
 
+/**
+ * A promotion students can use right now: switched on, already started and not expired.
+ * `is_active` alone is not enough: nobody switches a promotion off when its end date passes.
+ */
+export const isPromotionAvailable = (promotion: Promotion, now: Date = new Date()): boolean => {
+  if (!promotion.isActive) {return false;}
+  const time = now.getTime();
+  if (promotion.startDate && new Date(promotion.startDate).getTime() > time) {return false;}
+  if (promotion.endDate && new Date(promotion.endDate).getTime() < time) {return false;}
+  return true;
+};
+
 export interface Establishment {
   id: string;
   name: string;

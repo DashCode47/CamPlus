@@ -23,6 +23,26 @@ export class EventRepositoryImpl implements IEventRepository {
       if (params?.endTime) {
         query = query.lte('fecha_fin', params.endTime);
       }
+      // Both conditions are OR groups; PostgREST takes a single `or`, so they are
+      // nested inside one and(...) instead of sending two.
+      const groups: string[] = [];
+      if (params?.upcoming) {
+        // Ask the database for what's still on instead of filtering on the phone:
+        // the page holds at most 50 rows, so past events would crowd out new ones.
+        // An event with an end time counts until it ends; one without, for its whole day.
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        groups.push(
+          `or(fecha_fin.gte."${now.toISOString()}",`
+          + `and(fecha_fin.is.null,fecha_inicio.gte."${startOfToday.toISOString()}"))`,
+        );
+      }
+      // Only events a moderator approved, plus the user's own so a new event
+      // doesn't vanish for the person who created it while it waits for review.
+      const { data: { session } } = await supabase.auth.getSession();
+      const userId = session?.user?.id;
+      groups.push(userId ? `or(is_acepted.is.true,creado_por.eq.${userId})` : 'is_acepted.is.true');
+      query = query.or(`and(${groups.join(',')})`);
       if (params?.location?.trim()) {
         query = query.ilike('ubicacion', `%${params.location.trim()}%`);
       }

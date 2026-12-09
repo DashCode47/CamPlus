@@ -7,6 +7,8 @@ export interface GetEventsParams {
   startTime?: string;
   endTime?: string;
   location?: string;
+  /** Only events that have not finished yet (ended ones stay out of the query). */
+  upcoming?: boolean;
   page?: number;
   limit?: number;
 }

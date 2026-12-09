@@ -11,6 +11,16 @@ interface MarketplaceState {
   fetchProducts: (params?: { category?: ProductCategory; search?: string; page?: number; limit?: number }) => Promise<void>;
   createProduct: (data: { title: string; description: string; price: number; category: ProductCategory; images?: { base64: string; type: string; name: string }[]; contact?: string; authorId: string }) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
+
+  /** Ids the user saved; drives the save button everywhere. */
+  favoriteIds: string[];
+  /** Full saved products, for the "Guardados" filter. */
+  favoriteProducts: Product[];
+  isLoadingFavorites: boolean;
+  fetchFavoriteIds: () => Promise<void>;
+  fetchFavoriteProducts: () => Promise<void>;
+  /** Saves or un-saves right away on screen, then undoes it if the server refuses. */
+  toggleFavorite: (product: Product) => Promise<void>;
 }
 
 const productRepository = new ProductRepositoryImpl();
@@ -44,6 +54,43 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
       set({ products: [newProduct, ...get().products], isLoading: false });
     } catch (error: any) {
       set({ error: error.message, isLoading: false });
+      throw error;
+    }
+  },
+
+  favoriteIds: [],
+  favoriteProducts: [],
+  isLoadingFavorites: false,
+
+  fetchFavoriteIds: async () => {
+    try {
+      set({ favoriteIds: await productRepository.getFavoriteIds() });
+    } catch (error: any) {
+      set({ error: error.message });
+    }
+  },
+
+  fetchFavoriteProducts: async () => {
+    set({ isLoadingFavorites: true });
+    try {
+      const favoriteProducts = await productRepository.getFavoriteProducts();
+      set({ favoriteProducts, favoriteIds: favoriteProducts.map(p => p.id), isLoadingFavorites: false });
+    } catch (error: any) {
+      set({ error: error.message, isLoadingFavorites: false });
+    }
+  },
+
+  toggleFavorite: async (product) => {
+    const { favoriteIds, favoriteProducts } = get();
+    const wasSaved = favoriteIds.includes(product.id);
+    set(wasSaved
+      ? { favoriteIds: favoriteIds.filter(id => id !== product.id), favoriteProducts: favoriteProducts.filter(p => p.id !== product.id) }
+      : { favoriteIds: [...favoriteIds, product.id], favoriteProducts: [product, ...favoriteProducts] });
+    try {
+      if (wasSaved) await productRepository.removeFavorite(product.id);
+      else await productRepository.addFavorite(product.id);
+    } catch (error: any) {
+      set({ favoriteIds, favoriteProducts, error: error.message });
       throw error;
     }
   },

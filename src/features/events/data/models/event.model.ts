@@ -17,6 +17,7 @@ export interface EventRow {
   creado_por: string;
   imagen: string | null;
   is_featured?: boolean | null;
+  is_acepted?: boolean | null;
   ticket_url?: string | null;
   created_at: string;
   updated_at: string;

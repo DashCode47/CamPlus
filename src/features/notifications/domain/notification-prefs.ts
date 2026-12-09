@@ -20,7 +20,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 export type DigestKind = 'weekend_events' | 'benefit' | 'weekly_preview';
 
 /** Where a notification takes the student when tapped. */
-export type NotificationRoute = 'events' | 'establishments' | 'schedule';
+// 'establishments' is kept only for benefit notices scheduled before 'benefits' existed.
+export type NotificationRoute = 'events' | 'benefits' | 'establishments' | 'schedule';
 
 export interface PlannedNotification {
   id: string;

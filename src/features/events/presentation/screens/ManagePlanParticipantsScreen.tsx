@@ -39,6 +39,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
     visible: boolean;
     title: string;
     message: string;
+    confirmText?: string;
     onConfirm: () => void;
   }>({ visible: false, title: '', message: '', onConfirm: () => { } });
 
@@ -128,6 +129,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
       visible: true,
       title: 'Rechazar Solicitud',
       message: `¿Rechazar la solicitud de ${name}?`,
+      confirmText: 'Rechazar',
       onConfirm: async () => {
         setConfirmModal(prev => ({ ...prev, visible: false }));
         setActionLoading(participant.id);
@@ -316,7 +318,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
         message={confirmModal.message}
         type="danger"
         icon="alert-circle"
-        confirmText="Remover"
+        confirmText={confirmModal.confirmText ?? 'Remover'}
         cancelText="Cancelar"
         onConfirm={confirmModal.onConfirm}
         onCancel={() => setConfirmModal(prev => ({ ...prev, visible: false }))}

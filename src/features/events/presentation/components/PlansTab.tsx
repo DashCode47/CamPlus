@@ -1,339 +1,353 @@
-import React, { useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  ScrollView,
-  TouchableOpacity,
-  Dimensions,
-} from 'react-native';
-import { ErrorModal } from '../../../../components/modals/ErrorModal';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import LinearGradient from 'react-native-linear-gradient';
+import { ErrorModal } from '../../../../components/modals/ErrorModal';
 import { colors } from '../../../../config/colors';
 import { FONT_FAMILY } from '../../../../config/globalStyles';
-import { PlanCategory } from '../../domain/entities/plan.entity';
+import { Plan, PlanCategory } from '../../domain/entities/plan.entity';
 import { usePlanStore } from '../store/plan.store';
-import { PlanCard } from './PlanCard';
-import { useState } from 'react';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH = (SCREEN_WIDTH - 60) / 2; // 2 columns with padding
+import { PlanRow } from './PlanRow';
+import { QuickCreatePlanSheet } from './QuickCreatePlanSheet';
+import {
+  PLAN_CATEGORIES,
+  categoryMeta,
+  dayHeading,
+  dayShort,
+  formatPlanTime,
+  groupPlansByDay,
+  isUpcomingPlan,
+} from '../utils/plan-format';
 
 interface PlansTabProps {
   onPlanPress: (planId: string) => void;
-  onCreatePress: () => void;
   onMyPlansPress?: () => void;
 }
 
-export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onCreatePress, onMyPlansPress }) => {
-  const { plans, isLoading: plansLoading, joinPlan, leavePlan, fetchPlans, subscribeToPlans } = usePlanStore();
-  const [plansCategory, setPlansCategory] = useState<PlanCategory | 'ALL'>('ALL');
+/** Categories offered as one-tap starters in the composer. */
+const QUICK_CATEGORIES: PlanCategory[] = [PlanCategory.DEPORTE, PlanCategory.CAFE, PlanCategory.ESTUDIO, PlanCategory.FIESTA];
+
+/**
+ * Plans feed: create in one tap, see your next plans, then everything coming up
+ * grouped by day with the join action on each row.
+ */
+export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onMyPlansPress }) => {
+  const plans = usePlanStore(s => s.plans);
+  const myPlans = usePlanStore(s => s.myPlans);
+  const isLoading = usePlanStore(s => s.isLoading);
+  const { fetchPlans, fetchMyPlans, subscribeToPlans, joinPlan } = usePlanStore.getState();
+
+  const [category, setCategory] = useState<PlanCategory | 'ALL'>('ALL');
+  const [joiningId, setJoiningId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createCategory, setCreateCategory] = useState<PlanCategory | undefined>();
+  const [loadedOnce, setLoadedOnce] = useState(false);
 
   useEffect(() => {
-    fetchPlans(plansCategory === 'ALL' ? undefined : { category: plansCategory });
-  }, [plansCategory]);
+    Promise.all([fetchPlans(), fetchMyPlans()]).finally(() => setLoadedOnce(true));
+  }, [fetchPlans, fetchMyPlans]);
 
+  // Listen for changes only while the feed is on screen (not behind a chat or
+  // another tab); on coming back, reload once to catch what changed meanwhile.
+  const isFocused = useIsFocused();
+  const wasFocused = useRef(isFocused);
   useEffect(() => {
-    const unsubscribe = subscribeToPlans();
-    return unsubscribe;
-  }, [subscribeToPlans]);
-
-  const handleJoinPlan = async (planId: string) => {
-    const plan = plans.find(p => p.id === planId);
-    if (!plan) return;
-
-    if (plan.isRequested) {
-      setErrorMessage('Ya tienes una solicitud pendiente para este plan. Espera a que el organizador la revise.');
+    if (!isFocused) {
+      wasFocused.current = false;
       return;
     }
+    if (!wasFocused.current) {
+      wasFocused.current = true;
+      fetchPlans();
+      fetchMyPlans();
+    }
+    return subscribeToPlans();
+  }, [isFocused, fetchPlans, fetchMyPlans, subscribeToPlans]);
 
+  const upcoming = useMemo(() => plans.filter(p => isUpcomingPlan(p)), [plans]);
+
+  const mine = useMemo(
+    () => myPlans
+      .filter(p => isUpcomingPlan(p) && (p.isCreator || p.isParticipating))
+      .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime))
+      .slice(0, 10),
+    [myPlans],
+  );
+
+  // Only offer the categories that have plans, so a chip never leads to an empty list.
+  const availableCategories = useMemo(() => {
+    const counts = new Map<PlanCategory, number>();
+    upcoming.forEach(p => counts.set(p.category, (counts.get(p.category) ?? 0) + 1));
+    return (Object.keys(PLAN_CATEGORIES) as PlanCategory[])
+      .filter(c => counts.has(c))
+      .map(c => ({ key: c, count: counts.get(c) ?? 0 }));
+  }, [upcoming]);
+
+  const activeCategory = category !== 'ALL' && availableCategories.some(c => c.key === category) ? category : 'ALL';
+  const visible = activeCategory === 'ALL' ? upcoming : upcoming.filter(p => p.category === activeCategory);
+  const groups = groupPlansByDay(visible);
+
+  const openCreate = (preset?: PlanCategory) => {
+    setCreateCategory(preset);
+    setCreateOpen(true);
+  };
+
+  const handleJoin = async (plan: Plan) => {
+    setJoiningId(plan.id);
     try {
-      if (plan.isParticipating) {
-        await leavePlan(planId);
-      } else {
-        await joinPlan(planId);
+      const ok = await joinPlan(plan.id);
+      if (!ok) {
+        setErrorMessage(usePlanStore.getState().error || 'No pudimos unirte al plan. Intenta de nuevo.');
       }
-    } catch (error: any) {
-      setErrorMessage(error.message || 'No se pudo completar la acción. Intenta nuevamente.');
+    } finally {
+      setJoiningId(null);
     }
   };
 
-  const categories = [
-    { key: 'ALL', label: 'Todos', icon: 'view-grid' },
-    { key: PlanCategory.CAFE, label: 'Café', icon: 'coffee' },
-    { key: PlanCategory.ESTUDIO, label: 'Estudio', icon: 'book-open-variant' },
-    { key: PlanCategory.DEPORTE, label: 'Deporte', icon: 'basketball' },
-    { key: PlanCategory.FIESTA, label: 'Fiesta', icon: 'party-popper' },
-    { key: PlanCategory.CINE, label: 'Cine', icon: 'movie' },
-    { key: PlanCategory.COMIDA, label: 'Comida', icon: 'food' },
-  ];
-
-  const renderCategoryFilter = () => (
-    <View style={styles.categoriesSection}>
-      <Text style={styles.categoriesTitle}>Categorías</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoriesContainer}>
-        {categories.map((cat) => (
-          <TouchableOpacity
-            key={cat.key}
-            style={[
-              styles.categoryChip,
-              plansCategory === cat.key && styles.categoryChipActive,
-            ]}
-            onPress={() => setPlansCategory(cat.key as PlanCategory | 'ALL')}
-            activeOpacity={0.7}>
-            <MaterialCommunityIcons
-              name={cat.icon as any}
-              size={18}
-              color={plansCategory === cat.key ? colors.white : colors.primary}
-            />
-            <Text style={[
-              styles.categoryChipText,
-              plansCategory === cat.key && styles.categoryChipTextActive,
-            ]}>
-              {cat.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-    </View>
-  );
-
-  const renderPlansGrid = () => {
-    if (plansLoading) {
-      return (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Cargando planes...</Text>
-        </View>
-      );
-    }
-
-    if (plans.length === 0) {
-      return (
-        <View style={styles.emptyContainer}>
-          <MaterialCommunityIcons name="calendar-heart" size={64} color="#D1D5DB" />
-          <Text style={styles.emptyTitle}>No hay planes disponibles</Text>
-          <Text style={styles.emptySubtitle}>
-            Sé el primero en crear un plan para compartir con otros estudiantes
-          </Text>
-          <TouchableOpacity
-            style={styles.createButton}
-            onPress={onCreatePress}
-            activeOpacity={0.8}>
-            <MaterialCommunityIcons name="plus" size={20} color={colors.white} />
-            <Text style={styles.createButtonText}>Crear Plan</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
+  const renderMine = (plan: Plan) => {
+    const meta = categoryMeta(plan.category);
     return (
-      <View style={styles.plansGrid}>
-        {plans.map((plan) => (
-          <View key={plan.id} style={styles.planCardWrapper}>
-            <PlanCard
-              plan={plan}
-              onPress={() => onPlanPress(plan.id)}
-              onJoin={() => handleJoinPlan(plan.id)}
-            />
-          </View>
-        ))}
-      </View>
+      <TouchableOpacity key={plan.id} style={styles.mineCard} onPress={() => onPlanPress(plan.id)} activeOpacity={0.85}>
+        <View style={styles.mineTop}>
+          <Text style={styles.mineEmoji}>{meta.emoji}</Text>
+          <Text style={styles.mineWhen}>{dayShort(plan.date)} · {formatPlanTime(plan.startTime)}</Text>
+        </View>
+        <Text style={styles.mineTitle} numberOfLines={2}>{plan.title}</Text>
+        <Text style={styles.mineRole}>{plan.isCreator ? 'Organizas tú' : 'Vas a ir'}</Text>
+      </TouchableOpacity>
     );
   };
 
   return (
     <View style={styles.container}>
-      <ErrorModal
-        visible={!!errorMessage}
-        message={errorMessage || ''}
-        onClose={() => setErrorMessage(null)}
-      />
-      {/* Header Section */}
-      <View style={styles.headerSection}>
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.sectionTitle}>Planes Sociales</Text>
-            <Text style={styles.sectionSubtitle}>
-              Únete a planes o crea el tuyo
-            </Text>
+      <ErrorModal visible={!!errorMessage} message={errorMessage || ''} onClose={() => setErrorMessage(null)} />
+
+      {/* Composer: the fastest way to start a plan */}
+      <View style={styles.composer}>
+        <TouchableOpacity style={styles.composerInput} onPress={() => openCreate()} activeOpacity={0.8}>
+          <MaterialCommunityIcons name="lightning-bolt" size={20} color={colors.accent} />
+          <Text style={styles.composerPlaceholder}>¿Qué plan armas hoy?</Text>
+          <View style={styles.composerPlus}>
+            <MaterialCommunityIcons name="plus" size={18} color={colors.white} />
           </View>
-          {onMyPlansPress && (
+        </TouchableOpacity>
+        <View style={styles.quickRow}>
+          {QUICK_CATEGORIES.map(c => (
             <TouchableOpacity
-              onPress={onMyPlansPress}
+              key={c}
+              style={[styles.quickChip, { backgroundColor: PLAN_CATEGORIES[c].tint }]}
+              onPress={() => openCreate(c)}
+              accessibilityLabel={`Crear plan de ${PLAN_CATEGORIES[c].label}`}
               activeOpacity={0.8}>
-              <LinearGradient
-                colors={[colors.accent, '#f59e0b']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.myPlansButton}>
-                <MaterialCommunityIcons name="star-face" size={20} color={colors.primaryDark} />
-                <Text style={styles.myPlansButtonText}>Mis Planes</Text>
-              </LinearGradient>
+              <Text style={styles.quickEmoji}>{PLAN_CATEGORIES[c].emoji}</Text>
+              <Text style={styles.quickLabel}>{PLAN_CATEGORIES[c].label}</Text>
             </TouchableOpacity>
-          )}
+          ))}
         </View>
       </View>
 
-      {/* Category Filter */}
-      {renderCategoryFilter()}
+      {/* Your next plans */}
+      {mine.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Tus próximos</Text>
+            {onMyPlansPress && (
+              <TouchableOpacity onPress={onMyPlansPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={styles.link}>Ver todos</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mineList}>
+            {mine.map(renderMine)}
+          </ScrollView>
+        </View>
+      )}
 
-      {/* Plans Grid */}
-      {renderPlansGrid()}
+      {/* Category filter, only when there is something to filter */}
+      {availableCategories.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {[{ key: 'ALL' as const, count: upcoming.length }, ...availableCategories].map(c => {
+            const selected = activeCategory === c.key;
+            const label = c.key === 'ALL' ? 'Todos' : `${PLAN_CATEGORIES[c.key].emoji} ${PLAN_CATEGORIES[c.key].label}`;
+            return (
+              <TouchableOpacity
+                key={c.key}
+                style={[styles.chip, selected && styles.chipActive]}
+                onPress={() => setCategory(c.key)}
+                activeOpacity={0.8}>
+                <Text style={[styles.chipText, selected && styles.chipTextActive]}>{label}</Text>
+                <Text style={[styles.chipCount, selected && styles.chipTextActive]}>{c.count}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {/* Feed grouped by day */}
+      {!loadedOnce && isLoading ? (
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : groups.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyEmoji}>🙌</Text>
+          <Text style={styles.emptyTitle}>Arma el primer plan</Text>
+          <Text style={styles.emptyText}>
+            No hay planes próximos todavía. Propón uno y otros estudiantes se pueden unir.
+          </Text>
+          <TouchableOpacity style={styles.emptyButton} onPress={() => openCreate()} activeOpacity={0.85}>
+            <MaterialCommunityIcons name="plus" size={18} color={colors.white} />
+            <Text style={styles.emptyButtonText}>Crear plan</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        groups.map(group => (
+          <View key={group.dateKey} style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>{dayHeading(group.dateKey)}</Text>
+              <Text style={styles.sectionCount}>
+                {group.plans.length} {group.plans.length === 1 ? 'plan' : 'planes'}
+              </Text>
+            </View>
+            <View style={styles.rows}>
+              {group.plans.map(plan => (
+                <PlanRow
+                  key={plan.id}
+                  plan={plan}
+                  joining={joiningId === plan.id}
+                  onPress={() => onPlanPress(plan.id)}
+                  onJoin={() => handleJoin(plan)}
+                />
+              ))}
+            </View>
+          </View>
+        ))
+      )}
+
+      <QuickCreatePlanSheet
+        visible={createOpen}
+        initialCategory={createCategory}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => {
+          setCreateOpen(false);
+          fetchPlans();
+        }}
+      />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1, paddingTop: 4 },
 
-  // Header
-  headerSection: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 16,
+  composer: {
+    marginHorizontal: 20,
+    marginBottom: 20,
+    padding: 12,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: '#E8EEEB',
+    gap: 10,
   },
-  headerRow: {
+  composerInput: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
+    paddingLeft: 6,
   },
-  myPlansButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  myPlansButtonText: {
-    fontSize: 13,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-    letterSpacing: -0.5,
-  },
-  sectionSubtitle: {
-    fontSize: 14,
+  composerPlaceholder: {
+    flex: 1,
+    fontSize: 16,
     fontFamily: FONT_FAMILY.MEDIUM,
     color: '#6B7280',
-    marginTop: 4,
   },
-
-  // Categories
-  categoriesSection: {
-    paddingBottom: 16,
-  },
-  categoriesTitle: {
-    fontSize: 16,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-    paddingHorizontal: 20,
-    marginBottom: 12,
-  },
-  categoriesContainer: {
-    paddingHorizontal: 20,
-    gap: 8,
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: `${colors.primary}30`,
-    marginRight: 8,
-  },
-  categoryChipActive: {
+  composerPlus: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  categoryChipText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primary,
+  quickRow: { flexDirection: 'row', gap: 8 },
+  quickChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 14,
+    gap: 2,
   },
-  categoryChipTextActive: {
-    color: colors.white,
-  },
+  quickEmoji: { fontSize: 20 },
+  quickLabel: { fontSize: 12, fontFamily: FONT_FAMILY.SEMI_BOLD, color: colors.primaryDark },
 
-  // Plans Grid
-  plansGrid: {
+  section: { marginBottom: 12 },
+  sectionHeader: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
-    gap: 16,
+    marginBottom: 10,
   },
-  planCardWrapper: {
-    width: CARD_WIDTH,
-  },
+  sectionTitle: { fontSize: 20, fontFamily: FONT_FAMILY.BOLD, color: colors.primaryDark, letterSpacing: -0.3 },
+  sectionCount: { fontSize: 13, fontFamily: FONT_FAMILY.MEDIUM, color: '#9CA3AF' },
+  link: { fontSize: 14, fontFamily: FONT_FAMILY.BOLD, color: colors.primary },
 
-  // Loading & Empty states
-  loadingContainer: {
-    paddingVertical: 60,
+  mineList: { paddingHorizontal: 20, gap: 10 },
+  mineCard: {
+    width: 150,
+    padding: 12,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
+    gap: 6,
+  },
+  mineTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mineEmoji: { fontSize: 16 },
+  mineWhen: { fontSize: 12, fontFamily: FONT_FAMILY.BOLD, color: colors.accent },
+  mineTitle: { fontSize: 15, fontFamily: FONT_FAMILY.BOLD, color: colors.white, minHeight: 36 },
+  mineRole: { fontSize: 12, fontFamily: FONT_FAMILY.MEDIUM, color: 'rgba(255,255,255,0.7)' },
+
+  chips: { paddingHorizontal: 20, gap: 8, marginBottom: 16 },
+  chip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: '#E2E8E5',
   },
-  loadingText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
-  },
-  emptyContainer: {
-    paddingVertical: 60,
-    paddingHorizontal: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-    marginTop: 16,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { fontSize: 14, fontFamily: FONT_FAMILY.SEMI_BOLD, color: colors.primaryDark },
+  chipCount: { fontSize: 12, fontFamily: FONT_FAMILY.BOLD, color: '#9CA3AF' },
+  chipTextActive: { color: colors.white },
+
+  rows: { paddingHorizontal: 20 },
+
+  loading: { paddingVertical: 60, alignItems: 'center' },
+  empty: { alignItems: 'center', paddingHorizontal: 40, paddingVertical: 32 },
+  emptyEmoji: { fontSize: 44 },
+  emptyTitle: { fontSize: 20, fontFamily: FONT_FAMILY.BOLD, color: colors.primaryDark, marginTop: 12 },
+  emptyText: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
+    color: '#6B7280',
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: 6,
     lineHeight: 20,
   },
-  createButton: {
+  emptyButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primary,
+    gap: 6,
+    marginTop: 18,
     paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 8,
-    marginTop: 24,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primary,
   },
-  createButtonText: {
-    fontSize: 16,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.white,
-  },
+  emptyButtonText: { fontSize: 15, fontFamily: FONT_FAMILY.BOLD, color: colors.white },
 });

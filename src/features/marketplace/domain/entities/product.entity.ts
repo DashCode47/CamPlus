@@ -4,6 +4,7 @@ export interface ProductAuthor {
   id: string;
   name: string;
   avatarUrl: string | null;
+  career?: string | null;
 }
 
 export interface Product {

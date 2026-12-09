@@ -83,7 +83,7 @@ const planBenefit = ({ now, establishments, interests, recentBenefitIds }: Plann
     title: `Beneficio en ${pick.establishment.name}`,
     body: `${pick.promotion.title}. Solo para estudiantes con CamPlus.`,
     timestamp: nextWeekdayAt(now, 2, 12, 30).getTime(),
-    route: 'establishments',
+    route: 'benefits',
     establishmentId: pick.establishment.id,
   };
 };

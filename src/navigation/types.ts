@@ -60,13 +60,18 @@ export type PostStackParamList = {
   CreatePost: undefined;
 };
 
+/** The two views of the Negocios tab. */
+export type BusinessesSegment = 'benefits' | 'places';
+
 export type BenefitsStackParamList = {
-  BenefitsList: undefined;
+  // Route name kept for compatibility; the screen is the Negocios tab (BusinessesScreen).
+  BenefitsList: { segment?: BusinessesSegment } | undefined;
   BenefitDetails: { data: any };
 };
 
 export type EventStackParamList = {
-  EventsList: undefined;
+  /** tab: which view to open on (Eventos or Planes). */
+  EventsList: { tab?: 'eventos' | 'planes' } | undefined;
   EventDetail: { eventId: string };
   CreateEvent: undefined;
   CreatePlan: undefined;

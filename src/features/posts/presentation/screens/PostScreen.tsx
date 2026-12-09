@@ -41,6 +41,8 @@ const categoryMapping: { [key: string]: ProductCategory | undefined } = {
   'Otros': 'OTHER',
 };
 
+const SAVED_LABEL = 'Guardados';
+
 export const PostScreen = () => {
   const insets = useSafeAreaInsets();
   const [selectedType, setSelectedType] = useState<PostType>('MARKETPLACE');
@@ -51,16 +53,37 @@ export const PostScreen = () => {
   const { user } = useAuthStore();
   const { posts, isLoading: postsLoading, fetchPosts } = usePostStore();
   const { products, isLoading: productsLoading, fetchProducts } = useMarketplaceStore();
+  const favoriteProducts = useMarketplaceStore(s => s.favoriteProducts);
+  const isLoadingFavorites = useMarketplaceStore(s => s.isLoadingFavorites);
+  const { fetchFavoriteIds, fetchFavoriteProducts } = useMarketplaceStore.getState();
 
-  const loading = postsLoading || productsLoading;
+  // "Guardados" isn't a product category: it lists what the user saved.
+  const showingSaved = selectedCategory === SAVED_LABEL;
+  const loading = postsLoading || (showingSaved ? isLoadingFavorites : productsLoading);
+
+  // Saved products are few, so the search box filters them on the phone.
+  const visibleProducts = showingSaved
+    ? favoriteProducts.filter(p => {
+        const q = searchQuery.trim().toLowerCase();
+        return !q || p.title.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q);
+      })
+    : products;
+
+  useEffect(() => {
+    if (user) fetchFavoriteIds();
+  }, [user]);
 
   useEffect(() => {
     if (user) {
       if (selectedType === 'MARKETPLACE') {
-        fetchProducts({
-          category: categoryMapping[selectedCategory],
-          search: searchQuery || undefined,
-        });
+        if (showingSaved) {
+          fetchFavoriteProducts();
+        } else {
+          fetchProducts({
+            category: categoryMapping[selectedCategory],
+            search: searchQuery || undefined,
+          });
+        }
       } else {
         fetchPosts(selectedType);
       }
@@ -69,7 +92,7 @@ export const PostScreen = () => {
 
   // Debounced search
   useEffect(() => {
-    if (selectedType === 'MARKETPLACE' && user) {
+    if (selectedType === 'MARKETPLACE' && user && !showingSaved) {
       const timer = setTimeout(() => {
         fetchProducts({
           category: categoryMapping[selectedCategory],
@@ -81,7 +104,9 @@ export const PostScreen = () => {
   }, [searchQuery]);
 
   const handleRefresh = () => {
-    if (selectedType === 'MARKETPLACE') {
+    if (selectedType === 'MARKETPLACE' && showingSaved) {
+      fetchFavoriteProducts();
+    } else if (selectedType === 'MARKETPLACE') {
       fetchProducts({
         category: categoryMapping[selectedCategory],
         search: searchQuery || undefined,
@@ -105,7 +130,7 @@ export const PostScreen = () => {
   };
 
   const renderMarketplaceGrid = () => {
-    if (loading && products.length === 0) {
+    if (loading && visibleProducts.length === 0) {
       return (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
@@ -113,18 +138,24 @@ export const PostScreen = () => {
       );
     }
 
-    if (products.length === 0) {
+    if (visibleProducts.length === 0) {
       return (
         <View style={styles.emptyContainer}>
-          <MaterialCommunityIcons name="package-variant" size={64} color="#ccc" />
-          <Text style={styles.emptyText}>No hay productos disponibles</Text>
+          <MaterialCommunityIcons name={showingSaved ? 'bookmark-outline' : 'package-variant'} size={64} color="#ccc" />
+          <Text style={styles.emptyText}>
+            {showingSaved
+              ? searchQuery.trim()
+                ? 'Ningún guardado coincide con tu búsqueda'
+                : 'Aún no guardas productos.\nToca el marcador en un producto para guardarlo aquí.'
+              : 'No hay productos disponibles'}
+          </Text>
         </View>
       );
     }
 
     return (
       <FlatList
-        data={products}
+        data={visibleProducts}
         numColumns={2}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
@@ -186,6 +217,7 @@ export const PostScreen = () => {
 
   const categories = [
     { label: 'Todo', icon: 'view-grid' },
+    { label: SAVED_LABEL, icon: 'bookmark' },
     { label: 'Arriendos', icon: 'home-city' },
     { label: 'Libros', icon: 'book-open-variant' },
     { label: 'Tecnología', icon: 'laptop' },
@@ -412,6 +444,8 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginTop: 16,
+    paddingHorizontal: 32,
+    textAlign: 'center',
     fontSize: 16,
     color: colors.black,
     fontWeight: '600',

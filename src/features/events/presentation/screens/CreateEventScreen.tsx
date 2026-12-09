@@ -9,6 +9,7 @@ import {
   TextInput as RNTextInput,
   Modal,
   Platform,
+  Alert,
 } from 'react-native';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
@@ -70,6 +71,26 @@ export const CreateEventScreen = () => {
     setShowErrorModal(true);
   };
 
+  const handlePickerResult = (result: ImagePicker.ImagePickerResponse) => {
+    if (result.didCancel) return;
+    if (result.errorCode) {
+      showError(result.errorCode === 'camera_unavailable'
+        ? 'La cámara no está disponible en este dispositivo.'
+        : result.errorCode === 'permission'
+          ? 'CamPlus no tiene permiso para usar la cámara o la galería. Puedes activarlo en Ajustes.'
+          : 'No se pudo abrir la imagen. Intenta de nuevo.');
+      return;
+    }
+    const asset = result.assets?.[0];
+    if (!asset?.uri) return;
+    setImage({
+      uri: asset.uri,
+      base64: asset.base64 ?? undefined,
+      type: asset.type ?? 'image/jpeg',
+      fileName: asset.fileName ?? `image_${Date.now()}.jpg`,
+    });
+  };
+
   const handleImagePick = async () => {
     Alert.alert(
       'Seleccionar Imagen',
@@ -78,41 +99,21 @@ export const CreateEventScreen = () => {
         {
           text: 'Galería',
           onPress: async () => {
-            const result = await ImagePicker.launchImageLibrary({
+            handlePickerResult(await ImagePicker.launchImageLibrary({
               mediaType: 'photo',
               quality: 0.8,
               includeBase64: true,
-            });
-
-            if (result.assets && result.assets[0]?.uri) {
-              const asset = result.assets[0];
-              setImage({
-                uri: asset.uri!,
-                base64: asset.base64 ?? undefined,
-                type: asset.type ?? 'image/jpeg',
-                fileName: asset.fileName ?? `image_${Date.now()}.jpg`,
-              });
-            }
+            }));
           },
         },
         {
           text: 'Cámara',
           onPress: async () => {
-            const result = await ImagePicker.launchCamera({
+            handlePickerResult(await ImagePicker.launchCamera({
               mediaType: 'photo',
               quality: 0.8,
               includeBase64: true,
-            });
-
-            if (result.assets && result.assets[0]?.uri) {
-              const asset = result.assets[0];
-              setImage({
-                uri: asset.uri!,
-                base64: asset.base64 ?? undefined,
-                type: asset.type ?? 'image/jpeg',
-                fileName: asset.fileName ?? `image_${Date.now()}.jpg`,
-              });
-            }
+            }));
           },
         },
         { text: 'Cancelar', style: 'cancel' },
@@ -904,8 +905,8 @@ export const CreateEventScreen = () => {
 
       <SuccessModal
         visible={showSuccessModal}
-        title="¡Evento creado!"
-        message="Tu evento fue publicado exitosamente."
+        title="¡Evento enviado!"
+        message="Lo verán todos cuando sea aprobado. Mientras tanto, solo tú lo ves en la lista."
         buttonText="Ver eventos"
         onClose={() => {
           setShowSuccessModal(false);

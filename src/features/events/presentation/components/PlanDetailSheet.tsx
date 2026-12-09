@@ -9,6 +9,7 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
+  Share,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,13 +19,15 @@ import { usePlanDetailSheet } from '../hooks/usePlanDetailSheet';
 import { PlanCategory, PlanParticipant } from '../../domain/entities/plan.entity';
 import { PlanCommentPreview } from './PlanCommentPreview';
 import { usePlanComments } from '../hooks/usePlanComments';
+import { dayShort, pendingRequests, requestsLabel } from '../utils/plan-format';
 
 interface PlanDetailSheetProps {
   planId: string | null;
   visible: boolean;
   onClose: () => void;
-  onJoin: () => void;
+  onJoin: (leave: boolean) => Promise<void> | void;
   onViewComments?: (planId: string, planTitle: string) => void;
+  onManage?: (planId: string) => void;
 }
 
 const getCategoryLabel = (category: PlanCategory): string => {
@@ -35,6 +38,7 @@ const getCategoryLabel = (category: PlanCategory): string => {
     [PlanCategory.DEPORTE]: 'Deporte',
     [PlanCategory.CINE]: 'Cine',
     [PlanCategory.MUSICA]: 'Música',
+    [PlanCategory.VIDEOJUEGOS]: 'Videojuegos',
     [PlanCategory.VIAJE]: 'Viaje',
     [PlanCategory.COMIDA]: 'Comida',
     [PlanCategory.OTRO]: 'Otro',
@@ -48,6 +52,7 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({
   onClose,
   onJoin,
   onViewComments,
+  onManage,
 }) => {
   const insets = useSafeAreaInsets();
   const {
@@ -63,6 +68,7 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({
   } = usePlanDetailSheet(planId, visible, onClose, onJoin);
 
   const canComment = !!(plan?.isParticipating || plan?.isCreator);
+  const pending = plan ? pendingRequests(plan) : 0;
 
   const { comments, loading: commentsLoading } = usePlanComments({
     planId,
@@ -143,51 +149,50 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({
             </View>
           )}
 
-          {/* Info rows */}
-          <View style={styles.infoSection}>
-            <View style={styles.infoRow}>
-              <View style={styles.socialIconContainer}>
-                <MaterialCommunityIcons name="calendar-multiselect" size={24} color={colors.primary} />
-              </View>
-              <View>
-                <Text style={styles.socialLabel}>FECHA</Text>
-                <Text style={styles.infoValue}>{formatDate(plan.date)}</Text>
-              </View>
+          {/* When and where, in one line */}
+          <View style={styles.infoChips}>
+            <View style={styles.infoChip}>
+              <MaterialCommunityIcons name="calendar-blank-outline" size={16} color={colors.primary} />
+              <Text style={styles.infoChipText}>{dayShort(plan.date)} · {formatDate(plan.date)}</Text>
             </View>
-
-            <View style={styles.infoRow}>
-              <View style={styles.socialIconContainer}>
-                <MaterialCommunityIcons name="clock-outline" size={24} color={colors.primary} />
-              </View>
-              <View>
-                <Text style={styles.socialLabel}>HORARIO</Text>
-                <Text style={styles.infoValue}>
-                  {formatTime(plan.startTime)}{plan.endTime ? ` - ${formatTime(plan.endTime)}` : ''}
-                </Text>
-              </View>
+            <View style={styles.infoChip}>
+              <MaterialCommunityIcons name="clock-outline" size={16} color={colors.primary} />
+              <Text style={styles.infoChipText}>
+                {formatTime(plan.startTime)}{plan.endTime ? ` – ${formatTime(plan.endTime)}` : ''}
+              </Text>
             </View>
-
-            <View style={styles.infoRow}>
-              <View style={[styles.socialIconContainer, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
-                <MaterialCommunityIcons name="map-marker" size={24} color="#EF4444" />
+            {!!plan.locationName && (
+              <View style={[styles.infoChip, styles.infoChipShrink]}>
+                <MaterialCommunityIcons name="map-marker-outline" size={16} color={colors.primary} />
+                <Text style={styles.infoChipText} numberOfLines={1}>{plan.locationName}</Text>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.socialLabel, { color: '#EF4444' }]}>UBICACIÓN</Text>
-                <Text style={styles.infoValue} numberOfLines={1}>
-                  {plan.locationName || 'Sin dirección definida'}
-                </Text>
-              </View>
-            </View>
+            )}
           </View>
 
           {/* Participants */}
           <View style={styles.participantsSection}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Participantes</Text>
-              <Text style={styles.participantsCount}>
-                {plan.participantsCount || 0}/{plan.maxParticipants || '∞'}
+              <Text style={styles.sectionTitle}>
+                {plan.maxParticipants
+                  ? `Van ${plan.participantsCount || 0} de ${plan.maxParticipants}`
+                  : `Van ${plan.participantsCount || 0}`}
               </Text>
+              {!!plan.maxParticipants && (
+                <Text style={styles.participantsCount}>
+                  {plan.isFull ? 'Lleno' : freeSpotsLabel(Math.max(plan.maxParticipants - (plan.participantsCount || 0), 0))}
+                </Text>
+              )}
             </View>
+            {!!plan.maxParticipants && (
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { width: `${Math.min(100, ((plan.participantsCount || 0) / plan.maxParticipants) * 100)}%` },
+                  ]}
+                />
+              </View>
+            )}
 
             <View style={styles.avatarsContainer}>
               {displayParticipants.map((participant: PlanParticipant, index: number) => (
@@ -224,55 +229,84 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({
           />
         </ScrollView>
 
-        {/* CTA Button */}
+        {/* CTA: join / you're in / yours, plus share */}
         <View style={styles.ctaContainer}>
-          {plan.isCreator ? (
-            <View style={styles.creatorBtn}>
-              <MaterialCommunityIcons name="crown" size={24} color={colors.primary} />
-              <Text style={styles.ctaButtonText}>Es tu Plan</Text>
-            </View>
-          ) : (
+          <View style={styles.ctaRow}>
+            {plan.isCreator ? (
+              // The organizer's way in to approve requests and manage who's going.
+              <TouchableOpacity
+                style={[styles.ctaButton, pending > 0 ? styles.ctaButtonRequested : styles.ctaStatus]}
+                onPress={() => onManage?.(plan.id)}
+                disabled={!onManage}
+                activeOpacity={0.85}>
+                <MaterialCommunityIcons
+                  name={pending > 0 ? 'account-clock-outline' : 'crown'}
+                  size={20}
+                  color={pending > 0 ? '#B45309' : colors.primary}
+                />
+                <Text style={[styles.ctaButtonText, pending > 0 ? styles.ctaButtonTextRequested : styles.ctaStatusText]}>
+                  {pending > 0 ? `Revisar ${requestsLabel(pending)}` : 'Organizas tú · Gestionar'}
+                </Text>
+              </TouchableOpacity>
+            ) : plan.isParticipating ? (
+              <View style={[styles.ctaButton, styles.ctaStatus]}>
+                <MaterialCommunityIcons name="check-circle" size={20} color={colors.primary} />
+                <Text style={[styles.ctaButtonText, styles.ctaStatusText]}>Estás dentro</Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[
+                  styles.ctaButton,
+                  plan.isRequested && styles.ctaButtonRequested,
+                  plan.isFull && !plan.isRequested && styles.ctaButtonDisabled,
+                ]}
+                onPress={handleJoinPress}
+                disabled={joiningLoading || plan.isRequested || plan.isFull}
+                activeOpacity={0.9}
+              >
+                {joiningLoading ? (
+                  <ActivityIndicator size="small" color={colors.white} />
+                ) : plan.isRequested ? (
+                  <>
+                    <MaterialCommunityIcons name="clock-outline" size={20} color="#B45309" />
+                    <Text style={[styles.ctaButtonText, styles.ctaButtonTextRequested]}>Solicitud enviada</Text>
+                  </>
+                ) : (
+                  <>
+                    {!plan.isFull && (
+                      <MaterialCommunityIcons
+                        name={plan.requiresApproval ? 'send' : 'hand-wave'}
+                        size={20}
+                        color={colors.white}
+                      />
+                    )}
+                    <Text style={[styles.ctaButtonText, plan.isFull && styles.ctaButtonTextDisabled]}>
+                      {plan.isFull ? 'Plan lleno' : plan.requiresApproval ? 'Pedir unirme' : 'Unirme'}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
-              style={[
-                styles.ctaButton,
-                plan.isParticipating && styles.ctaButtonLeave,
-                plan.isRequested && styles.ctaButtonRequested,
-                plan.isFull && !plan.isParticipating && !plan.isRequested && styles.ctaButtonDisabled,
-              ]}
+              style={styles.shareButton}
+              onPress={() => Share.share({
+                message: `${plan.title} · ${dayShort(plan.date)} ${formatTime(plan.startTime)}`
+                  + `${plan.locationName ? ` · ${plan.locationName}` : ''}. Únete en CamPlus.`,
+              })}
+              accessibilityLabel="Compartir plan"
+              activeOpacity={0.8}>
+              <MaterialCommunityIcons name="share-variant-outline" size={22} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+          {plan.isParticipating && !plan.isCreator && (
+            <TouchableOpacity
+              style={styles.leaveLink}
               onPress={handleJoinPress}
-              disabled={joiningLoading || plan.isRequested || (plan.isFull && !plan.isParticipating)}
-              activeOpacity={0.9}
-            >
-              {joiningLoading ? (
-                <ActivityIndicator size="small" color="#111814" />
-              ) : plan.isRequested ? (
-                <>
-                  <MaterialCommunityIcons name="clock-outline" size={22} color="#B45309" />
-                  <Text style={[styles.ctaButtonText, styles.ctaButtonTextRequested]}>
-                    Solicitud enviada
-                  </Text>
-                </>
-              ) : plan.isParticipating ? (
-                <>
-                  <MaterialCommunityIcons name="exit-to-app" size={22} color="#EF4444" />
-                  <Text style={[styles.ctaButtonText, styles.ctaButtonTextLeave]}>
-                    Salir del plan
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Text style={styles.ctaButtonText}>
-                    {plan.isFull ? 'Plan lleno' : plan.requiresApproval ? 'Solicitar unirme' : '¡Me uno ahora!'}
-                  </Text>
-                  {!plan.isFull && (
-                    <MaterialCommunityIcons
-                      name={plan.requiresApproval ? 'send' : 'hand-wave'}
-                      size={22}
-                      color="#111814"
-                    />
-                  )}
-                </>
-              )}
+              disabled={joiningLoading}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              {joiningLoading
+                ? <ActivityIndicator size="small" color="#EF4444" />
+                : <Text style={styles.leaveLinkText}>Salir del plan</Text>}
             </TouchableOpacity>
           )}
         </View>
@@ -409,32 +443,66 @@ const styles = StyleSheet.create({
     color: '#111814',
     lineHeight: 24,
   },
-  infoSection: {
-    gap: 16,
+  infoChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  infoRow: {
+  infoChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EEF6F1',
   },
-  socialIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: 'rgba(46, 238, 130, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  socialLabel: {
-    fontSize: 10,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: '#6B7280',
-    letterSpacing: 1,
-  },
-  infoValue: {
-    fontSize: 15,
+  infoChipShrink: { flexShrink: 1, maxWidth: '100%' },
+  infoChipText: {
+    fontSize: 14,
     fontFamily: FONT_FAMILY.SEMI_BOLD,
     color: '#111814',
+    flexShrink: 1,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#E5ECE8',
+    marginBottom: 14,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.primary,
+  },
+  ctaRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  ctaStatus: {
+    backgroundColor: '#E3F4EA',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  ctaStatusText: { color: colors.primary },
+  ctaButtonTextDisabled: { color: '#6B7280' },
+  shareButton: {
+    width: 54,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#D6E4DC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  leaveLink: {
+    alignSelf: 'center',
+    marginTop: 12,
+  },
+  leaveLinkText: {
+    fontSize: 14,
+    fontFamily: FONT_FAMILY.SEMI_BOLD,
+    color: '#EF4444',
   },
   participantsSection: {
     marginTop: 8,
@@ -501,7 +569,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#F3F4F6',
   },
   ctaButton: {
-    width: '100%',
+    flex: 1,
     backgroundColor: colors.primary,
     borderRadius: 12,
     paddingVertical: 16,
@@ -521,36 +589,20 @@ const styles = StyleSheet.create({
     shadowOpacity: 0,
     elevation: 0,
   },
-  ctaButtonLeave: {
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  ctaButtonTextLeave: {
-    color: '#EF4444',
-    fontSize: 16,
-  },
   ctaButtonRequested: {
     backgroundColor: 'rgba(245, 158, 11, 0.12)',
     shadowOpacity: 0,
     elevation: 0,
   },
   ctaButtonText: {
-    fontSize: 18,
+    fontSize: 17,
     fontFamily: FONT_FAMILY.BOLD,
-    color: '#111814',
+    color: colors.white,
   },
   ctaButtonTextRequested: {
     color: '#B45309',
     fontSize: 16,
   },
-  creatorBtn: {
-    backgroundColor: 'rgba(46, 238, 130, 0.1)',
-    borderRadius: 12,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
 });
+
+const freeSpotsLabel = (n: number) => (n === 1 ? '1 cupo libre' : `${n} cupos libres`);

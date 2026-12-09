@@ -6,6 +6,14 @@ import { sortFeaturedFirst } from '../../../../core/utils/monetization';
 
 // The table is `products` (timestamps are created_at / updated_at).
 const PRODUCTS_TABLE = 'products';
+const FAVORITES_TABLE = 'product_favorites';
+
+const currentUserId = async (): Promise<string | undefined> => {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.user?.id;
+};
+// Seller fields shown on cards and in the detail screen.
+const PRODUCT_SELECT = '*, author:profiles!authorId(id, full_name, avatar_url, career)';
 
 export class ProductRepositoryImpl implements IProductRepository {
   async getProducts(params?: { category?: ProductCategory; search?: string; page?: number; limit?: number }) {
@@ -16,7 +24,7 @@ export class ProductRepositoryImpl implements IProductRepository {
 
     let query = supabase
       .from(PRODUCTS_TABLE)
-      .select('*, author:profiles!authorId(id, full_name, avatar_url)', { count: 'exact' })
+      .select(PRODUCT_SELECT, { count: 'exact' })
       .eq('isActive', true)
       .order('created_at', { ascending: false })
       .range(from, to);
@@ -39,7 +47,8 @@ export class ProductRepositoryImpl implements IProductRepository {
         author: item.author ? {
           id: item.author.id,
           name: item.author.full_name,
-          avatarUrl: item.author.avatar_url
+          avatarUrl: item.author.avatar_url,
+          career: item.author.career ?? null,
         } : undefined
       };
       return ProductMapper.toEntity(mappedItem);
@@ -55,7 +64,7 @@ export class ProductRepositoryImpl implements IProductRepository {
   async getProductById(id: string): Promise<Product | null> {
     const { data, error } = await supabase
       .from(PRODUCTS_TABLE)
-      .select('*, author:profiles!authorId(id, full_name, avatar_url)')
+      .select(PRODUCT_SELECT)
       .eq('id', id)
       .single();
 
@@ -66,7 +75,8 @@ export class ProductRepositoryImpl implements IProductRepository {
       author: data.author ? {
         id: data.author.id,
         name: data.author.full_name,
-        avatarUrl: data.author.avatar_url
+        avatarUrl: data.author.avatar_url,
+        career: data.author.career ?? null,
       } : undefined
     };
 
@@ -88,7 +98,7 @@ export class ProductRepositoryImpl implements IProductRepository {
         authorId: data.authorId,
         isActive: true,
       })
-      .select('*, author:profiles!authorId(id, full_name, avatar_url)')
+      .select(PRODUCT_SELECT)
       .single();
 
     if (error) throw error;
@@ -111,7 +121,7 @@ export class ProductRepositoryImpl implements IProductRepository {
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
-      .select('*, author:profiles!authorId(id, full_name, avatar_url)')
+      .select(PRODUCT_SELECT)
       .single();
 
     if (error) throw error;
@@ -125,6 +135,53 @@ export class ProductRepositoryImpl implements IProductRepository {
       .update({ isActive: false })
       .eq('id', id);
 
+    if (error) throw error;
+  }
+
+  async getFavoriteIds(): Promise<string[]> {
+    const userId = await currentUserId();
+    if (!userId) return [];
+    const { data, error } = await supabase
+      .from(FAVORITES_TABLE)
+      .select('product_id')
+      .eq('user_id', userId);
+    if (error) throw error;
+    return (data ?? []).map(row => row.product_id);
+  }
+
+  async getFavoriteProducts(): Promise<Product[]> {
+    const userId = await currentUserId();
+    if (!userId) return [];
+    const { data, error } = await supabase
+      .from(FAVORITES_TABLE)
+      .select(`created_at, product:products(${PRODUCT_SELECT})`)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? [])
+      .map((row: any) => row.product)
+      // A product the seller took down stays saved but isn't shown.
+      .filter((product: any) => product && product.isActive)
+      .map((product: any) => ProductMapper.toEntity(product));
+  }
+
+  async addFavorite(productId: string): Promise<void> {
+    const userId = await currentUserId();
+    if (!userId) throw new Error('User not authenticated');
+    const { error } = await supabase
+      .from(FAVORITES_TABLE)
+      .upsert({ user_id: userId, product_id: productId }, { onConflict: 'user_id,product_id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+
+  async removeFavorite(productId: string): Promise<void> {
+    const userId = await currentUserId();
+    if (!userId) throw new Error('User not authenticated');
+    const { error } = await supabase
+      .from(FAVORITES_TABLE)
+      .delete()
+      .eq('user_id', userId)
+      .eq('product_id', productId);
     if (error) throw error;
   }
 
