@@ -5,7 +5,7 @@
 
 ## Estado en una línea
 
-La base para vender y para retener estudiantes ya está construida y probada en el simulador. El trabajo está commiteado en `main` y subido a GitHub (`DashCode47/CamPlus`, commit `2d74cbd` del 9 de diciembre). **Toda la base de Supabase es de pruebas**.
+La base para vender y para retener estudiantes ya está construida y probada en el simulador. El trabajo está commiteado en `main` y subido a GitHub (`DashCode47/CamPlus`), incluido el panel de administración (commit `5eb2448` del 9 de diciembre). La migración del panel todavía no está aplicada en Supabase. **Toda la base de Supabase es de pruebas**.
 
 ---
 
