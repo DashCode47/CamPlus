@@ -3,5 +3,6 @@
   "compilerOptions": {
     "jsx": "react-native",
     "esModuleInterop": true
-  }
+  },
+  "exclude": ["**/Pods/**", "node_modules", "admin", "supabase"]
 }

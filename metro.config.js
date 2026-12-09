@@ -1,3 +1,4 @@
+const path = require('path');
 const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');
 const {
     wrapWithReanimatedMetroConfig,
@@ -11,6 +12,12 @@ const {
  */
 const config = {
   // resetCache: true, // Descomenta esta línea solo cuando necesites limpiar la caché
+  resolver: {
+    // El panel web (admin/) tiene su propio node_modules: Metro no debe leerlo.
+    blockList: [
+      new RegExp(`^${path.resolve(__dirname, 'admin').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[/\\\\].*`),
+    ],
+  },
 };
 
 module.exports = wrapWithReanimatedMetroConfig(mergeConfig(getDefaultConfig(__dirname), config));

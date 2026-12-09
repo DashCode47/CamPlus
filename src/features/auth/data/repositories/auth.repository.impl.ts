@@ -5,6 +5,26 @@ import { IAuthRepository, LoginData, RegisterData } from '../../domain/repositor
 import { AuthUser } from '../../domain/entities/auth_user.entity';
 import { mapProfileToAuthUser } from '../mappers/auth.mapper';
 
+const BANNED_MESSAGE = 'Tu cuenta está suspendida. Si crees que es un error, escríbenos.';
+
+/**
+ * Returns a message when the user is blocked from the admin panel (user_bans),
+ * or null. A missing table or a network error never blocks the user.
+ */
+async function getBanMessage(userId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('user_bans')
+    .select('reason, banned_until')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  if (data.banned_until && new Date(data.banned_until).getTime() <= Date.now()) return null;
+  const until = data.banned_until
+    ? ` hasta el ${new Date(data.banned_until).toLocaleDateString('es-EC', { day: 'numeric', month: 'long' })}`
+    : '';
+  return `Tu cuenta está suspendida${until}. Motivo: ${data.reason}`;
+}
+
 export class AuthRepositoryImpl implements IAuthRepository {
   async login(data: LoginData): Promise<Either<Failure, AuthUser>> {
     try {
@@ -14,7 +34,14 @@ export class AuthRepositoryImpl implements IAuthRepository {
       });
 
       if (error) {
+        if (/banned/i.test(error.message)) return left({ message: BANNED_MESSAGE });
         return left({ message: error.message });
+      }
+
+      const banMessage = await getBanMessage(authData.user.id);
+      if (banMessage) {
+        await supabase.auth.signOut();
+        return left({ message: banMessage });
       }
 
       const { data: profile } = await supabase
@@ -92,6 +119,12 @@ export class AuthRepositoryImpl implements IAuthRepository {
 
       if (error) return left({ message: error.message });
       if (!user) return right(null);
+
+      const banMessage = await getBanMessage(user.id);
+      if (banMessage) {
+        await supabase.auth.signOut();
+        return left({ message: banMessage });
+      }
 
       const { data: profile } = await supabase
         .from('profiles')
