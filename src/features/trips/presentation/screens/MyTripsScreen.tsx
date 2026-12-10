@@ -15,9 +15,7 @@ import { Trip, TripType } from '../../domain/entities/trip.entity';
 import { TripRepositoryImpl } from '../../data/repositories/trip.repository.impl';
 import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
 import {
-  RideCard,
   Ride,
-  TripBadge,
   TripSectionHeader,
   MyTripItem
 } from '../components';

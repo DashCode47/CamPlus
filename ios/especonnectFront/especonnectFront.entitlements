@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Remote push (FCM through APNs). Xcode switches it to production when archiving. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- Universal Links: https://camplus-links.vercel.app/plan/<id> opens the app. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:camplus-links.vercel.app</string>
+	</array>
+</dict>
+</plist>

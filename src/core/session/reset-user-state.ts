@@ -4,6 +4,7 @@ import { useModerationStore } from '../../features/confessions/presentation/stor
 import { productAnalytics } from '../../services/product-analytics';
 import { cancelDigestNotifications } from '../../features/notifications/services/digest-notifications';
 import { clearNotificationHistory } from '../../features/notifications/data/notification-storage';
+import { resetLastActive } from '../../services/activity';
 
 /**
  * Clears everything that belongs to the signed-in student, so the next person
@@ -20,4 +21,5 @@ export const resetUserState = () => {
   cancelDigestNotifications();
   clearNotificationHistory();
   productAnalytics.identify(null);
+  resetLastActive();
 };

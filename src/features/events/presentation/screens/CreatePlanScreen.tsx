@@ -18,7 +18,7 @@ import { toDateKey } from '../utils/plan-format';
 import { usePlanStore } from '../store/plan.store';
 import { PlanCategory } from '../../domain/entities/plan.entity';
 import { colors } from '../../../../config/colors';
-import { globalStyles, FONT_FAMILY } from '../../../../config/globalStyles';
+import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';

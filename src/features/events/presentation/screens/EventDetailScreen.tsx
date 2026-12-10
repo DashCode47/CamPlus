@@ -9,7 +9,6 @@ import {
   StatusBar,
   ImageBackground,
   Linking,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -21,6 +20,7 @@ import { EventCategory, Event } from '../../domain/entities/event.entity';
 import { EventStackParamList } from '../../../../navigation/types';
 import LinearGradient from 'react-native-linear-gradient';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
+import { shareLink } from '../../../../services/deep-links';
 
 type EventDetailScreenRouteProp = RouteProp<EventStackParamList, 'EventDetail'>;
 
@@ -78,8 +78,15 @@ export const EventDetailScreen = () => {
     }
   };
 
+  // Text plus a link that opens the event in CamPlus (or a page with the stores).
   const handleShare = () => {
-    console.log('Share event');
+    if (!event) return;
+    const when = `${formatDate(event.startTime)} · ${formatTime(event.startTime)}`;
+    const lines = [
+      event.title,
+      [when, event.location].filter(Boolean).join(' · '),
+    ];
+    shareLink({ kind: 'event', id: event.id }, lines.join('\n'));
   };
 
   const handleMapPress = () => {
@@ -121,7 +128,10 @@ export const EventDetailScreen = () => {
       <View style={styles.container}>
         <View style={styles.errorContainer}>
           <MaterialCommunityIcons name="calendar-remove" size={64} color="#ccc" />
-          <Text style={styles.errorText}>Evento no encontrado</Text>
+          <Text style={styles.errorText}>Este evento ya no está disponible</Text>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.errorBack}>
+            <Text style={styles.errorBackText}>Volver</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -323,6 +333,17 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     color: '#999',
+  },
+  errorBack: {
+    marginTop: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: colors.primary,
+  },
+  errorBackText: {
+    color: colors.white,
+    fontWeight: '600',
   },
 
   // Hero

@@ -9,7 +9,6 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
-  Share,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +19,7 @@ import { PlanCategory, PlanParticipant } from '../../domain/entities/plan.entity
 import { PlanCommentPreview } from './PlanCommentPreview';
 import { usePlanComments } from '../hooks/usePlanComments';
 import { dayShort, pendingRequests, requestsLabel } from '../utils/plan-format';
+import { shareLink } from '../../../../services/deep-links';
 
 interface PlanDetailSheetProps {
   planId: string | null;
@@ -70,7 +70,7 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({
   const canComment = !!(plan?.isParticipating || plan?.isCreator);
   const pending = plan ? pendingRequests(plan) : 0;
 
-  const { comments, loading: commentsLoading } = usePlanComments({
+  const { comments, totalCount: commentsTotal, loading: commentsLoading } = usePlanComments({
     planId,
     enabled: visible && canComment,
     previewLimit: 3,
@@ -222,6 +222,7 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({
           {/* Comments Preview */}
           <PlanCommentPreview
             comments={comments}
+            totalCount={commentsTotal}
             loading={commentsLoading}
             canComment={canComment}
             onViewAll={handleViewComments}
@@ -289,10 +290,11 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({
             )}
             <TouchableOpacity
               style={styles.shareButton}
-              onPress={() => Share.share({
-                message: `${plan.title} · ${dayShort(plan.date)} ${formatTime(plan.startTime)}`
-                  + `${plan.locationName ? ` · ${plan.locationName}` : ''}. Únete en CamPlus.`,
-              })}
+              onPress={() => shareLink(
+                { kind: 'plan', id: plan.id },
+                `${plan.title} · ${dayShort(plan.date)} ${formatTime(plan.startTime)}`
+                  + `${plan.locationName ? ` · ${plan.locationName}` : ''}. Únete en CamPlus:`,
+              )}
               accessibilityLabel="Compartir plan"
               activeOpacity={0.8}>
               <MaterialCommunityIcons name="share-variant-outline" size={22} color={colors.primary} />

@@ -1,5 +1,4 @@
 import api from './api';
-import { User } from './match.service';
 
 export interface Comment {
   id: string;

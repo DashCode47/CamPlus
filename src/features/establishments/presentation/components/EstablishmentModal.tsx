@@ -12,7 +12,6 @@ import {
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Svg, Path } from 'react-native-svg';
-import { colors } from '../../../../config/colors';
 import { Establishment } from '../../domain/entities/establishment.entity';
 
 interface EstablishmentModalProps {

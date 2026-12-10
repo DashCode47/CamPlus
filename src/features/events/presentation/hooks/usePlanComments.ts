@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { PlanChatMessage, PlanMessageType } from '../../domain/entities/plan.entity';
 import { usePlanStore } from '../store/plan.store';
 
@@ -18,6 +18,14 @@ export const usePlanComments = ({
   const [comments, setComments] = useState<PlanChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  // All text comments, not only the ones kept for the preview.
+  const [totalCount, setTotalCount] = useState(0);
+  const seenIds = useRef<Set<string>>(new Set());
+  const countComment = (id: string) => {
+    if (seenIds.current.has(id)) return;
+    seenIds.current.add(id);
+    setTotalCount(seenIds.current.size);
+  };
   const { subscribeToPlanChat, sendMessage, fetchChatMessages } = usePlanStore();
 
   const fetchComments = useCallback(async () => {
@@ -27,6 +35,8 @@ export const usePlanComments = ({
       const data = await fetchChatMessages(planId);
       // Filter only TEXT messages (not SYSTEM) for the comments view
       const textComments = data.filter(m => m.messageType === PlanMessageType.TEXT);
+      seenIds.current = new Set(textComments.map(c => c.id));
+      setTotalCount(seenIds.current.size);
       setComments(previewLimit ? textComments.slice(-previewLimit) : textComments);
     } catch (error) {
       console.error('Error fetching comments:', error);
@@ -47,6 +57,7 @@ export const usePlanComments = ({
       planId,
       (newMessage: PlanChatMessage) => {
         if (newMessage.messageType !== PlanMessageType.TEXT) return;
+        countComment(newMessage.id);
         setComments(prev => {
           // Deduplicate: optimistic update may have already added it
           if (prev.some(c => c.id === newMessage.id)) return prev;
@@ -67,6 +78,7 @@ export const usePlanComments = ({
       setSending(true);
       const sent = await sendMessage(planId, { message: message.trim() });
       if (sent) {
+        countComment(sent.id);
         // Optimistic update: add immediately without waiting for real-time event
         setComments(prev => {
           if (prev.some(c => c.id === sent.id)) return prev;
@@ -82,7 +94,6 @@ export const usePlanComments = ({
     }
   }, [planId, previewLimit, sendMessage]);
 
-  const totalCount = comments.length;
 
   return {
     comments,

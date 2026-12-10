@@ -20,7 +20,7 @@ interface EstablishmentState {
   getEstablishmentsWithPromotions: () => Promise<Establishment[]>;
 }
 
-export const useEstablishmentStore = create<EstablishmentState>((set, get) => ({
+export const useEstablishmentStore = create<EstablishmentState>((set) => ({
   establishments: [],
   promotions: [],
   isLoading: false,

@@ -9,9 +9,6 @@ import {
     SafeAreaView,
     Image,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../../../../navigation/types';
 import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HorizontalIcon } from '../../../../assets/svg/HorizontalIcon';
@@ -22,7 +19,6 @@ import onBoardingImage1 from '../../../../assets/images/onBoarding1.jpeg';
 import onBoardingImage2 from '../../../../assets/images/onBoarding2.jpeg';
 import onBoardingImage3 from '../../../../assets/images/onBoarding3.jpeg';
 
-type OnboardingScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -55,7 +51,6 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
 
 export const OnboardingScreen = () => {
     const insets = useSafeAreaInsets();
-    const navigation = useNavigation<OnboardingScreenNavigationProp>();
     const scrollViewRef = useRef<ScrollView>(null);
     const [currentStep, setCurrentStep] = useState(0);
     const { completeOnboarding } = useOnboardingStore();

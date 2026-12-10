@@ -1,7 +1,7 @@
 import { supabase } from '../../../../lib/supabase';
 import { Either, left, right } from '../../../../core/utils/either';
 import { Failure, ServerFailure } from '../../../../core/errors/failure';
-import { sendPushToUser } from '../../../../services/notificationService';
+import { notifyPush } from '../../../../services/notificationService';
 import {
   Plan,
   PlanParticipant,
@@ -21,6 +21,13 @@ import { PlanMapper } from '../mappers/plan.mapper';
 import { PlanRow, PlanChatMessageRow, PlanParticipantRow } from '../models/event.model';
 
 export class PlanRepositoryImpl implements IPlanRepository {
+  /** Name shown in the plan chat. Profile first (it can be edited), then signup data. */
+  private async displayName(userId: string, metadata?: Record<string, any>): Promise<string> {
+    const { data } = await supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle();
+    const name = (data?.full_name || metadata?.full_name || metadata?.name || '').trim();
+    return name || 'Alguien';
+  }
+
   async getPlans(params: GetPlansParams = {}): Promise<Either<Failure, Plan[]>> {
     try {
       const {
@@ -150,7 +157,7 @@ export class PlanRepositoryImpl implements IPlanRepository {
       if (participantError) return left(new ServerFailure(participantError.message));
 
       await this.sendMessage(plan.id, {
-        message: `${user.user_metadata?.name || 'Alguien'} creó este plan`,
+        message: `${await this.displayName(user.id, user.user_metadata)} creó este plan`,
         messageType: PlanMessageType.SYSTEM,
       });
 
@@ -253,24 +260,16 @@ export class PlanRepositoryImpl implements IPlanRepository {
 
       if (error) return left(new ServerFailure(error.message));
 
-      const joinerName = user.user_metadata?.name || 'Alguien';
+      const joinerName = await this.displayName(user.id, user.user_metadata);
 
       if (status === PlanParticipantStatus.APPROVED) {
         await this.sendMessage(planId, {
           message: `${joinerName} se unió al plan`,
           messageType: PlanMessageType.SYSTEM,
         });
-        sendPushToUser(
-          planData.creator_id,
-          `Nueva participación en "${planData.title}"`,
-          `${joinerName} se unió a tu plan`,
-        );
+        notifyPush({ type: 'plan_joined', planId });
       } else {
-        sendPushToUser(
-          planData.creator_id,
-          `Nueva solicitud en "${planData.title}"`,
-          `${joinerName} quiere unirse a tu plan`,
-        );
+        notifyPush({ type: 'plan_request', planId });
       }
 
       return right(undefined);
@@ -285,7 +284,7 @@ export class PlanRepositoryImpl implements IPlanRepository {
       if (!user) return left(new ServerFailure('User not authenticated'));
 
       await this.sendMessage(planId, {
-        message: `${user.user_metadata?.name || 'Alguien'} salió del plan`,
+        message: `${await this.displayName(user.id, user.user_metadata)} salió del plan`,
         messageType: PlanMessageType.SYSTEM,
       });
 
@@ -411,7 +410,7 @@ export class PlanRepositoryImpl implements IPlanRepository {
     };
   }
 
-  subscribeToPlans(onUpdate: () => void, onError?: (error: Failure) => void): () => void {
+  subscribeToPlans(onUpdate: () => void, _onError?: (error: Failure) => void): () => void {
     const channel = supabase
       .channel('plans-updates')
       .on(
@@ -499,24 +498,12 @@ export class PlanRepositoryImpl implements IPlanRepository {
 
       if (error) return left(new ServerFailure(error.message));
 
-      const { data: planData } = await supabase
-        .from('plans')
-        .select('title')
-        .eq('id', planId)
-        .single();
-
       await this.sendMessage(planId, {
-        message: 'Un nuevo participante fue aprobado al plan',
+        message: `${await this.displayName(userId)} se unió al plan`,
         messageType: PlanMessageType.SYSTEM,
       });
 
-      if (planData) {
-        sendPushToUser(
-          userId,
-          `¡Solicitud aceptada!`,
-          `Tu solicitud para unirte a "${planData.title}" fue aceptada`,
-        );
-      }
+      notifyPush({ type: 'plan_accepted', planId, userId });
 
       return right(undefined);
     } catch (error: any) {
@@ -526,11 +513,16 @@ export class PlanRepositoryImpl implements IPlanRepository {
 
   async removeParticipant(planId: string, userId: string): Promise<Either<Failure, void>> {
     try {
-      const { data: planData } = await supabase
-        .from('plans')
-        .select('title')
-        .eq('id', planId)
-        .single();
+      // Rejecting a request and removing someone already in the plan use the
+      // same update; the chat note and the notification say which it was.
+      const { data: current } = await supabase
+        .from('plan_participants')
+        .select('status')
+        .eq('plan_id', planId)
+        .eq('user_id', userId)
+        .is('left_at', null)
+        .maybeSingle();
+      const wasRequest = current?.status === PlanParticipantStatus.PENDING;
 
       const { error } = await supabase
         .from('plan_participants')
@@ -541,18 +533,15 @@ export class PlanRepositoryImpl implements IPlanRepository {
 
       if (error) return left(new ServerFailure(error.message));
 
-      await this.sendMessage(planId, {
-        message: 'Un participante fue removido del plan',
-        messageType: PlanMessageType.SYSTEM,
-      });
-
-      if (planData) {
-        sendPushToUser(
-          userId,
-          `Solicitud rechazada`,
-          `Tu solicitud para unirte a "${planData.title}" fue rechazada`,
-        );
+      // A rejected request was never in the plan: no note in its chat.
+      if (!wasRequest) {
+        await this.sendMessage(planId, {
+          message: `${await this.displayName(userId)} ya no está en el plan`,
+          messageType: PlanMessageType.SYSTEM,
+        });
       }
+
+      notifyPush({ type: wasRequest ? 'plan_rejected' : 'plan_removed', planId, userId });
 
       return right(undefined);
     } catch (error: any) {

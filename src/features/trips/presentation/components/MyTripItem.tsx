@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
-import { Trip, TripRequest } from '../../domain/entities/trip.entity';
+import { Trip } from '../../domain/entities/trip.entity';
 import { RideCard, Ride } from './RideCard';
 import { TripBadge } from './TripBadge';
 

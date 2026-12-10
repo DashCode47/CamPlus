@@ -10,7 +10,6 @@ import {
     SafeAreaView,
     Modal,
     Dimensions,
-    Pressable,
     TextInput,
     Alert,
 } from 'react-native';
@@ -22,10 +21,10 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { colors } from '../../../../config/colors';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useAuthStore } from '../store/auth.store';
-import { CareerName, CAREER_LIST } from '../../../../types/career.types';
+import { CAREER_LIST } from '../../../../types/career.types';
 import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // New Theme Colors
 const THEME = {

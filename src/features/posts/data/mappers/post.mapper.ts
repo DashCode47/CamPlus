@@ -1,4 +1,4 @@
-import { Post, PostAuthor, PostReaction } from '../../domain/entities/post.entity';
+import { Post } from '../../domain/entities/post.entity';
 import { PostModel } from '../models/post.model';
 
 export class PostMapper {

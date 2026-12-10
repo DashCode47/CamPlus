@@ -64,8 +64,36 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     factory.startReactNative(
       withModuleName: "CamPlus",
       in: window,
-      launchOptions: nil
+      launchOptions: launchOptions(from: connectionOptions)
     )
+  }
+
+  // With UIScene, a link that launches the app arrives in connectionOptions,
+  // not in launchOptions. Rebuild the keys React Native's Linking.getInitialURL reads.
+  private func launchOptions(from options: UIScene.ConnectionOptions) -> [UIApplication.LaunchOptionsKey: Any]? {
+    if let url = options.urlContexts.first?.url {
+      return [.url: url]
+    }
+    if let activity = options.userActivities.first(where: { $0.activityType == NSUserActivityTypeBrowsingWeb }) {
+      return [
+        .userActivityDictionary: [
+          UIApplication.LaunchOptionsKey.userActivityType: activity.activityType,
+          "UIApplicationLaunchOptionsUserActivityKey": activity,
+        ] as [AnyHashable: Any],
+      ]
+    }
+    return nil
+  }
+
+  // camplus://… while the app is running.
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    guard let url = URLContexts.first?.url else { return }
+    RCTLinkingManager.application(UIApplication.shared, open: url, options: [:])
+  }
+
+  // https://camplus-links.vercel.app/… (Universal Link) while the app is running.
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    RCTLinkingManager.application(UIApplication.shared, continue: userActivity) { _ in }
   }
 }
 

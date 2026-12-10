@@ -2,20 +2,34 @@ import messaging from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance } from '@notifee/react-native';
 import { Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
+import { handleNotificationData } from '../features/notifications/services/notification-tap';
 
-// Send a push notification to a specific user via Supabase Edge Function
-export async function sendPushToUser(
-  userId: string,
-  title: string,
-  body: string,
-): Promise<void> {
+const stringData = (data?: Record<string, unknown>): Record<string, string> | undefined => {
+  if (!data) return undefined;
+  const out: Record<string, string> = {};
+  Object.entries(data).forEach(([k, v]) => { if (typeof v === 'string') out[k] = v; });
+  return out;
+};
+
+/**
+ * What happened, so the send-push function can check it and write the
+ * notification. The app never sends the text itself: that would let anyone
+ * push any message to any student.
+ */
+export type PushEvent =
+  | { type: 'plan_joined' | 'plan_request'; planId: string }
+  | { type: 'plan_accepted' | 'plan_rejected' | 'plan_removed'; planId: string; userId: string }
+  | { type: 'trip_request'; tripId: string }
+  | { type: 'trip_accepted' | 'trip_rejected'; tripId: string; userId: string }
+  | { type: 'confession_reported' };
+
+/** Fire and forget: a failed push never blocks the action that caused it. */
+export async function notifyPush(event: PushEvent): Promise<void> {
   try {
-    const { error } = await supabase.functions.invoke('send-push', {
-      body: { userId, title, body },
-    });
-    if (error) console.error('Error sending push notification:', error);
-  } catch (e) {
-    console.error('Error invoking send-push function:', e);
+    const { error } = await supabase.functions.invoke('send-push', { body: event });
+    if (error && __DEV__) console.warn('send-push:', error.message);
+  } catch (e: any) {
+    if (__DEV__) console.warn('send-push:', e?.message);
   }
 }
 
@@ -56,8 +70,9 @@ export async function saveUserFCMToken(userId: string): Promise<void> {
   }
 }
 
-// Mostrar notificación local (para cuando la app está en foreground)
-export async function displayLocalNotification(title: string, body: string) {
+// Mostrar notificación local (para cuando la app está en foreground).
+// `data.link` (un enlace de CamPlus) se abre al tocarla (ver notification-tap).
+export async function displayLocalNotification(title: string, body: string, data?: Record<string, string>) {
   const channelId = await notifee.createChannel({
     id: 'default',
     name: 'Default Channel',
@@ -67,6 +82,7 @@ export async function displayLocalNotification(title: string, body: string) {
   await notifee.displayNotification({
     title,
     body,
+    data,
     android: { channelId, pressAction: { id: 'default' } },
   });
 }
@@ -77,14 +93,22 @@ export function registerMessageHandlers() {
   const unsubscribeForeground = messaging().onMessage(async remoteMessage => {
     const { title, body } = remoteMessage.notification ?? {};
     if (title && body) {
-      await displayLocalNotification(title, body);
+      await displayLocalNotification(title, body, stringData(remoteMessage.data));
     }
   });
 
-  // App abierta desde una notif (background → foreground)
-  messaging().onNotificationOpenedApp(remoteMessage => {
-    console.log('Notification opened from background:', remoteMessage);
+  // App abierta desde una push (background → foreground): abre su enlace o pestaña.
+  const unsubscribeOpened = messaging().onNotificationOpenedApp(remoteMessage => {
+    handleNotificationData(stringData(remoteMessage.data) ?? { kind: 'push' });
   });
 
-  return unsubscribeForeground;
+  // App lanzada desde una push (estaba cerrada).
+  messaging().getInitialNotification().then(remoteMessage => {
+    if (remoteMessage) {handleNotificationData(stringData(remoteMessage.data) ?? { kind: 'push' });}
+  }).catch(() => {});
+
+  return () => {
+    unsubscribeForeground();
+    unsubscribeOpened();
+  };
 }

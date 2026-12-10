@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Confession, ReportReason } from '../../domain/entities/confession.entity';
 import { ConfessionRepositoryImpl } from '../../data/repositories/confession.repository.impl';
 import { productAnalytics } from '../../../../services/product-analytics';
+import { notifyPush } from '../../../../services/notificationService';
 
 /** Why the server refused a confession, without sending its text. */
 const blockReason = (message: string) => {
@@ -100,6 +101,8 @@ export const useConfessionStore = create<ConfessionState>((set, get) => ({
       failure => failure.message,
       () => {
         productAnalytics.track('confession_reported', { reason });
+        // Moderators get a push (at most one every 15 min, never the author's identity).
+        notifyPush({ type: 'confession_reported' });
         // Whoever reports stops seeing it right away.
         set({ confessions: get().confessions.filter(c => c.id !== id) });
         return null;

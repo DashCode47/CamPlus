@@ -64,7 +64,6 @@ const logCurl = (config: AxiosRequestConfig) => {
 
 const getAuthHeaders = async (): Promise<RequestHeaders> => {
   try {
-    const token = await AsyncStorage.getItem('token');
     const headersResponse: RequestHeaders = {
       headers: {
         'Content-Type': 'application/json'

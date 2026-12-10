@@ -14,6 +14,8 @@ import { PlanChatMessage } from '../../domain/entities/plan.entity';
 
 interface PlanCommentPreviewProps {
   comments: PlanChatMessage[];
+  /** All comments in the chat (the preview shows only the last few). */
+  totalCount?: number;
   loading: boolean;
   canComment: boolean;
   onViewAll: () => void;
@@ -22,6 +24,7 @@ interface PlanCommentPreviewProps {
 
 export const PlanCommentPreview: React.FC<PlanCommentPreviewProps> = ({
   comments,
+  totalCount,
   loading,
   canComment,
   onViewAll,
@@ -53,7 +56,7 @@ export const PlanCommentPreview: React.FC<PlanCommentPreviewProps> = ({
         <Text style={styles.sectionTitle}>Comentarios</Text>
         <TouchableOpacity style={styles.viewAllInline} onPress={onViewAll} activeOpacity={0.7}>
           <Text style={styles.viewAllText}>
-            {comments.length > 0 ? `Ver todos (${comments.length})` : 'Abrir'}
+            {comments.length > 0 ? `Ver todos (${totalCount ?? comments.length})` : 'Abrir'}
           </Text>
           <MaterialCommunityIcons name="chevron-right" size={15} color={colors.primary} />
         </TouchableOpacity>

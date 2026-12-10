@@ -10,7 +10,6 @@ import {
   PlanMessageType,
 } from '../../domain/entities/plan.entity';
 import {
-  ProfileRow,
   PlanParticipantRow,
   PlanRow,
   PlanChatMessageRow,

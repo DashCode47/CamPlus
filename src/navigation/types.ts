@@ -25,9 +25,12 @@ export type MainTabParamList = {
   marketplace: undefined;
 };
 
+/** productId alone (shared link): the screen loads the product itself. */
+export type PostDetailsParams = { postData?: Post; productData?: Product; productId?: string };
+
 export type HomeStackParamList = {
   Feed: undefined;
-  PostDetails: { postData?: Post; productData?: Product };
+  PostDetails: PostDetailsParams;
   CreatePost: undefined;
   BenefitStack: undefined;
   Profile: undefined;
@@ -40,7 +43,6 @@ export type HomeStackParamList = {
 
 export type RideStackParamList = {
   RidesList: { initialTab?: 'search' | 'offer' } | undefined;
-  RidePost: { postId?: string };
   TripDetail: { tripId: string };
   CreateTrip: undefined;
   EditTrip: { tripId: string };
@@ -56,7 +58,7 @@ export type ProfileStackParamList = {
 
 export type PostStackParamList = {
   Feed: undefined;
-  PostDetails: { postData?: Post; productData?: Product };
+  PostDetails: PostDetailsParams;
   CreatePost: undefined;
 };
 
@@ -71,7 +73,8 @@ export type BenefitsStackParamList = {
 
 export type EventStackParamList = {
   /** tab: which view to open on (Eventos or Planes). */
-  EventsList: { tab?: 'eventos' | 'planes' } | undefined;
+  /** planId: open that plan's detail sheet (shared links). */
+  EventsList: { tab?: 'eventos' | 'planes'; planId?: string } | undefined;
   EventDetail: { eventId: string };
   CreateEvent: undefined;
   CreatePlan: undefined;

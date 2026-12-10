@@ -1,5 +1,5 @@
 module.exports = {
   preset: 'react-native',
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/admin/'],
-  modulePathIgnorePatterns: ['<rootDir>/admin/'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/admin/', '<rootDir>/links/'],
+  modulePathIgnorePatterns: ['<rootDir>/admin/', '<rootDir>/links/'],
 };

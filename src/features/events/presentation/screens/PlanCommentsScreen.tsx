@@ -47,6 +47,8 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
   const [comments, setComments] = useState<PlanChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  // System notes ("X se unió al plan") are shown but are not comments.
+  const textCount = comments.filter(c => c.messageType !== PlanMessageType.SYSTEM).length;
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
@@ -172,7 +174,7 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.headerInfo}>
           <Text style={styles.headerTitle} numberOfLines={1}>{planTitle || 'Comentarios'}</Text>
           <Text style={styles.headerSubtitle}>
-            {comments.length} {comments.length === 1 ? 'comentario' : 'comentarios'}
+            {textCount} {textCount === 1 ? 'comentario' : 'comentarios'}
           </Text>
         </View>
       </View>

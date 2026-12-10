@@ -35,7 +35,7 @@ interface AuthStore {
 
 import { productAnalytics } from '../../../../services/product-analytics';
 
-export const useAuthStore = create<AuthStore>((set, get) => ({
+export const useAuthStore = create<AuthStore>((set) => ({
   user: null,
   isLoading: false,
   error: null,

@@ -5,6 +5,7 @@ import { Product } from '../../domain/entities/product.entity';
 import { colors } from '../../../../config/colors';
 import { formatListingPrice, openWhatsApp } from '../../../../core/utils/monetization';
 import { analytics } from '../../../../services/analytics.service';
+import { useMarketplaceStore } from '../store/marketplace.store';
 
 interface MarketplaceCardProps {
   product: Product;
@@ -33,6 +34,15 @@ const getCategoryLabel = (category: string) => {
 };
 
 export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
+  const isSaved = useMarketplaceStore(s => s.favoriteIds.includes(product.id));
+  const toggleFavorite = useMarketplaceStore(s => s.toggleFavorite);
+
+  const handleToggleSave = () => {
+    toggleFavorite(product).catch(() =>
+      Alert.alert('No se pudo guardar', 'Revisa tu conexión e inténtalo de nuevo.'),
+    );
+  };
+
   React.useEffect(() => {
     analytics.trackImpression('PRODUCT', product.id);
   }, [product.id]);
@@ -70,6 +80,19 @@ export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
         <View style={styles.categoryBadge}>
           <Text style={styles.categoryBadgeText}>{getCategoryLabel(product.category)}</Text>
         </View>
+        {/* Save (same list as the detail's bookmark and the "Guardados" filter) */}
+        <TouchableOpacity
+          style={styles.saveButton}
+          onPress={handleToggleSave}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={isSaved ? 'Quitar de guardados' : 'Guardar'}>
+          <MaterialCommunityIcons
+            name={isSaved ? 'bookmark' : 'bookmark-outline'}
+            size={18}
+            color={isSaved ? colors.primary : colors.primaryDark}
+          />
+        </TouchableOpacity>
         {product.isFeatured && (
           <View style={styles.featuredBadge}>
             <MaterialCommunityIcons name="star" size={10} color={colors.primaryDark} />
@@ -145,6 +168,17 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: colors.primaryDark,
+  },
+  saveButton: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   imageContainer: {
     width: '100%',

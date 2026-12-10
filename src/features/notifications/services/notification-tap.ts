@@ -2,6 +2,7 @@ import notifee, { EventType } from '@notifee/react-native';
 import { navigationRef } from '../../../navigation/RootNavigator';
 import { productAnalytics } from '../../../services/product-analytics';
 import { DigestKind, NotificationRoute } from '../domain/notification-prefs';
+import { handleIncomingUrl } from '../../../services/deep-links';
 
 /** Opens the right screen when a CamPlus notification is tapped. */
 const openRoute = (route?: NotificationRoute) => {
@@ -16,6 +17,8 @@ const openRoute = (route?: NotificationRoute) => {
 };
 
 const handleOpen = (data?: Record<string, unknown>) => {
+  // A push shown while the app was open carries a CamPlus link: open it.
+  if (typeof data?.link === 'string' && handleIncomingUrl(data.link, 'push')) {return;}
   const route = data?.route as NotificationRoute | undefined;
   const kind = (data?.kind as DigestKind | undefined) ?? (route ? undefined : 'class');
   productAnalytics.track('notification_opened', { kind: kind ?? 'other' });
@@ -26,6 +29,9 @@ const handleOpen = (data?: Record<string, unknown>) => {
   };
   tryOpen();
 };
+
+/** Opens what a tapped notification points to: a CamPlus link or a tab (`route`). */
+export const handleNotificationData = (data?: Record<string, unknown>) => handleOpen(data);
 
 /** Call once at startup. Returns the unsubscribe function. */
 export const registerNotificationTapHandler = () => {

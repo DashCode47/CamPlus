@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Trip, TripRequest } from '../../domain/entities/trip.entity';
+import { Trip } from '../../domain/entities/trip.entity';
 import { GetTripsParams, CreateTripData, UpdateTripData, CreateRatingData } from '../../domain/repositories/trip.repository';
 import { TripRepositoryImpl } from '../../data/repositories/trip.repository.impl';
 import { JoinTripUseCase } from '../../domain/usecases/join_trip.usecase';

@@ -18,7 +18,7 @@ import {
 } from '../../domain/repositories/trip.repository';
 import { TripRow, TripRequestRow, RatingRow } from '../models/trip.model';
 import { TripMapper } from '../mappers/trip.mapper';
-import { sendPushToUser } from '../../../../services/notificationService';
+import { notifyPush } from '../../../../services/notificationService';
 
 export class TripRepositoryImpl implements ITripRepository {
   
@@ -273,19 +273,7 @@ export class TripRepositoryImpl implements ITripRepository {
       const request = TripMapper.mapRowToTripRequest(inserted as TripRequestRow);
 
       // Notify the driver that someone requested to join
-      const { data: tripInfo } = await supabase
-        .from('trips')
-        .select('driver_id, origin, destination')
-        .eq('id', id)
-        .single();
-      if (tripInfo) {
-        const passengerName = inserted.profiles?.full_name || 'Un pasajero';
-        sendPushToUser(
-          tripInfo.driver_id,
-          'Nueva solicitud de viaje',
-          `${passengerName} quiere unirse a tu viaje de ${tripInfo.origin} a ${tripInfo.destination}`,
-        );
-      }
+      notifyPush({ type: 'trip_request', tripId: id });
 
       return right({ request });
     } catch (e: any) {
@@ -342,11 +330,7 @@ export class TripRepositoryImpl implements ITripRepository {
       const tripObj = tripData ? TripMapper.mapRowToTrip(tripData as TripRow) : null;
 
       // Notify the passenger that their request was accepted
-      sendPushToUser(
-        updated.passenger_id,
-        '¡Solicitud aceptada!',
-        `Tu solicitud para el viaje de ${tripObj?.origin ?? ''} a ${tripObj?.destination ?? ''} fue aceptada`,
-      );
+      notifyPush({ type: 'trip_accepted', tripId, userId: updated.passenger_id });
 
       return right({ request, trip: tripObj });
     } catch (e: any) {
@@ -381,16 +365,7 @@ export class TripRepositoryImpl implements ITripRepository {
       const request = TripMapper.mapRowToTripRequest(deleted as TripRequestRow);
 
       // Notify the passenger that their request was rejected
-      const { data: tripInfo } = await supabase
-        .from('trips')
-        .select('origin, destination')
-        .eq('id', tripId)
-        .single();
-      sendPushToUser(
-        deleted.passenger_id,
-        'Solicitud no aceptada',
-        `Tu solicitud para el viaje de ${tripInfo?.origin ?? ''} a ${tripInfo?.destination ?? ''} no fue aceptada`,
-      );
+      notifyPush({ type: 'trip_rejected', tripId, userId: deleted.passenger_id });
 
       return right({ request });
     } catch (e: any) {

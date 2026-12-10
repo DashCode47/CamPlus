@@ -11,6 +11,8 @@ interface MarketplaceState {
   fetchProducts: (params?: { category?: ProductCategory; search?: string; page?: number; limit?: number }) => Promise<void>;
   createProduct: (data: { title: string; description: string; price: number; category: ProductCategory; images?: { base64: string; type: string; name: string }[]; contact?: string; authorId: string }) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
+  /** One product by id (shared links open a product the list may not have). Null if missing or removed. */
+  fetchProductById: (id: string) => Promise<Product | null>;
 
   /** Ids the user saved; drives the save button everywhere. */
   favoriteIds: string[];
@@ -30,6 +32,16 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   isLoading: false,
   error: null,
   totalProducts: 0,
+
+  fetchProductById: async (id) => {
+    const cached = get().products.find(p => p.id === id);
+    if (cached) return cached;
+    try {
+      return await productRepository.getProductById(id);
+    } catch {
+      return null;
+    }
+  },
 
   fetchProducts: async (params) => {
     set({ isLoading: true, error: null });

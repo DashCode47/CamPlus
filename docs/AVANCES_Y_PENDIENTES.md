@@ -1,11 +1,11 @@
 # CamPlus — Avances y pendientes
 
-> Actualizado: 9 de diciembre de 2026.
+> Actualizado: 10 de diciembre de 2026.
 > La estrategia, los precios y el porqué de cada punto están en [MONETIZACION_ROADMAP.md](MONETIZACION_ROADMAP.md). Este documento resume qué está hecho, qué falta y qué quedó a medias.
 
 ## Estado en una línea
 
-La base para vender y para retener estudiantes ya está construida y probada en el simulador. El trabajo está commiteado en `main` y subido a GitHub (`DashCode47/CamPlus`), incluido el panel de administración (commit `5eb2448` del 9 de diciembre). La migración del panel todavía no está aplicada en Supabase. **Toda la base de Supabase es de pruebas**.
+La base para vender y para retener estudiantes ya está construida y probada en el simulador. El 10 de diciembre se sumó lo necesario para lanzar: enlaces compartibles, Mixpanel en lugar de Firebase Analytics, la bandera de correo institucional, el cierre del agujero de `send-push` y las reglas de premium y eventos en la base. **Hay un solo ambiente de Supabase: hoy es de pruebas y será el de producción** (antes de abrirlo a estudiantes se corre `cleanup_test_data.sql`). Las migraciones `admin_panel_v1.sql` y `launch_hardening_v1.sql` todavía no están aplicadas (ver *Para activar*).
 
 ---
 
@@ -63,10 +63,13 @@ Corregido en el camino: el badge "RECOMENDADO" de establecimientos salía al aza
 - Al tocar un aviso se abre la pantalla que corresponde (Eventos, Beneficios u Horario).
 - Código en `src/features/notifications/`; 7 pruebas del planificador en `__tests__/digest-planner.test.ts`.
 
-**Firebase Analytics para cohortes**
-- Pantallas vistas, login y registro, onboarding paso a paso, clases agregadas, confesiones (publicadas, bloqueadas y motivo, likes, reportes, moderación), accesos del Home y contenido abierto o contactado.
-- Propiedades de usuario para dividir cohortes: carrera, número de intereses y si usa horario.
-- Solo se envía en builds de release. No se envían nombres, correos ni textos.
+**Analítica de producto con Mixpanel** *(antes Firebase Analytics; cambiado el 10 dic 2026)*
+- `src/services/product-analytics.ts`, misma interfaz que antes: las pantallas no cambiaron.
+- `app_open` al abrir y al volver a la app (base del reporte de Retención de Mixpanel), `screen_view` por pantalla, login y registro, onboarding paso a paso, clases agregadas, confesiones (publicadas, bloqueadas y motivo, likes, reportes, moderación), accesos del Home, contenido abierto o contactado, enlaces compartidos y abiertos, y registros bloqueados por dominio.
+- Carrera, número de intereses y si usa horario van como *super properties* (en cada evento) y en el perfil de Mixpanel.
+- Al cerrar sesión se llama `reset()`: el siguiente estudiante empieza con otro id.
+- Token en `.env` (`MIXPANEL_TOKEN`). Solo se envía en builds de release; para verlo en desarrollo, `ANALYTICS_IN_DEV = true` (mejor con un proyecto de Mixpanel de pruebas). No se envían nombres, correos ni textos.
+- Se quitó `@react-native-firebase/analytics`. Firebase sigue para push (Messaging) y Remote Config.
 
 **Header y barra inferior estandarizados**
 - Componente único `src/components/ScreenHeader.tsx`: "CAMPLUS" pequeño arriba y el nombre de la pantalla debajo, con un subtítulo opcional y un botón opcional a la derecha.
@@ -108,6 +111,50 @@ Corregido en el camino: el badge "RECOMENDADO" de establecimientos salía al aza
 - `admin/` queda fuera de TypeScript, Metro y Jest de la app.
 - **Falta:** aplicar la migración, nombrar el primer admin, probar cada sección con datos reales y publicarlo (Vercel o Netlify). Solo se vio la pantalla de login.
 
+### 5. Preparación para el lanzamiento (10 dic 2026) — *escrito y compilado, falta activar*
+
+**Enlaces compartibles (deep links)**
+- Compartir un plan, un evento o un producto manda el texto y un enlace: `https://camplus-links.vercel.app/plan/<id>`, `/evento/<id>` o `/producto/<id>`.
+- Con la app instalada, el enlace la abre en ese plan (hoja de detalle en Planes), evento o producto. Si el estudiante no inició sesión, el enlace espera y se abre después de entrar.
+- Sin la app, abre una página con la vista previa (título, fecha o precio, foto) y los botones de las tiendas; WhatsApp muestra esa vista previa. Sitio en `links/` (Vercel), datos de la función `share_preview`.
+- También funciona el esquema `camplus://plan/<id>`.
+- Las notificaciones push pueden traer un enlace: al tocarlas se abre el plan. Las de planes ya lo traen.
+- Código: `src/core/utils/deep-link.ts` (armar y leer enlaces, con pruebas), `src/services/deep-links.ts`, `SceneDelegate` en `AppDelegate.swift`, `Info.plist`, `especonnectFront.entitlements` y `AndroidManifest.xml`.
+- El detalle de producto ahora puede abrir solo con el id, y el de evento dice "ya no está disponible" con botón Volver. El botón Compartir de eventos no hacía nada; ahora comparte.
+
+**Correo permitido (Firebase Remote Config)**
+- Usa el parámetro que ya existe en la consola: `allowed_email_domains` (hoy `@espe.edu.ec,@hotmail.com,@outlook.com,@gmail.com`).
+- El registro solo acepta esos dominios (y sus subdominios, como `est.espe.edu.ec`). Para dejarlo exclusivo para estudiantes, basta con dejar solo `@espe.edu.ec`. Las cuentas que ya existen pueden seguir entrando.
+- Si el parámetro está vacío o no se puede leer (sin internet), se acepta cualquier correo: un fallo nunca bloquea registros.
+- Los otros parámetros de la consola (`app_status`, `maintenance_message`, `min_required_version`, `update_url_android`) todavía no los lee la app. Ojo: `update_url_android` apunta a `com.camplus.app`, pero el paquete de la app es `com.camplus`.
+- Es un control de la app, no de la base: alguien que llame a la API de Supabase directamente podría registrarse con otro correo. Para cerrarlo del todo haría falta un "auth hook" en Supabase con la misma regla.
+- Código: `src/services/remote-config.ts`, `src/core/utils/email-domain.ts` (con pruebas) y `RegisterScreen.tsx`.
+
+**Seguridad**
+- **`send-push` estaba abierta:** cualquiera con la URL podía mandar cualquier notificación a cualquier estudiante. Ahora la app solo dice qué pasó ("pedí unirme al plan X") y la función lo verifica en la base y escribe el texto. Exige sesión, rechaza a los bloqueados y limita a 30 avisos por hora por estudiante (`push_log`). Los trabajos del servidor la llaman con la service role key.
+- **Premium:** un trigger impide que un estudiante cambie `is_premium` o `premium_until` en su perfil. Solo admins o el servidor.
+- **Eventos no aprobados:** la regla está en la base (RLS): solo los ven su creador y los admins. Un estudiante tampoco puede aprobar ni destacar su propio evento.
+- Todo en `supabase-migration/launch_hardening_v1.sql`.
+
+**Notificaciones desde el servidor**
+- **Moderadores:** cuando alguien reporta una confesión, moderadores y admins reciben un push ("Hay N confesiones reportadas esperando revisión"), como mucho uno cada 15 minutos y sin revelar al autor.
+- **Recuperar inactivos:** función `reengage`. Los jueves a las 18:00 avisa a quien no abre la app hace 7 a 30 días: "Hay 3 eventos y 5 planes cerca del campus". Si no hay nada esa semana, no manda nada. Como mucho uno por semana por estudiante. La app marca `last_active_at` al abrirse (`src/services/activity.ts`).
+
+**Arreglos**
+- Chat de planes: los avisos dicen el nombre ("Ana creó este plan"; antes decía "Alguien" porque se leía `name` y el registro guarda `full_name`). Rechazar una solicitud ya no escribe "un participante fue removido" en el chat. El contador del chat cuenta solo comentarios, y "Ver todos (N)" muestra el total real (antes tenía tope de 3).
+- Marketplace: botón de guardar en cada tarjeta del listado.
+- Crear publicación: cada foto elegida tiene una "x" para quitarla (antes no se podía).
+- Calificar conductor: el comentario no se podía escribir (era un texto con un `TODO`). Ahora es un campo de texto.
+- Lint: se quitaron las 50 variables e imports sin usar. Se borró `RidePostScreen`, que no se abría desde ningún lado.
+
+### Para activar (en este orden)
+1. ~~Supabase → SQL Editor: correr `admin_panel_v1.sql` y después `launch_hardening_v1.sql`~~ (aplicadas el 10 dic; verificado por la API). El parche `launch_hardening_v1_1.sql` (precio en la vista previa) también está aplicado.
+2. ~~Desplegar las funciones~~ (10 dic): `send-push` y `reengage` desplegadas y secreto `CRON_SECRET` creado. Probado: rechazan llamadas sin sesión, con la anon key o con un secreto falso. **Al volver a desplegar, usar siempre `--no-verify-jwt`**: `npx supabase functions deploy send-push --project-ref aypaifpbtykozsurpoyq --use-api --no-verify-jwt`. Sin esa opción el gateway exige JWT y el cron deja de funcionar; las funciones verifican al que llama por su cuenta.
+3. ~~Guardar `CRON_SECRET` en Vault y correr `reengage_cron.sql`~~ (10 dic, confirmado en `cron.job`): jueves 23:00 UTC (18:00 Ecuador). El cron usa ese secreto y no la service role key: si se filtra, solo sirve para disparar la notificación semanal.
+4. ~~Publicar `links/` en Vercel~~ (10 dic): https://camplus-links.vercel.app (proyecto `camplus-links`, cuenta dashcode47). Team ID de Apple (`BM7CJ5U752`) puesto en `apple-app-site-association` y en el proyecto de Xcode. Para volver a publicar: `cd links && vercel deploy --prod`.
+5. ~~Firebase → Remote Config~~: ya existe `allowed_email_domains`.
+6. Xcode: en Signing & Capabilities deben aparecer *Push Notifications* y *Associated Domains* (vienen del archivo de entitlements); el equipo de Apple tiene que tenerlas habilitadas.
+
 ### Archivos clave
 | Pieza | Dónde |
 |---|---|
@@ -115,7 +162,11 @@ Corregido en el camino: el badge "RECOMENDADO" de establecimientos salía al aza
 | Horario (SQL) | `supabase-migration/retention_v1_schedule.sql` |
 | Confesiones, filtro y moderación (SQL) | `supabase-migration/retention_v2_confessions*.sql` |
 | Métricas para negocios | `src/services/analytics.service.ts` |
-| Analítica de producto | `src/services/product-analytics.ts` |
+| Analítica de producto (Mixpanel) | `src/services/product-analytics.ts` |
+| Enlaces compartibles | `src/services/deep-links.ts`, `src/core/utils/deep-link.ts`, `links/` |
+| Remote Config (correo institucional) | `src/services/remote-config.ts` |
+| Endurecimiento y vista previa (SQL) | `supabase-migration/launch_hardening_v1.sql` |
+| Push verificadas y recuperar inactivos | `supabase/functions/send-push`, `supabase/functions/reengage` |
 | Horario y "Mi día" | `src/features/schedule/` |
 | Onboarding | `src/features/onboarding/presentation/screens/SetupScreen.tsx` |
 | Confesiones y moderación | `src/features/confessions/` |
@@ -128,7 +179,8 @@ Corregido en el camino: el badge "RECOMENDADO" de establecimientos salía al aza
 
 ### Siguiente en el plan de retención
 1. **Lanzamiento por embajadores** (punto 6): 1–2 por carrera y un pico en cada inicio de semestre. Es trabajo fuera de la app.
-2. **Notificaciones desde servidor:** las actuales solo se planifican cuando el estudiante abre la app. Para traer de vuelta a quien dejó de abrirla (por ejemplo "Hace una semana que no entras: hay 4 eventos nuevos") hace falta push desde Supabase, y eso requiere configurar APNs y probar en un iPhone real.
+2. ~~Notificaciones desde servidor~~: escritas (función `reengage`, ver sección 5). Falta activarlas y probarlas en un iPhone real con APNs configurado en Firebase.
+3. **Cupón canjeable en el local** (QR o código por estudiante), para mostrarle a cada negocio canjes y no solo clics. Sin empezar.
 
 ### Producto
 - **Calendario académico oficial** (feriados, exámenes): hace falta conseguir los datos de la ESPE.
@@ -136,7 +188,7 @@ Corregido en el camino: el badge "RECOMENDADO" de establecimientos salía al aza
 - ~~En el onboarding, "beneficios para ti" solo miraba los 10 negocios más nuevos~~: corregido junto con la pestaña Beneficios (sin probar en el simulador, porque el onboarding se muestra una sola vez por usuario).
 - **Moderación:**
   - ~~No hay pantalla para nombrar moderadores~~: se hace desde el panel (Usuarios → ficha → Roles), cuando se aplique la migración.
-  - Los moderadores no reciben aviso cuando llega un reporte.
+  - ~~Los moderadores no reciben aviso cuando llega un reporte~~: reciben un push (sección 5), cuando se despliegue `send-push`.
 - **Negocios:**
   - Reporte para clientes: el panel copia un resumen por anuncio (Métricas). Falta un PDF mensual con diseño.
   - ~~Marcar algo como destacado se hace por SQL~~: se hace desde el panel (negocios, productos y eventos).
@@ -151,14 +203,16 @@ Corregido en el camino: el badge "RECOMENDADO" de establecimientos salía al aza
 - [x] **Git:** el repositorio existe y el trabajo de monetización y retención está en `main` y en GitHub.
 - [x] **Limpiar estado al cerrar sesión:** `src/core/session/reset-user-state.ts` borra horario y recordatorios, confesiones, acceso de moderador e identidad de analítica. Se llama al cerrar sesión, cuando la sesión expira y cuando entra otro usuario. *Falta probarlo en el simulador con dos cuentas.* Si se agrega un store con datos del usuario, hay que sumarlo ahí.
 - [ ] **RLS de `user_push_tokens`:** se podía leer sin sesión. El arreglo está en `admin_panel_v1.sql`; falta aplicarlo y confirmar que la app sigue guardando el token.
-- [ ] `profiles`: cada usuario puede editar su propia fila completa, incluido `is_premium`. Antes de cobrar premium hay que impedir que lo cambie él mismo (política o trigger).
-- [ ] **Activar Google Analytics en el proyecto de Firebase** (Configuración → Integraciones) y confirmar que llegan datos desde una build de release.
-- [ ] Error de TypeScript que ya existía en `CreateEventScreen` y errores de lint antiguos (variables sin usar en `auth.store.ts` y `RootNavigator.tsx`).
+- [x] `profiles.is_premium` protegido con trigger (`launch_hardening_v1.sql`, falta aplicar).
+- [x] ~~Activar Google Analytics en Firebase~~: se reemplazó por Mixpanel. Falta confirmar que llegan datos desde una build de release.
+- [x] TypeScript sin errores y sin variables sin usar en el lint. Quedan 21 avisos `react-hooks/exhaustive-deps` antiguos: son efectos que cargan datos una vez y agregar las dependencias a ciegas puede provocar recargas en bucle; conviene revisarlos uno por uno.
+- [ ] `__tests__/App.test.tsx` (la prueba de ejemplo de React Native) falla desde antes: Jest no transforma `@react-navigation` ni tiene mocks de los módulos nativos. Las demás pruebas pasan (`digest-planner`, `deep-link`, `email-domain`).
+- [ ] Android firma el build de release con `debug.keystore`. Para Play Store hace falta una clave de release y su huella en `links/public/.well-known/assetlinks.json`.
 - [ ] El aviso "Error getting FCM token" en el simulador es normal (el simulador no recibe push). Hay que probar las notificaciones push en un iPhone real.
 
 ### Sin verificar
 - El recordatorio de clase y los avisos semanales quedan programados, pero no se vieron llegar ni se probó abrir la app tocándolos.
-- Ningún evento de analítica se ha visto todavía en la consola de Firebase.
+- Ningún evento de analítica se ha visto todavía en Mixpanel (solo se envían desde builds de release).
 - Nada se ha probado en Android.
 - Planes: probado en el simulador con planes de prueba (crear, feed por día, filtros, Unirme, Pedir → Enviada, Lleno, detalle, Salir y volver a entrar, aprobar y rechazar solicitudes, enviar comentarios). Falta probar Compartir.
 - [x] **Tiempo real de planes activado (9 dic 2026):** la publicación `supabase_realtime` estaba vacía, así que ni el chat ni el feed de planes se actualizaban solos. Se agregaron `plan_chat_messages`, `plans` y `plan_participants` con la migración `enable_realtime_plans`. Probado: un mensaje de otra cuenta apareció en el chat abierto a los ~2 segundos. Las demás tablas siguen fuera; si otra pantalla usa tiempo real hay que agregarla también.
@@ -173,13 +227,16 @@ Corregido en el camino: el badge "RECOMENDADO" de establecimientos salía al aza
 - [x] **Marketplace: compartir y saltos de línea (9 dic 2026):** el botón de compartir del detalle abre el menú del sistema con el título, el precio, la primera línea de la descripción y "Míralo en el Marketplace de CamPlus" (la app no tiene enlaces que abran un producto, así que se comparte como texto, igual que los planes). Las descripciones guardadas con "\\n" como texto ahora se ven con saltos de línea reales (se corrige al leer; no se tocaron los datos de la base). Probado en el simulador.
 - [x] **Marketplace: formato de WhatsApp (9 dic 2026):** las descripciones muestran `*negrita*`, `_cursiva_` y `~tachado~` como en WhatsApp, sin los símbolos (`src/core/utils/chat-format.ts` + componente `src/components/FormattedText.tsx`, reutilizable en otras pantallas). Las marcas sin pareja o dentro de una palabra ("2*3", "snake_case") se dejan tal cual. Al compartir se quitan las marcas. Probado con descripciones reales en el simulador.
 - [x] **Crear evento: subir imagen (9 dic 2026):** al tocar la imagen no pasaba nada porque faltaba importar `Alert`: el menú Galería/Cámara fallaba en silencio. Ya abre la galería y la imagen aparece en el banner. Además se muestran mensajes claros si se cancela, no hay cámara o no hay permiso, y se agregaron los textos de permiso de cámara y fotos en `Info.plist` (iOS los exige para la cámara y para pedir acceso a fotos). TypeScript queda sin errores.
-- [ ] Marketplace, pendiente: las tarjetas del listado no tienen botón de guardar (solo el detalle).
-- [ ] Pendiente de la aprobación de eventos: el filtro está en la app, no en las reglas de la base (cualquiera con la API puede leer eventos no aprobados; no es grave porque son públicos, pero conviene saberlo). Se aprueban desde el panel (Eventos → Por aprobar). Rechazar = borrar; el estudiante no recibe aviso.
-- [ ] Detalles del chat de planes: el aviso dice "Alguien creó este plan" sin el nombre; rechazar una solicitud aparece como "Un participante fue removido del plan"; la cabecera del chat cuenta los avisos del sistema como comentarios ("4 comentarios") mientras el detalle dice "Ver todos (2)".
+- [x] Marketplace: botón de guardar en las tarjetas del listado.
+- [x] Aprobación de eventos en las reglas de la base (`launch_hardening_v1.sql`, falta aplicar). Rechazar sigue siendo borrar y el estudiante no recibe aviso.
+- [x] Detalles del chat de planes (nombres, rechazo y contador): corregidos.
 
 ---
 
 ## 🧪 Datos de prueba que hay que limpiar antes de lanzar
+
+Script listo en `supabase-migration/cleanup_test_data.sql`: primero muestra lo que va a borrar y el borrado está comentado.
+
 - Clases de horario y confesiones marcadas "(PRUEBA)".
 - El evento "Noche de Networking y Emprendimiento" quedó marcado como destacado.
 - Banner "Demo Patrocinador" en el Home.

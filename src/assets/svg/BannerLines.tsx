@@ -1,5 +1,5 @@
 import * as React from 'react';
-import Svg, {G, Path, SvgProps} from 'react-native-svg';
+import Svg, {Path, SvgProps} from 'react-native-svg';
 
 const BannerLines = (props: SvgProps) => (
   <Svg width={148} height={124} {...props}>

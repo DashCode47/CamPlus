@@ -9,7 +9,6 @@ import {
   StatusBar,
   ActivityIndicator,
   RefreshControl,
-  Dimensions,
   FlatList,
 } from 'react-native';
 
@@ -32,7 +31,6 @@ import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type EventsScreenNavigationProp = NativeStackNavigationProp<EventStackParamList, 'EventsList'>;
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const FEATURED_CARD_WIDTH = 260;
 
 interface CalendarDay {
@@ -72,6 +70,17 @@ export const EventsScreen = () => {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [planSheetVisible, setPlanSheetVisible] = useState(false);
   const featuredScrollRef = useRef<FlatList>(null);
+
+  // A shared plan link opens its detail sheet. The param is cleared so the
+  // same link can be opened again later.
+  useEffect(() => {
+    const linkedPlanId = route.params?.planId;
+    if (!linkedPlanId) {return;}
+    setActiveTab('planes');
+    setSelectedPlanId(linkedPlanId);
+    setPlanSheetVisible(true);
+    navigation.setParams({ planId: undefined });
+  }, [route.params?.planId, navigation]);
 
   useEffect(() => {
     fetchEvents();

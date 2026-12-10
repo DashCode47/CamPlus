@@ -21,6 +21,22 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- camplus://plan/<id>, camplus://evento/<id>, camplus://producto/<id> -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="camplus" />
+        </intent-filter>
+        <!-- App Links: https://camplus-links.vercel.app/... opens the app (verified with assetlinks.json) -->
+        <intent-filter android:autoVerify="true">
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="camplus-links.vercel.app" android:pathPrefix="/plan/" />
+            <data android:scheme="https" android:host="camplus-links.vercel.app" android:pathPrefix="/evento/" />
+            <data android:scheme="https" android:host="camplus-links.vercel.app" android:pathPrefix="/producto/" />
+        </intent-filter>
       </activity>
     </application>
 </manifest>

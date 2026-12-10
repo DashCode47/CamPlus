@@ -8,7 +8,6 @@ import {
   ScrollView,
   TextInput as RNTextInput,
   Modal,
-  Platform,
   Alert,
 } from 'react-native';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';

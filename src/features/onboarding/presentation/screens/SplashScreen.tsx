@@ -5,12 +5,9 @@ import {
     StyleSheet,
     Animated,
     Image,
-    Dimensions,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import { colors } from '../../../../config/colors';
 
-const { width, height } = Dimensions.get('window');
 
 export const SplashScreen = () => {
     const progressAnim = useRef(new Animated.Value(0)).current;

@@ -4,7 +4,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AppState, AppStateStatus } from 'react-native';
 import { RootStackParamList } from './types';
 import { productAnalytics } from '../services/product-analytics';
+import { remoteConfig } from '../services/remote-config';
 import { registerNotificationTapHandler } from '../features/notifications/services/notification-tap';
+import { registerDeepLinks, setDeepLinkSession } from '../services/deep-links';
+import { touchLastActive } from '../services/activity';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
 import { OnboardingScreen } from '../features/onboarding/presentation/screens/OnboardingScreen';
@@ -17,7 +20,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const navigationRef: any = React.createRef()
 
-// Screen names for GA4 (Screens report + cohorts by feature used).
+// Screen names for Mixpanel (screen_view event + cohorts by feature used).
 const getActiveRouteName = (state: any): string | undefined => {
   if (!state) {return undefined;}
   const route = state.routes[state.index ?? 0];
@@ -25,6 +28,7 @@ const getActiveRouteName = (state: any): string | undefined => {
 };
 
 productAnalytics.init();
+remoteConfig.init();
 
 export const RootNavigator = () => {
   const lastScreen = React.useRef<string | undefined>(undefined);
@@ -39,12 +43,27 @@ export const RootNavigator = () => {
   const { isAuthenticated, loading: authLoading } = useAuth();
   const {
     isCompleted: onboardingCompleted,
-    isLoading: onboardingLoading,
     checkOnboardingStatus
   } = useOnboardingStore();
 
   // Tapping a class reminder or campus notification opens the right screen.
   useEffect(() => registerNotificationTapHandler(), []);
+
+  // Shared links (plan, event, product). They wait for a signed-in session.
+  useEffect(() => registerDeepLinks(), []);
+  useEffect(() => {
+    if (!authLoading) {setDeepLinkSession(isAuthenticated);}
+  }, [isAuthenticated, authLoading]);
+
+  // Last activity (for re-engagement pushes): on sign-in and every return to the app.
+  useEffect(() => {
+    if (!isAuthenticated) {return;}
+    touchLastActive();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') {touchLastActive();}
+    });
+    return () => sub.remove();
+  }, [isAuthenticated]);
 
   useEffect(() => {
     // Check on mount

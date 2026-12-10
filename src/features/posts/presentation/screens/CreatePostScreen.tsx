@@ -8,8 +8,7 @@ import {
   ScrollView,
   TextInput,
   Modal,
-  Platform,
-} from 'react-native';
+  } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PostStackParamList } from '../../../../navigation/types';
@@ -23,18 +22,42 @@ import { ScreenHeader } from '../../../../components/ScreenHeader';
 
 type CreatePostScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'CreatePost'>;
 
+/** Small "x" on a chosen photo. */
+const RemoveImageButton = ({ onPress }: { onPress: () => void }) => (
+  <TouchableOpacity
+    style={removeStyles.button}
+    onPress={onPress}
+    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+    accessibilityRole="button"
+    accessibilityLabel="Quitar foto">
+    <MaterialCommunityIcons name="close" size={14} color="#fff" />
+  </TouchableOpacity>
+);
+
+const removeStyles = StyleSheet.create({
+  button: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});
+
 export const CreatePostScreen = () => {
   const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
   const [price, setPrice] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const currency = 'USD'; // Ecuador uses US dollars
   const [paymentMethod, setPaymentMethod] = useState('Todas');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [loading, setLoading] = useState(false);
   const [images, setImages] = useState<{ uri: string; base64?: string; type: string; name: string }[]>([]);
-  const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -182,7 +205,10 @@ export const CreatePostScreen = () => {
             onPress={handleImagePick}
             activeOpacity={0.8}>
             {images[0] ? (
-              <Image source={{ uri: images[0].uri }} style={styles.mainImage} />
+              <>
+                <Image source={{ uri: images[0].uri }} style={styles.mainImage} />
+                <RemoveImageButton onPress={() => handleRemoveImage(0)} />
+              </>
             ) : (
               <View style={styles.imagePlaceholder}>
                 <MaterialCommunityIcons name="image-multiple" size={48} color="#D9D9D9" />
@@ -197,7 +223,10 @@ export const CreatePostScreen = () => {
                 onPress={handleImagePick}
                 activeOpacity={0.8}>
                 {images[index] ? (
-                  <Image source={{ uri: images[index].uri }} style={styles.sideImage} />
+                  <>
+                    <Image source={{ uri: images[index].uri }} style={styles.sideImage} />
+                    <RemoveImageButton onPress={() => handleRemoveImage(index)} />
+                  </>
                 ) : (
                   <View style={styles.sideImagePlaceholder}>
                     <MaterialCommunityIcons name="image-multiple" size={24} color="#D9D9D9" />

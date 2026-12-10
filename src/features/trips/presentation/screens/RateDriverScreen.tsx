@@ -6,6 +6,7 @@ import {
   SafeAreaView,
   TouchableOpacity,
   Alert,
+  TextInput,
 } from 'react-native';
 import { Text, Button } from 'react-native-paper';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
@@ -193,15 +194,16 @@ export const RateDriverScreen = () => {
             Comparte tu experiencia con otros pasajeros
           </Text>
           <View style={styles.commentInputContainer}>
-            <Text
+            <TextInput
               style={styles.commentInput}
-              onPress={() => {
-                // TODO: Implement text input for comment
-                Alert.alert('Info', 'Funcionalidad de comentario pendiente');
-              }}
-            >
-              {comment || 'Escribe tu comentario aquí...'}
-            </Text>
+              value={comment}
+              onChangeText={setComment}
+              placeholder="Escribe tu comentario aquí..."
+              placeholderTextColor="#999"
+              multiline
+              maxLength={300}
+              textAlignVertical="top"
+            />
           </View>
         </View>
 

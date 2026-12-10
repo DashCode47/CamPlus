@@ -2,7 +2,6 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RideStackParamList } from './types';
 import { RidesScreen } from '../features/trips/presentation/screens/RidesScreen';
-import { RidePostScreen } from '../features/trips/presentation/screens/RidePostScreen';
 import { TripDetailScreen } from '../features/trips/presentation/screens/TripDetailScreen';
 import { CreateTripScreen } from '../features/trips/presentation/screens/CreateTripScreen';
 import { EditTripScreen } from '../features/trips/presentation/screens/EditTripScreen';
@@ -22,7 +21,6 @@ export const RideStack = () => {
       }}
     >
       <Stack.Screen name="RidesList" component={RidesScreen} />
-      <Stack.Screen name="RidePost" component={RidePostScreen} />
       <Stack.Screen name="TripDetail" component={TripDetailScreen} />
       <Stack.Screen name="CreateTrip" component={CreateTripScreen} />
       <Stack.Screen name="EditTrip" component={EditTripScreen} />

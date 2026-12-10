@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     View,
     Text,
@@ -21,6 +21,9 @@ import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CAREER_LIST } from '../../../../types/career.types';
 import { AVAILABLE_INTERESTS } from '../../../../config/interests';
+import { remoteConfig } from '../../../../services/remote-config';
+import { productAnalytics } from '../../../../services/product-analytics';
+import { describeDomains, isEmailInDomains } from '../../../../core/utils/email-domain';
 
 type RegisterScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Register'>;
 
@@ -48,6 +51,16 @@ export const RegisterScreen = () => {
     const [acceptTerms, setAcceptTerms] = useState(false);
     const { register, isLoading } = useAuthStore();
     const navigation = useNavigation<RegisterScreenNavigationProp>();
+    // Remote Config (allowed_email_domains): only these domains can sign up.
+    const [requiredDomains, setRequiredDomains] = useState<string[]>([]);
+
+    useEffect(() => {
+        let alive = true;
+        remoteConfig.whenReady().then(() => {
+            if (alive) {setRequiredDomains(remoteConfig.allowedEmailDomains());}
+        });
+        return () => { alive = false; };
+    }, []);
 
     const toggleInterest = (interest: string) => {
         if (interests.includes(interest)) {
@@ -62,6 +75,15 @@ export const RegisterScreen = () => {
     const handleRegister = async () => {
         if (!name || !faculty || !email || !password || !confirmPassword || !gender) {
             Alert.alert('Error', 'Por favor completa todos los campos');
+            return;
+        }
+
+        if (requiredDomains.length > 0 && !isEmailInDomains(email, requiredDomains)) {
+            productAnalytics.track('signup_blocked_domain');
+            Alert.alert(
+                requiredDomains.length === 1 ? 'Usa tu correo institucional' : 'Correo no permitido',
+                `Regístrate con un correo ${describeDomains(requiredDomains)}.`,
+            );
             return;
         }
 
@@ -83,7 +105,7 @@ export const RegisterScreen = () => {
         try {
             await register({
                 name,
-                email,
+                email: email.trim(),
                 password,
                 career: faculty,
                 gender,
@@ -170,7 +192,7 @@ export const RegisterScreen = () => {
                         />
                         <TextInput
                             style={styles.input}
-                            placeholder="Correo electrónico"
+                            placeholder={requiredDomains.length === 1 ? `Correo institucional (${describeDomains(requiredDomains)})` : 'Correo electrónico'}
                             placeholderTextColor="#999"
                             value={email}
                             onChangeText={setEmail}

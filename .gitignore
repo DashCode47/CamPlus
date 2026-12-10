@@ -85,3 +85,6 @@ GoogleService-Info.plist
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# Kotlin compiler sessions (Android builds)
+android/.kotlin/

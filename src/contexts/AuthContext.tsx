@@ -21,7 +21,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const fetchCurrentUser = useAuthStore(state => state.fetchCurrentUser);
-  const storeUser = useAuthStore(state => state.user);
 
   // Who the per-user stores currently belong to.
   const ownerId = React.useRef<string | null | undefined>(undefined);

@@ -11,7 +11,7 @@ export class Left<L, R> {
   isRight(): this is Right<L, R> {
     return false;
   }
-  fold<S>(onLeft: (l: L) => S, onRight: (r: R) => S): S {
+  fold<S>(onLeft: (l: L) => S, _onRight: (r: R) => S): S {
     return onLeft(this.value);
   }
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Event, EventCategory, Attendee } from '../../domain/entities/event.entity';
+import { Event, Attendee } from '../../domain/entities/event.entity';
 import { EventRepositoryImpl } from '../../data/repositories/event.repository.impl';
 import { GetEventsParams, CreateEventData } from '../../domain/repositories/event.repository';
 import { AttendEventUseCase } from '../../domain/usecases/attend_event.usecase';

@@ -85,14 +85,14 @@ Benchmarks orientativos (UXCam 2026; las fuentes no coinciden). La métrica nort
 | Marketplace y arriendos | Ocasional (por inicio de semestre) | 🟡 Lo mismo |
 | Empleos | Ocasional | 🟡 Lo mismo |
 | Confesiones | Diario | 🟢 Engancha · 🔴 riesgo de toxicidad |
-| **Horario y calendario académico** | **Diario** | ❌ **No existe** |
-| **Notificaciones de engagement** | — | ❌ Solo hay avisos de viajes y planes |
-| **Métricas de retención** | — | ❌ Firebase Analytics está instalado pero no se usa |
+| **Horario y calendario académico** | **Diario** | ✅ Horario · ❌ falta calendario académico oficial |
+| **Notificaciones de engagement** | — | ✅ Locales (resumen, planes, beneficio) + push semanal a inactivos |
+| **Métricas de retención** | — | ✅ Mixpanel (eventos y cohortes) |
 
 ### Acciones, por impacto
 
 1. [x] **"Mi día" en Home** *(horario personal + recordatorio local 15 min antes; falta calendario académico oficial)*: horario de clases y calendario académico. Es la razón diaria para abrir la app, y el beneficio de un negocio aparece justo debajo, donde sí lo ven. Es lo que más usan las apps universitarias con más uso (Ohio State reporta más de 42k usuarios diarios; Illinois, el 87% de su pregrado).
-2. [x] **Notificaciones con propósito** *(locales, planificadas en el teléfono: resumen semanal, planes del fin de semana y un beneficio; máximo 3 por semana, con preferencias. Falta push desde servidor para recuperar inactivos)*, máximo 3–4 por semana:
+2. [x] **Notificaciones con propósito** *(locales, planificadas en el teléfono: resumen semanal, planes del fin de semana y un beneficio; máximo 3 por semana, con preferencias. Push semanal desde el servidor para recuperar inactivos: escrita, falta activarla)*, máximo 3–4 por semana:
    - "Tu clase de Cálculo empieza en 15 min".
    - "3 eventos este fin de semana".
    - "Nuevo beneficio cerca del campus".
@@ -100,7 +100,7 @@ Benchmarks orientativos (UXCam 2026; las fuentes no coinciden). La métrica nort
    Según Braze, una sola notificación útil la primera semana se asocia a un +71% de retención a dos meses.
 3. [x] **Onboarding con "momento ajá"** *(tras el primer login: planes y negocios según intereses, primera clase y permiso de avisos)*: el estudiante elige carrera e intereses y, en menos de 60 segundos, ve eventos y beneficios para él.
 4. [x] **Moderación de confesiones** *(confesiones anónimas creadas con filtro de insultos y datos personales, límite de 5 al día, reportes y ocultado automático a los 3; panel de moderación en la app para moderadores, sin ver al autor, y bloqueo de 7 días a quien acumule 3 eliminadas)* antes de crecer: botón de reportar y ocultado automático tras 3 reportes. La lección de Yik Yak: el contenido tóxico hizo que universidades la bloquearan, y cambiar lo que los usuarios amaban (el anonimato) la terminó de matar.
-5. [x] **Medir con Firebase Analytics:** cohortes semanales de día 1, día 7 y día 30, y pantallas más usadas. *(Hecho: pantallas, login/registro, onboarding paso a paso, horario, confesiones, accesos del Home y contenido abierto. Propiedades de usuario: carrera, número de intereses y si usa horario. Solo se envía en builds de release.)*
+5. [x] **Medir con Mixpanel** *(antes Firebase Analytics)*: cohortes semanales de día 1, día 7 y día 30, y pantallas más usadas. *(Hecho: pantallas, login/registro, onboarding paso a paso, horario, confesiones, accesos del Home y contenido abierto. Propiedades de usuario: carrera, número de intereses y si usa horario. Solo se envía en builds de release.)*
 6. [ ] **Lanzamiento por embajadores, como Fizz:** 1–2 por carrera, con incentivos (los negocios socios pueden regalar productos), y un **pico fuerte en cada inicio de semestre** para compensar a los que se gradúan.
 
 ### Referentes
@@ -127,7 +127,9 @@ Utilidad para estudiantes → uso semanal → audiencia medible
 ### Fase 1 — Meses 0–3: crecer, sin cobrar
 **Objetivo:** que los estudiantes **abran la app cada semana**.
 - [ ] Información útil: calendario académico, horarios, transporte y menú del comedor.
-- [ ] Retención: "Mi día", notificaciones con propósito, onboarding, moderación de confesiones y cohortes en Firebase (ver *Plan de retención*).
+- [x] Retención: "Mi día", notificaciones con propósito, onboarding, moderación de confesiones y cohortes en Mixpanel (ver *Plan de retención*).
+- [x] Enlaces compartibles de planes, eventos y productos (crecimiento por WhatsApp).
+- [x] Dominios de correo permitidos para registrarse (`allowed_email_domains` en Firebase Remote Config).
 - [ ] 5–10 negocios socios fundadores + embajadores por carrera.
 - [x] Eventos y planes.
 - [x] Marketplace + categoría Arriendos.

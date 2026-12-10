@@ -1,5 +1,5 @@
 import * as React from 'react';
-import Svg, {G, Path, SvgProps} from 'react-native-svg';
+import Svg, {Path, SvgProps} from 'react-native-svg';
 
 const Drinks = (props: SvgProps) => (
   <Svg viewBox="0 0 444 444" {...props}>

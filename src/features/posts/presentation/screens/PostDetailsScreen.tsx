@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -11,6 +11,7 @@ import {
   Linking,
   Alert,
   Share,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -27,6 +28,7 @@ import { analytics } from '../../../../services/analytics.service';
 import { useAuthStore, useMarketplaceStore } from '../../../../store';
 import { FormattedText } from '../../../../components/FormattedText';
 import { stripChatFormatting } from '../../../../core/utils/chat-format';
+import { shareLink } from '../../../../services/deep-links';
 
 type PostDetailsScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'PostDetails'>;
 type PostDetailsScreenRouteProp = RouteProp<PostStackParamList, 'PostDetails'>;
@@ -49,11 +51,41 @@ const getCategoryLabel = (category: string) => {
   return categoryMap[category] || category;
 };
 
+/**
+ * Opens with the product itself (from a list) or with only its id (shared
+ * link); in that case it loads the product first.
+ */
 export const PostDetailsScreen = () => {
+  const route = useRoute<PostDetailsScreenRouteProp>();
+  const { postData, productData, productId } = route.params ?? {};
+  const fetchProductById = useMarketplaceStore(s => s.fetchProductById);
+  const [loaded, setLoaded] = useState<Product | null | undefined>(productData);
+
+  useEffect(() => {
+    if (productData || postData || !productId) return;
+    let alive = true;
+    setLoaded(undefined);
+    fetchProductById(productId).then(p => {
+      // A product the seller took down is "not found" for everyone else.
+      if (alive) setLoaded(p && p.isActive !== false ? p : null);
+    });
+    return () => { alive = false; };
+  }, [productId, productData, postData, fetchProductById]);
+
+  if (!productData && !postData && productId && loaded === undefined) {
+    return (
+      <View style={[styles.container, styles.errorContainer]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  return <PostDetailsView postData={postData} productData={productData ?? loaded ?? undefined} />;
+};
+
+const PostDetailsView = ({ postData, productData }: { postData?: Post; productData?: Product }) => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<PostDetailsScreenNavigationProp>();
-  const route = useRoute<PostDetailsScreenRouteProp>();
-  const { postData, productData } = route.params;
   const [activeIndex, setActiveIndex] = useState(0);
   const user = useAuthStore(s => s.user);
   const favoriteIds = useMarketplaceStore(s => s.favoriteIds);
@@ -82,7 +114,10 @@ export const PostDetailsScreen = () => {
       <SafeAreaView style={styles.container}>
         <View style={styles.errorContainer}>
           <MaterialCommunityIcons name="alert" size={48} color={colors.primary} />
-          <Text style={styles.errorText}>Producto no encontrado</Text>
+          <Text style={styles.errorText}>Este anuncio ya no está disponible</Text>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.errorBack}>
+            <Text style={styles.errorBackText}>Volver</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
@@ -168,16 +203,20 @@ export const PostDetailsScreen = () => {
     }
   };
 
-  // The app has no links into a product, so share it as text someone can act on.
+  // Text someone can act on plus a link that opens the product in CamPlus
+  // (or the store, if they do not have the app yet).
   const handleShare = () => {
     // Shared text goes to any app, so drop the *bold*/_italic_ marks.
     const summary = stripChatFormatting(displayData.description ?? '').split('\n').map(l => l.trim()).find(Boolean);
     const lines = [
       [displayData.title, displayData.price].filter(Boolean).join(' · '),
       summary && summary !== displayData.title ? summary : null,
-      'Míralo en el Marketplace de CamPlus.',
     ].filter(Boolean);
-    Share.share({ message: lines.join('\n') }).catch(() => {});
+    if (productData?.id) {
+      shareLink({ kind: 'product', id: productData.id }, lines.join('\n'));
+    } else {
+      Share.share({ message: [...lines, 'Míralo en el Marketplace de CamPlus.'].join('\n') }).catch(() => {});
+    }
   };
 
   // Format date
@@ -381,6 +420,16 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     color: colors.black,
+  },
+  errorBack: {
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: colors.primary,
+  },
+  errorBackText: {
+    color: colors.white,
+    fontWeight: '600',
   },
   header: {
     flexDirection: 'row',

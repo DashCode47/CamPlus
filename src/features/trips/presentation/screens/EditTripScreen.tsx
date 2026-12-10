@@ -233,18 +233,6 @@ export const EditTripScreen = () => {
     }
   };
 
-  const formatDateTime = (dateString?: string) => {
-    if (!dateString) return 'No seleccionado';
-    const date = new Date(dateString);
-    return date.toLocaleString('es-ES', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
   if (loadingTrip) {
     return (
       <SafeAreaView style={styles.container}>

@@ -15,7 +15,6 @@ api.interceptors.request.use(
   async config => {
     try {
       const token = await AsyncStorage.getItem('token');
-      const isFormData = config.data instanceof FormData;
 
       // Log the request details
       console.log('API Request:', {

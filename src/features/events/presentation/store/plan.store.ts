@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Plan, PlanParticipant, PlanChatMessage } from '../../domain/entities/plan.entity';
+import { Plan, PlanChatMessage } from '../../domain/entities/plan.entity';
 import { PlanRepositoryImpl } from '../../data/repositories/plan.repository.impl';
 import { GetPlansParams, CreatePlanRequest, SendMessageRequest } from '../../domain/repositories/plan.repository';
 import { JoinPlanUseCase } from '../../domain/usecases/join_plan.usecase';
