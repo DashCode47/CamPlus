@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["BM7CJ5U752.com.camplus"],
+        "components": [
+          { "/": "/plan/*" },
+          { "/": "/evento/*" },
+          { "/": "/producto/*" }
+        ]
+      }
+    ]
+  }
+}
