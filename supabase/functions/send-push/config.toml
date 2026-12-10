@@ -1,2 +1,5 @@
 [functions.send-push]
+# The function checks the caller itself: a student's session (and what that
+# student may notify) or the service role key for server jobs. The gateway
+# check stays off because the anon key would pass it anyway.
 verify_jwt = false

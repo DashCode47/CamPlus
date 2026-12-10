@@ -1,0 +1,4 @@
+[functions.reengage]
+# Only pg_cron calls it (x-cron-secret header) or an admin with the service
+# role key; both are checked in the function.
+verify_jwt = false
