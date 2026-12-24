@@ -6,19 +6,20 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Keyboard,
-  Platform,
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { colors } from '../../../../config/colors';
-import { FONT_FAMILY } from '../../../../config/globalStyles';
+import { LoadError } from '../../../../components/LoadError';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { EmptyState } from '../../../../components/ui/EmptyState';
+import { valley } from '../../../../config/colors';
+import { dayHeading, toDateKey } from '../utils/plan-format';
 import { EventStackParamList } from '../../../../navigation/types';
 import { PlanCommentBubble } from '../components/PlanCommentBubble';
 import { PlanChatMessage, PlanMessageType } from '../../domain/entities/plan.entity';
-import { useNavbar } from '../../../../contexts/NavbarContext';
+import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { usePlanStore } from '../store/plan.store';
 import { useAuthStore } from '../../../auth/presentation/store/auth.store';
 import { Text, TextInput } from '../../../../components/ui/Text';
@@ -28,29 +29,28 @@ type Props = NativeStackScreenProps<EventStackParamList, 'PlanComments'>;
 export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
   const { planId, planTitle } = route.params;
   const insets = useSafeAreaInsets();
-  const { setHideNavbar } = useNavbar();
   const [inputText, setInputText] = useState('');
   const { user } = useAuthStore();
   const currentUserId = user?.id ?? null;
   const [creatorId, setCreatorId] = useState<string | null>(null);
   const flatListRef = useRef<FlatList>(null);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      setHideNavbar(true);
-      return () => setHideNavbar(false);
-    }, [setHideNavbar])
-  );
+  useHideNavbar(true);
 
   const { sendMessage, subscribeToPlanChat, fetchPlanById, fetchChatMessages } = usePlanStore();
   const [comments, setComments] = useState<PlanChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [sendError, setSendError] = useState(false);
+  const [typing, setTyping] = useState(false);
   // System notes ("X se unió al plan") are shown but are not comments.
   const textCount = comments.filter(c => c.messageType !== PlanMessageType.SYSTEM).length;
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
+    let left = false;
     const initChat = async () => {
       setLoading(true);
       const planData = await fetchPlanById(planId);
@@ -61,6 +61,9 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
       const messages = await fetchChatMessages(planId);
       setComments(messages);
 
+      // Leaving while it loaded: nothing to listen to any more.
+      if (left) {return;}
+      setFailed(!planData || !!usePlanStore.getState().error);
       setLoading(false);
       unsubscribe = subscribeToPlanChat(planId, (newMessage) => {
         setComments(prev => {
@@ -70,8 +73,11 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
       });
     };
     initChat();
-    return () => unsubscribe?.();
-  }, [planId, fetchPlanById, subscribeToPlanChat, fetchChatMessages]);
+    return () => {
+      left = true;
+      unsubscribe?.();
+    };
+  }, [attempt, planId, fetchPlanById, subscribeToPlanChat, fetchChatMessages]);
 
   useEffect(() => {
     if (comments.length > 0) {
@@ -82,18 +88,24 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
   }, [comments.length]);
 
   useEffect(() => {
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
     const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
+      setTyping(true);
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
       }, 100);
     });
-    return () => showSubscription.remove();
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
   }, []);
 
   const handleSend = async () => {
     if (!inputText.trim() || sending) return;
-    const text = inputText;
+    const text = inputText.trim();
     setInputText('');
+    setSendError(false);
     setSending(true);
 
     // Optimistic update
@@ -117,240 +129,120 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
     try {
       const msg = await sendMessage(planId, { message: text });
       if (msg) {
-        // Replace optimistic message with the real one
-        setComments(prev => prev.map(c => c.id === tempId ? msg : c));
+        // Replace the optimistic message with the real one, unless realtime brought it first.
+        setComments(prev => prev.some(c => c.id === msg.id)
+          ? prev.filter(c => c.id !== tempId)
+          : prev.map(c => c.id === tempId ? msg : c));
       } else {
         // Rollback on error
         setComments(prev => prev.filter(c => c.id !== tempId));
         setInputText(text);
+        setSendError(true);
       }
     } catch {
       setComments(prev => prev.filter(c => c.id !== tempId));
       setInputText(text);
+      setSendError(true);
     } finally {
       setSending(false);
     }
   };
 
-  const renderSystemMessage = (item: PlanChatMessage) => (
-    <View style={styles.systemMessageContainer}>
-      <Text style={styles.systemMessageText}>{item.message}</Text>
-    </View>
-  );
-
-  const renderItem = ({ item }: { item: PlanChatMessage }) => {
-    if (item.messageType === PlanMessageType.SYSTEM) {
-      return renderSystemMessage(item);
-    }
-
-    const isOwn = item.senderId === currentUserId;
-    const isMsgFromCreator = item.senderId === creatorId;
-
+  const renderItem = ({ item, index }: { item: PlanChatMessage; index: number }) => {
+    const day = toDateKey(new Date(item.createdAt));
+    const previous = comments[index - 1];
+    const newDay = !previous || toDateKey(new Date(previous.createdAt)) !== day;
     return (
-      <PlanCommentBubble
-        comment={item}
-        isOwn={isOwn}
-        isCreator={isMsgFromCreator}
-      />
+      <>
+        {newDay ? <Text style={styles.day}>{dayHeading(day)}</Text> : null}
+        {item.messageType === PlanMessageType.SYSTEM ? (
+          <Text style={styles.system}>{item.message}</Text>
+        ) : (
+          <PlanCommentBubble comment={item} isOwn={item.senderId === currentUserId} isCreator={item.senderId === creatorId} />
+        )}
+      </>
     );
   };
 
-  return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 60}
-    >
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Volver">
-          <MaterialCommunityIcons name="arrow-left" size={24} color="#111814" />
-        </TouchableOpacity>
-        <View style={styles.headerInfo}>
-          <Text style={styles.headerTitle} numberOfLines={1}>{planTitle || 'Comentarios'}</Text>
-          <Text style={styles.headerSubtitle}>
-            {textCount} {textCount === 1 ? 'comentario' : 'comentarios'}
-          </Text>
-        </View>
-      </View>
+  const canSend = !!inputText.trim() && !sending;
 
-      {/* Messages List */}
+  return (
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
+      <ScreenHeader
+        title={planTitle || 'Comentarios'}
+        caption={loading || failed ? undefined : `${textCount} ${textCount === 1 ? 'comentario' : 'comentarios'}`}
+        onBack={() => navigation.goBack()}
+      />
+
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <ActivityIndicator style={styles.fill} size="large" color={valley.selva} />
+      ) : failed && comments.length === 0 ? (
+        <LoadError what="los comentarios" onRetry={() => setAttempt(n => n + 1)} style={styles.fill} />
       ) : (
         <FlatList
           ref={flatListRef}
           data={comments}
           renderItem={renderItem}
-          keyExtractor={(item) => item.id}
-          extraData={comments}
-          contentContainerStyle={[
-            styles.listContent,
-            comments.length === 0 && styles.emptyListContent,
-          ]}
+          keyExtractor={item => item.id}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <MaterialCommunityIcons name="chat-outline" size={56} color="#E5E7EB" />
-              <Text style={styles.emptyTitle}>Sin comentarios aun</Text>
-              <Text style={styles.emptySubtitle}>Se el primero en comentar en este plan</Text>
-            </View>
-          }
+          ListFooterComponent={textCount === 0 ? (
+            <EmptyState icon="chat-outline" title="Nadie ha comentado todavía" text="Pregunta algo o ponte de acuerdo con los que van." />
+          ) : null}
         />
       )}
 
-      {/* Input Bar */}
-      <View style={[styles.inputBar, { paddingBottom: insets.bottom > 0 ? insets.bottom : 12 }]}>
-        <View style={styles.inputContainer}>
+      <View style={[styles.bar, { paddingBottom: typing ? 10 : insets.bottom + 10 }]}>
+        {sendError ? <Text style={styles.error} accessibilityRole="alert">No se envió. Intenta de nuevo.</Text> : null}
+        <View style={styles.compose}>
           <TextInput
-            style={styles.textInput}
-            placeholder="Escribe un comentario..."
-            placeholderTextColor={colors.textMuted}
+            style={styles.input}
+            placeholder="Escribe un comentario"
+            placeholderTextColor="#5F6461"
+            accessibilityLabel="Comentario"
             value={inputText}
             onChangeText={setInputText}
             multiline
             maxLength={500}
-            returnKeyType="default"
           />
+          <TouchableOpacity
+            style={[styles.send, !canSend && styles.sendOff]}
+            onPress={handleSend}
+            disabled={!canSend}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSend }}
+            accessibilityLabel="Enviar comentario">
+            {sending ? <ActivityIndicator color={valley.tinta} /> : <MaterialCommunityIcons name="send" size={22} color={valley.tinta} />}
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Enviar comentario"
-          style={[styles.sendButton, (!inputText.trim() || sending) && styles.sendButtonDisabled]}
-          onPress={handleSend}
-          disabled={!inputText.trim() || sending}
-          activeOpacity={0.7}
-        >
-          {sending ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" />
-          )}
-        </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  container: { flex: 1, backgroundColor: valley.papel },
+  fill: { flex: 1, justifyContent: 'center' },
+  list: { flexGrow: 1, paddingTop: 4, paddingBottom: 12 },
+  day: { fontSize: 18, fontWeight: '800', color: valley.tinta, textAlign: 'center', marginTop: 10, marginBottom: 8 },
+  system: { fontSize: 14, color: '#4C5A53', textAlign: 'center', paddingHorizontal: 40, marginBottom: 10 },
+  bar: { paddingHorizontal: 20, paddingTop: 10, backgroundColor: '#FFFFFF' },
+  error: { fontSize: 14, fontWeight: '600', color: '#B42318', marginBottom: 6 },
+  compose: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  input: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    minHeight: 48,
+    maxHeight: 130,
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-    gap: 12,
+    paddingTop: 13,
+    paddingBottom: 13,
+    borderRadius: 4,
+    fontSize: 16,
+    color: valley.tinta,
+    backgroundColor: valley.papel,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F3F4F6',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerInfo: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: '#111814',
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    fontFamily: FONT_FAMILY.REGULAR,
-    color: colors.textMuted,
-    marginTop: 1,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  listContent: {
-    paddingVertical: 16,
-  },
-  emptyListContent: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 40,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: '#374151',
-    marginTop: 8,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.REGULAR,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  systemMessageContainer: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 24,
-  },
-  systemMessageText: {
-    fontSize: 12,
-    fontFamily: FONT_FAMILY.MEDIUM,
-    color: colors.textMuted,
-    backgroundColor: '#F9FAFB',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  inputBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
-    gap: 8,
-  },
-  inputContainer: {
-    flex: 1,
-    backgroundColor: '#F3F4F6',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    maxHeight: 100,
-  },
-  textInput: {
-    fontSize: 15,
-    fontFamily: FONT_FAMILY.REGULAR,
-    color: '#111814',
-    maxHeight: 80,
-    padding: 0,
-  },
-  sendButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  sendButtonDisabled: {
-    backgroundColor: '#D1D5DB',
-  },
+  send: { width: 52, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 6, borderTopRightRadius: 24, backgroundColor: valley.maiz },
+  sendOff: { backgroundColor: '#E1E9E6' },
 });

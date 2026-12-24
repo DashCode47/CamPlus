@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors, valley } from '../../../../config/colors';
-import { Plan, PlanParticipantStatus } from '../../domain/entities/plan.entity';
-import { categoryMeta, formatPlanTime, pendingRequests, requestsLabel, spotsLeft } from '../utils/plan-format';
+import { Plan } from '../../domain/entities/plan.entity';
+import { categoryMeta, formatPlanTime, pendingRequests, requestsLabel, spotsLabel, spotsLeft } from '../utils/plan-format';
 import { Text } from '../../../../components/ui/Text';
 import { thud } from '../../../../core/utils/haptics';
+import { PlanSeats } from './PlanSeats';
 import { cardSummary } from '../../../../core/utils/a11y';
 
 interface PlanRowProps {
@@ -35,9 +36,6 @@ const ACTION_LABEL: Record<ActionKind, string> = {
   join: 'Unirme',
 };
 
-/** Beyond this many, the seats don't fit and the text is enough. */
-const MAX_SEATS = 12;
-
 /**
  * One plan in the feed: what, when, where and which seats are taken, with
  * the join action on the row itself so joining is a single tap.
@@ -46,23 +44,10 @@ export const PlanRow: React.FC<PlanRowProps> = ({ plan, joining, onPress, onJoin
   const meta = categoryMeta(plan.category);
   const kind = actionFor(plan);
   const left = spotsLeft(plan);
-  // Pending requests are not in the plan yet, so they don't show as attendees.
-  const avatars = (plan.participants ?? [])
-    .filter(p => p.leftAt === null && p.status === PlanParticipantStatus.APPROVED && p.user)
-    .slice(0, 4);
   const actionable = kind === 'join' || kind === 'request';
   const actionLabel = kind === 'review' ? requestsLabel(pendingRequests(plan)) : ACTION_LABEL[kind];
 
-  let spotsText = 'Sin límite de cupos';
-  if (left !== null) {
-    spotsText = left === 0 ? 'Sin cupos' : left === 1 ? 'Queda 1 cupo' : `Quedan ${left} cupos`;
-  }
-
-  // One circle per seat: people first, then other taken seats, then the free ones.
-  const total = plan.maxParticipants ?? 0;
-  const seats = total > 0 && total <= MAX_SEATS
-    ? Array.from({ length: Math.max(0, total - avatars.length) }, (_, i) => i < total - (left ?? 0) - avatars.length)
-    : [];
+  const spotsText = spotsLabel(plan);
 
   return (
     <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.85} accessible={false}>
@@ -77,18 +62,7 @@ export const PlanRow: React.FC<PlanRowProps> = ({ plan, joining, onPress, onJoin
         <Text style={styles.title} numberOfLines={3}>{plan.title}</Text>
         {!!plan.locationName && <Text style={styles.place} numberOfLines={1}>{plan.locationName}</Text>}
         <View style={styles.seats}>
-          {avatars.map(p => (
-            p.user?.avatarUrl ? (
-              <Image key={p.id} source={{ uri: p.user.avatarUrl }} style={styles.seat} />
-            ) : (
-              <View key={p.id} style={[styles.seat, { backgroundColor: meta.color }]}>
-                <Text style={[styles.initial, { color: meta.ink }]} allowFontScaling={false}>{p.user?.name?.charAt(0).toUpperCase() ?? '?'}</Text>
-              </View>
-            )
-          ))}
-          {seats.map((taken, i) => (
-            <View key={i} style={[styles.seat, taken ? { backgroundColor: meta.color } : styles.free]} />
-          ))}
+          <PlanSeats plan={plan} />
         </View>
         <Text style={[styles.spots, left === 0 && styles.spotsFull]}>{spotsText}</Text>
       </View>
@@ -146,10 +120,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, minWidth: 0, paddingLeft: 14, paddingRight: 12, paddingTop: 12, paddingBottom: 58 },
   title: { fontSize: 20, lineHeight: 21, fontWeight: '800', color: valley.tinta },
   place: { fontSize: 14, color: '#4C5A53', marginTop: 2 },
-  seats: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 8 },
-  seat: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  free: { borderWidth: 1.5, borderColor: '#A9B8B0' },
-  initial: { fontSize: 10, fontWeight: '700' },
+  seats: { marginTop: 8 },
   spots: { fontSize: 13, fontWeight: '600', color: valley.selva, marginTop: 6 },
   spotsFull: { color: '#4C5A53' },
   action: {

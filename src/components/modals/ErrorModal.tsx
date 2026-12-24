@@ -7,7 +7,7 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../config/colors';
+import { colors, valley } from '../../config/colors';
 import { Text } from '../ui/Text';
 
 interface ErrorModalProps {
@@ -57,14 +57,15 @@ export const ErrorModal: React.FC<ErrorModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(4,19,12,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   content: {
     backgroundColor: colors.white,
-    borderRadius: 20,
+    borderRadius: 6,
+    borderTopRightRadius: 48,
     padding: 32,
     alignItems: 'center',
     width: '100%',
@@ -80,22 +81,24 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 24,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginBottom: 12,
+    fontWeight: '800',
+    color: valley.tinta,
+    marginBottom: 8,
     textAlign: 'center',
   },
   message: {
     fontSize: 16,
     fontWeight: '400',
-    color: '#666',
+    color: '#33413A',
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 22,
     marginBottom: 24,
   },
   button: {
-    backgroundColor: colors.error,
-    borderRadius: 12,
+    backgroundColor: '#C62F22',
+    minHeight: 52,
+    borderRadius: 6,
+    borderTopRightRadius: 24,
     paddingVertical: 14,
     paddingHorizontal: 32,
     width: '100%',

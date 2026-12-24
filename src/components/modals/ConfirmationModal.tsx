@@ -7,7 +7,7 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../config/colors';
+import { colors, valley } from '../../config/colors';
 import { Text } from '../ui/Text';
 
 interface ConfirmationModalProps {
@@ -92,14 +92,15 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(4,19,12,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   content: {
     backgroundColor: colors.white,
-    borderRadius: 20,
+    borderRadius: 6,
+    borderTopRightRadius: 48,
     padding: 24,
     width: '100%',
     maxWidth: 340,
@@ -124,17 +125,17 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 22,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginBottom: 12,
+    fontWeight: '800',
+    color: valley.tinta,
+    marginBottom: 8,
     textAlign: 'center',
   },
   message: {
     fontSize: 16,
     fontWeight: '400',
-    color: '#666',
+    color: '#33413A',
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 22,
     marginBottom: 24,
   },
   buttonsContainer: {
@@ -145,25 +146,27 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     paddingVertical: 14,
-    borderRadius: 12,
+    minHeight: 52,
+    borderRadius: 6,
+    borderTopRightRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButton: {
-    backgroundColor: '#F5F5F5',
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: valley.selva,
   },
   cancelButtonText: {
     fontSize: 16,
-    fontWeight: '600',
-    color: colors.primaryDark,
+    fontWeight: '700',
+    color: valley.selva,
   },
   confirmButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: valley.selva,
   },
   confirmButtonDanger: {
-    backgroundColor: colors.error,
+    backgroundColor: '#C62F22',
   },
   confirmButtonText: {
     fontSize: 16,

@@ -36,7 +36,7 @@ async function buildPush(db: any, callerId: string, input: any): Promise<Push | 
 
   if (type.startsWith('plan_')) {
     const planId = String(input.planId ?? '');
-    const { data: plan } = await db.from('plans').select('id, title, creator_id').eq('id', planId).maybeSingle();
+    const { data: plan } = await db.from('plans').select('id, title, creator_id, status').eq('id', planId).maybeSingle();
     if (!plan) return 'plan not found';
 
     if (type === 'plan_joined' || type === 'plan_request') {
@@ -48,6 +48,14 @@ async function buildPush(db: any, callerId: string, input: any): Promise<Push | 
       return type === 'plan_joined'
         ? { userIds: [plan.creator_id], title: `Nueva participación en "${plan.title}"`, body: `${who} se unió a tu plan`, link: link('plan', planId) }
         : { userIds: [plan.creator_id], title: `Nueva solicitud en "${plan.title}"`, body: `${who} quiere unirse a tu plan`, link: link('plan', planId) };
+    }
+
+    if (type === 'plan_cancelled') {
+      if (plan.creator_id !== callerId) return 'only the organizer';
+      if (plan.status !== 'CANCELLED') return 'not cancelled';
+      const { data: rows } = await db.from('plan_participants').select('user_id')
+        .eq('plan_id', planId).is('left_at', null).neq('user_id', callerId);
+      return { userIds: (rows ?? []).map((r: any) => r.user_id), title: 'Plan cancelado', body: `El organizador canceló "${plan.title}"` };
     }
 
     if (type === 'plan_accepted' || type === 'plan_rejected' || type === 'plan_removed') {

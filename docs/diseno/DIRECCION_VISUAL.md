@@ -57,6 +57,6 @@ Versiones revisadas en npm el 24 de diciembre de 2026.
 - **Beneficios:** hecho en la misma rama (24 dic 2026): boletos que se cortan y calle de tiendas con rótulo.
 - **Viajes:** hecho en la misma rama (24 dic 2026): la ruta vista desde arriba, con la luz de la hora de salida, y los puestos dibujados.
 - **Primera impresión:** hecha en la misma rama (24 dic 2026): el sol avanza contigo. Amanece en el Splash, la Bienvenida va de la mañana a la noche y cada paso de Registro y de la configuración inicial mueve el sol una parada.
-- **Hechos también:** Mi horario y Mi perfil, con sus formularios.
-- **Faltan:** las pantallas de planes, crear evento y anuncio, y las secundarias.
+- **Hechos también:** Mi horario y Mi perfil, con sus formularios, y los planes: detalle, crear, editar, Mis planes, participantes y comentarios. Cada plan es un cartel del color de su tipo.
+- **Faltan:** crear evento y anuncio, y las secundarias.
 - **Siguiente:** probar todo en un Android de gama baja, en un iPhone real y con VoiceOver.

@@ -252,20 +252,11 @@ export const EventsScreen = () => {
     setPlanSheetVisible(true);
   };
 
-  const handleClosePlanSheet = () => {
-    setPlanSheetVisible(false);
-    setTimeout(() => {
-      setSelectedPlanId(null);
-    }, 300);
-  };
+  const handleClosePlanSheet = () => setPlanSheetVisible(false);
 
   const handleJoinPlan = async (leave: boolean) => {
-    if (!selectedPlanId) { return; }
-    if (leave) {
-      await leavePlan(selectedPlanId);
-    } else {
-      await joinPlan(selectedPlanId);
-    }
+    if (!selectedPlanId) { return false; }
+    return leave ? leavePlan(selectedPlanId) : joinPlan(selectedPlanId);
   };
 
   const posterDetails = (event: Event) =>

@@ -41,8 +41,8 @@ const Stepper: React.FC<{ label: string; value: string; onChange: (step: 1 | -1)
   );
 };
 
-/** Day and time of departure. Each opens its sheet; nothing changes until "Listo". */
-export const DepartureFields: React.FC<{ value: Date; onChange: (date: Date) => void }> = ({ value, onChange }) => {
+/** Day and time. Each opens its sheet; nothing changes until "Listo". */
+export const DepartureFields: React.FC<{ value: Date; onChange: (date: Date) => void; verb?: string }> = ({ value, onChange, verb = 'sales' }) => {
   const [open, setOpen] = useState<'day' | 'time' | null>(null);
   // Outlives `open`, so the sheet does not go blank while it slides out.
   const [kind, setKind] = useState<'day' | 'time'>('day');
@@ -55,18 +55,18 @@ export const DepartureFields: React.FC<{ value: Date; onChange: (date: Date) => 
   return (
     <>
       <View style={styles.pair}>
-        <TouchableOpacity style={styles.field} onPress={() => edit('day')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Día de salida: ${formatDay(value)}`}>
+        <TouchableOpacity style={styles.field} onPress={() => edit('day')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Día: ${formatDay(value)}`}>
           <Text style={styles.label}>Día</Text>
           <Text style={styles.fieldValue} numberOfLines={1} adjustsFontSizeToFit>{formatDay(value)}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.field} onPress={() => edit('time')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Hora de salida: ${formatTime(value)}`}>
+        <TouchableOpacity style={styles.field} onPress={() => edit('time')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Hora: ${formatTime(value)}`}>
           <Text style={styles.label}>Hora</Text>
           <Text style={styles.fieldValue} numberOfLines={1} adjustsFontSizeToFit>{formatTime(value)}</Text>
         </TouchableOpacity>
       </View>
 
       <BottomSheet visible={open !== null} onClose={() => setOpen(null)}>
-        <Text style={styles.title}>{kind === 'day' ? '¿Qué día sales?' : '¿A qué hora sales?'}</Text>
+        <Text style={styles.title}>{kind === 'day' ? `¿Qué día ${verb}?` : `¿A qué hora ${verb}?`}</Text>
         <Text style={styles.hint}>
           {kind === 'day'
             ? draft.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })

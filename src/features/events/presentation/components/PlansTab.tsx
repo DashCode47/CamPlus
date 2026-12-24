@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickRow: { flexDirection: 'row', gap: 8 },
-  quickChip: { flex: 1, minHeight: 74, justifyContent: 'space-between', padding: 10, borderRadius: 4 },
+  quickChip: { flex: 1, minHeight: 74, justifyContent: 'space-between', padding: 9, paddingRight: 2, borderRadius: 4 },
   quickLabel: { fontSize: 14, fontWeight: '700' },
 
   section: { marginBottom: 20 },

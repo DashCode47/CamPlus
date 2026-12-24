@@ -169,20 +169,21 @@ export class PlanRepositoryImpl implements IPlanRepository {
 
   async updatePlan(planId: string, updates: Partial<CreatePlanRequest>): Promise<Either<Failure, Plan>> {
     try {
+      // Compared with undefined: an emptied place must reach the database too.
       const dbUpdates: any = { ...updates };
-      if (updates.startTime) {
+      if (updates.startTime !== undefined) {
         dbUpdates.start_time = updates.startTime;
         delete dbUpdates.startTime;
       }
-      if (updates.endTime) {
+      if (updates.endTime !== undefined) {
         dbUpdates.end_time = updates.endTime;
         delete dbUpdates.endTime;
       }
-      if (updates.locationName) {
+      if (updates.locationName !== undefined) {
         dbUpdates.location_name = updates.locationName;
         delete dbUpdates.locationName;
       }
-      if (updates.maxParticipants) {
+      if (updates.maxParticipants !== undefined) {
         dbUpdates.max_participants = updates.maxParticipants;
         delete dbUpdates.maxParticipants;
       }
@@ -226,6 +227,7 @@ export class PlanRepositoryImpl implements IPlanRepository {
         .eq('id', planId);
 
       if (error) return left(new ServerFailure(error.message));
+      notifyPush({ type: 'plan_cancelled', planId });
       return right(undefined);
     } catch (error: any) {
       return left(new ServerFailure(error.message));

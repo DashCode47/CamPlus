@@ -86,3 +86,16 @@ export const pendingRequests = (plan: Plan): number =>
   (plan.participants ?? []).filter(p => p.leftAt === null && p.status === PlanParticipantStatus.PENDING).length;
 
 export const requestsLabel = (n: number): string => (n === 1 ? '1 solicitud' : `${n} solicitudes`);
+
+export const spotsLabel = (plan: Plan): string => {
+  const left = spotsLeft(plan);
+  if (left === null) {return 'Sin límite de cupos';}
+  if (left === 0) {return 'Sin cupos';}
+  return left === 1 ? 'Queda 1 cupo' : `Quedan ${left} cupos`;
+};
+
+/** Why nobody can join any more, or null while the plan is still on. */
+export const closedLabel = (plan: Plan, now: Date = new Date()): 'Cancelado' | 'Finalizado' | null => {
+  if (plan.status === PlanStatus.CANCELLED) {return 'Cancelado';}
+  return isUpcomingPlan(plan, now) ? null : 'Finalizado';
+};
