@@ -15,6 +15,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReportLink } from '../../../reports/presentation/components/ReportLink';
+import { BlockLink } from '../../../blocks/presentation/components/BlockLink';
 import { useAuthStore } from '../../../auth/presentation/store/auth.store';
 import { PosterArt } from '../posters/EventPoster';
 import { paletteFor } from '../posters/poster-art';
@@ -354,7 +355,14 @@ export const EventDetailScreen = () => {
               <Button label="Eliminar" icon="trash-can-outline" variant="danger" onPress={confirmDelete} style={styles.ownerAction} />
             </View>
           )}
-          {event.creatorId !== userId && <ReportLink target="EVENT" id={event.id} style={styles.report} />}
+          {event.creatorId !== userId && (
+            <View>
+              <ReportLink target="EVENT" id={event.id} style={styles.report} />
+              {event.creatorId ? (
+                <BlockLink person={{ id: event.creatorId, name: event.creator.name }} onBlocked={navigation.goBack} />
+              ) : null}
+            </View>
+          )}
         </View>
       </ScrollView>
 

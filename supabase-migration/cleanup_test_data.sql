@@ -14,11 +14,17 @@ select 'confesion', id::text, left(content, 60) from public.confessions where co
 union all
 select 'plan', id::text, title from public.plans where title like '[Prueba]%'
 union all
+select 'viaje', id::text, origin || ' → ' || destination from public.trips where concat(origin, ' ', destination) ilike '%(PRUEBA)%'
+union all
+select 'empleo', id::text, title from public.job_postings where title ilike '%(PRUEBA)%'
+union all
+select 'anuncio o arriendo', id::text, title from public.products where title ilike '%(PRUEBA)%'
+union all
 select 'banner', id::text, coalesce("sponsorName", title) from public.banner where coalesce("sponsorName", title) ilike '%demo%'
 union all
 select 'evento destacado', id::text, nombre from public.events where nombre = 'Noche de Networking y Emprendimiento' and is_featured
 union all
-select 'promo vencida activa', id::text, title from public.promotions where "isActive" and "endDate" < now()
+select 'promo vencida activa', id::text, title from public.promotions where is_active and "endDate" < now()
 union all
 select 'moderador', user_id::text, '' from public.moderators;
 
@@ -27,9 +33,12 @@ select 'moderador', user_id::text, '' from public.moderators;
 -- delete from public.class_schedule where subject ilike '%(PRUEBA)%';
 -- delete from public.confessions where content ilike '%(PRUEBA)%';
 -- delete from public.plans where title like '[Prueba]%';          -- participantes y chat se borran por cascada
+-- delete from public.trips where concat(origin, ' ', destination) ilike '%(PRUEBA)%';   -- solicitudes, auto y calificaciones, por cascada
+-- delete from public.job_postings where title ilike '%(PRUEBA)%';
+-- delete from public.products where title ilike '%(PRUEBA)%';    -- sus fotos quedan en Storage
 -- update public.banner set "isActive" = false where coalesce("sponsorName", title) ilike '%demo%';
 -- update public.events set is_featured = false where nombre = 'Noche de Networking y Emprendimiento';
--- update public.promotions set "isActive" = false where "isActive" and "endDate" < now();
+-- update public.promotions set is_active = false where is_active and "endDate" < now();
 -- delete from public.moderators where user_id = '<id del moderador de prueba>';
 -- commit;
 

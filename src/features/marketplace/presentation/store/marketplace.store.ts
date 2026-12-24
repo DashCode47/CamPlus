@@ -14,6 +14,8 @@ interface MarketplaceState {
   totalProducts: number;
   
   fetchProducts: (params?: { category?: ProductCategory; excludeCategory?: ProductCategory; search?: string; page?: number; limit?: number }) => Promise<void>;
+  /** Loads the list on screen again, with its same filters. */
+  reloadProducts: () => Promise<void>;
   createProduct: (data: { id?: string; title: string; description: string; price: number; category: ProductCategory; images?: { base64: string; type: string; name: string }[]; contact?: string; authorId: string }) => Promise<void>;
   /** Throws when it can't be saved. `newImages` are uploaded and added after `changes.imageUrls`. */
   updateProduct: (product: Product, changes: ProductChanges, newImages?: { base64: string; type: string; name: string }[]) => Promise<Product>;
@@ -62,6 +64,10 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     } catch {
       return null;
     }
+  },
+
+  reloadProducts: async () => {
+    if (loadedQuery) {await get().fetchProducts(JSON.parse(loadedQuery));}
   },
 
   fetchProducts: async (params) => {

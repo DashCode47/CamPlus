@@ -2,12 +2,11 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StatusBar,
   TouchableOpacity,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../../../components/ui/KeyboardAvoidingView';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -156,7 +155,7 @@ export const RegisterScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <ScreenHeader title="Crea tu cuenta" onBack={() => navigation.navigate('Login')} />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex}>
         <ScrollView
           contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
           keyboardShouldPersistTaps="handled">

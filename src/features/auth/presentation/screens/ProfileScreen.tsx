@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Modal } from '../../../../components/ui/Modal';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,6 +72,7 @@ export const ProfileScreen = () => {
   const links = [
     { icon: 'tag-outline', label: 'Mis publicaciones', open: () => navigation.navigate('MyListings') },
     { icon: 'bell-outline', label: 'Notificaciones', open: () => navigation.navigate('NotificationSettings') },
+    { icon: 'account-cancel-outline', label: 'Personas bloqueadas', open: () => navigation.navigate('BlockedPeople') },
     { icon: 'file-document-outline', label: 'Términos y condiciones', open: () => navigation.navigate('Legal', { document: 'terms' }) },
     { icon: 'shield-lock-outline', label: 'Privacidad', open: () => navigation.navigate('Legal', { document: 'privacy' }) },
   ];

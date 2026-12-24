@@ -18,6 +18,10 @@ Sitio pequeño en Vercel para los enlaces compartidos de la app:
 
 `/seguridad-infantil` son los estándares contra el abuso y la explotación sexual infantil que exige Google Play. Su URL va en Play Console → Contenido de la app → Estándares de seguridad infantil. Si cambian, hay que actualizar también la sección de los términos en `src/features/legal/legal-texts.ts`.
 
+## Privacidad y términos
+
+`/privacidad` y `/terminos` dicen lo mismo que la app. Se generan desde `src/features/legal/legal-texts.ts` con `node scripts/build-legal-pages.js` (no editarlas a mano); una prueba avisa si quedan distintas. El enlace de `/privacidad` va en App Store Connect y en Play Console.
+
 ## Si cambia el dominio
 
 Hay que cambiarlo en cuatro lugares y volver a compilar la app:

@@ -2,14 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TouchableWithoutFeedback,
   ScrollView,
-  KeyboardAvoidingView,
-  Platform,
   Keyboard,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../../../components/ui/KeyboardAvoidingView';
+import { Modal } from '../../../../components/ui/Modal';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { valley } from '../../../../config/colors';
@@ -147,7 +146,7 @@ export const QuickCreatePlanSheet: React.FC<QuickCreatePlanSheetProps> = ({
         <View style={styles.backdrop} />
       </TouchableWithoutFeedback>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.avoider} pointerEvents="box-none">
+      <KeyboardAvoidingView style={styles.avoider} pointerEvents="box-none">
         <View style={styles.sheet}>
           {/* The plan as others will see it, filling in as it is written. */}
           <PlanHero

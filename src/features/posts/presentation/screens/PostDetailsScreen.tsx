@@ -19,6 +19,7 @@ import { Product } from '../../../marketplace/domain/entities/product.entity';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReportLink } from '../../../reports/presentation/components/ReportLink';
+import { BlockLink } from '../../../blocks/presentation/components/BlockLink';
 import { colors, valley } from '../../../../config/colors';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import Carousel, { ICarouselInstance } from 'react-native-reanimated-carousel';
@@ -309,7 +310,12 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
               </View>
             </View>
           )}
-          {productData && !isOwnProduct && <ReportLink target="PRODUCT" id={productData.id} />}
+          {productData && !isOwnProduct && (
+            <View>
+              <ReportLink target="PRODUCT" id={productData.id} />
+              <BlockLink person={{ id: productData.authorId, name: seller?.name }} onBlocked={navigation.goBack} />
+            </View>
+          )}
         </View>
       </ScrollView>
 

@@ -44,8 +44,6 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>CamPlus usa la cámara para que tomes fotos de tus eventos y publicaciones.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>CamPlus usa tus fotos para que elijas imágenes para tus eventos, productos y perfil.</string>
 	<key>UIAppFonts</key>

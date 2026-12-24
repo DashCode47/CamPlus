@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    { "source": "/privacidad", "destination": "/privacidad.html" },
+    { "source": "/terminos", "destination": "/terminos.html" },
     { "source": "/seguridad-infantil", "destination": "/seguridad-infantil.html" },
     { "source": "/plan/:id", "destination": "/api/preview?kind=plan&id=:id" },
     { "source": "/evento/:id", "destination": "/api/preview?kind=event&id=:id" },

@@ -10,6 +10,7 @@ import { RideStackParamList } from '../../../../navigation/types';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
 import { ReportLink } from '../../../reports/presentation/components/ReportLink';
+import { BlockLink } from '../../../blocks/presentation/components/BlockLink';
 import { ConfirmationModal } from '../../../../components/modals/ConfirmationModal';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
@@ -259,7 +260,12 @@ export const TripDetailScreen = () => {
             <Button label="Cancelar viaje" icon="close" variant="secondary" loading={actionLoading} onPress={() => setShowCancelModal(true)} />
           ) : null}
 
-          {!isDriver && <ReportLink target="TRIP" id={trip.id} />}
+          {!isDriver && (
+            <View>
+              <ReportLink target="TRIP" id={trip.id} />
+              <BlockLink person={{ id: trip.driverId, name: trip.driver?.name }} onBlocked={navigation.goBack} />
+            </View>
+          )}
         </View>
       </ScrollView>
 

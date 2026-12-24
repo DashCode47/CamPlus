@@ -2,8 +2,10 @@
  * Términos y Privacidad que se ven en la app.
  *
  * BORRADOR: describe lo que la app hace hoy, pero no lo ha revisado un abogado.
- * Antes de lanzar: revisarlo, completar SUPPORT_EMAIL y publicar la misma
- * política en una página web (App Store y Google Play piden el enlace).
+ * Antes de lanzar: revisarlo y completar SUPPORT_EMAIL.
+ * Después de cambiar algo aquí: "node scripts/build-legal-pages.js" y publicar
+ * links/, para que las páginas web (App Store y Google Play piden el enlace)
+ * digan lo mismo.
  * Si la app empieza a guardar o compartir otros datos, hay que actualizarlo.
  */
 
@@ -37,8 +39,8 @@ export const TERMS: LegalSection[] = [
     body: 'Está prohibido cualquier contenido o conducta de abuso o explotación sexual infantil, incluido el material de abuso sexual infantil, el acercamiento a menores con fines sexuales, la sextorsión y la trata. Si lo ves, repórtalo con el motivo "Abuso o explotación de menores". Eliminamos ese contenido, suspendemos la cuenta y lo reportamos a las autoridades.',
   },
   {
-    title: 'Reportes',
-    body: 'Puedes reportar una confesión, un producto, un evento, un plan o un viaje. Las personas que administran CamPlus revisan los reportes. Quien publicó no sabe quién lo reportó.',
+    title: 'Reportar y bloquear',
+    body: 'Puedes reportar una confesión, un producto, un evento, un plan o un viaje. Las personas que administran CamPlus revisan los reportes. Quien publicó no sabe quién lo reportó. También puedes bloquear a una persona: dejan de ver lo que publica el otro, salvo los planes y viajes en los que ya van juntos y las confesiones, que son anónimas. No le avisamos.',
   },
   {
     title: 'Compras y beneficios',
@@ -62,7 +64,7 @@ export const TERMS: LegalSection[] = [
 export const PRIVACY: LegalSection[] = [
   {
     title: 'Qué datos guardamos',
-    body: 'Los que tú das: nombre, correo, carrera, género, intereses, foto y horario. También lo que publicas, los mensajes de los planes, tus solicitudes y calificaciones de viajes, y el teléfono de contacto que agregues a una publicación. Además, la última vez que usaste la app y el identificador de tu teléfono para enviarte notificaciones.',
+    body: 'Los que tú das: nombre, correo, carrera, género, intereses, foto y horario. También lo que publicas, los mensajes de los planes, tus solicitudes y calificaciones de viajes, y el teléfono de contacto que agregues a una publicación, los datos de tu auto si ofreces un viaje, lo que reportas y a quién bloqueas. Además, la última vez que usaste la app y el identificador de tu teléfono para enviarte notificaciones.',
   },
   {
     title: 'Para qué los usamos',
@@ -70,7 +72,7 @@ export const PRIVACY: LegalSection[] = [
   },
   {
     title: 'Qué ven otros estudiantes',
-    body: 'Tu nombre, tu foto y tu carrera junto a lo que publicas o a lo que te unes, y el contacto que agregues. Tu horario es solo tuyo.',
+    body: 'Tu nombre, tu foto y tu carrera junto a lo que publicas o a lo que te unes, y el contacto que agregues. Los datos de tu auto solo los ven los pasajeros que aceptas. Tu horario es solo tuyo.',
   },
   {
     title: 'Confesiones',

@@ -14,6 +14,7 @@ import { globalStyles } from '../../../../config/globalStyles';
 import { EventStackParamList } from '../../../../navigation/types';
 import { shareLink } from '../../../../services/deep-links';
 import { Avatar } from '../../../trips/presentation/components/Avatar';
+import { BlockLink } from '../../../blocks/presentation/components/BlockLink';
 import { Plan, PlanParticipant, PlanParticipantRole, PlanParticipantStatus } from '../../domain/entities/plan.entity';
 import { PlanHero } from '../components/PlanHero';
 import { PlanSeats } from '../components/PlanSeats';
@@ -95,6 +96,11 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
                   <View style={styles.person}>
                     <Avatar name={nameOf(participant)} url={participant.user?.avatarUrl} size={48} />
                     <Text style={styles.requestName}>{nameOf(participant)}</Text>
+                    <BlockLink
+                      compact
+                      person={{ id: participant.userId, name: nameOf(participant) }}
+                      onBlocked={() => run(participant, removeParticipant, 'La bloqueaste, pero no pudimos rechazar su solicitud. Recházala desde aquí.')}
+                    />
                   </View>
                   <View style={styles.actions}>
                     <Button label="Rechazar" variant="secondary" style={styles.action} disabled={busyId !== null} onPress={() => setAsking(participant)} />

@@ -1,5 +1,7 @@
 import React from 'react';
-import { Modal, View, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { KeyboardAvoidingView } from '../../../../components/ui/KeyboardAvoidingView';
+import { Modal } from '../../../../components/ui/Modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DialogHost } from '../../../../components/Dialog';
 import { colors } from '../../../../config/colors';
@@ -15,7 +17,7 @@ export const BottomSheet: React.FC<Props> = ({ visible, onClose, children }) => 
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.handle} />

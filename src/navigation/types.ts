@@ -49,6 +49,7 @@ export type HomeStackParamList = {
   Profile: undefined;
   Schedule: undefined;
   NotificationSettings: undefined;
+  BlockedPeople: undefined;
   Legal: LegalParams;
   DeleteAccount: undefined;
 };

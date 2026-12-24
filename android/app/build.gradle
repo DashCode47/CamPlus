@@ -119,9 +119,8 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
-    // Firebase
+    // Firebase, only for push. Without firebase-analytics: it adds the advertising ID permission.
     implementation platform('com.google.firebase:firebase-bom:34.10.0')
-    implementation 'com.google.firebase:firebase-analytics'
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

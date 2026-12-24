@@ -23,6 +23,7 @@ import { EmptyState } from '../../../../components/ui/EmptyState';
 import { Text } from '../../../../components/ui/Text';
 import { formatDay, formatTime, freeSeats } from '../../utils/trip-format';
 import { Avatar } from '../components/Avatar';
+import { BlockLink } from '../../../blocks/presentation/components/BlockLink';
 import { RouteMap } from '../components/RouteMap';
 import { Seats } from '../components/Seats';
 
@@ -89,6 +90,15 @@ export const ManageTripRequestsScreen = () => {
       setActionLoading(null);
     }
   };
+
+  /** Blocking someone who is still waiting for an answer also answers no. */
+  const rejectBlocked = (requestId: string) =>
+    rejectRequest(tripId, requestId)
+      .then(fetchTripData)
+      .catch(() => {
+        setErrorMessage('Quedó bloqueada, pero no pudimos rechazar su solicitud. Recházala desde aquí.');
+        setShowErrorModal(true);
+      });
 
   const handleReject = (requestId: string) => {
     setSelectedRequestId(requestId);
@@ -162,7 +172,8 @@ export const ManageTripRequestsScreen = () => {
               {confirmedPassengers.map(request => (
                 <View key={request.id} style={styles.person}>
                   <Avatar name={request.passenger.name} url={request.passenger.avatarUrl} size={36} />
-                  <Text style={styles.name}>{request.passenger.name || 'Pasajero'}</Text>
+                  <Text style={[styles.name, styles.flex]}>{request.passenger.name || 'Pasajero'}</Text>
+                  <BlockLink compact person={request.passenger} />
                 </View>
               ))}
             </View>
@@ -179,6 +190,7 @@ export const ManageTripRequestsScreen = () => {
                       <Text style={styles.requestName}>{request.passenger.name}</Text>
                       <Text style={styles.muted}>{request.passenger.career || 'Carrera no especificada'}</Text>
                     </View>
+                    <BlockLink compact person={request.passenger} onBlocked={() => rejectBlocked(request.id)} />
                   </View>
                   <View style={styles.actions}>
                     <Button

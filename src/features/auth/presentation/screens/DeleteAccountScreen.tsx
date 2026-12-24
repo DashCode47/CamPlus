@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView } from '../../../../components/ui/KeyboardAvoidingView';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -52,7 +53,7 @@ export const DeleteAccountScreen = () => {
   return (
     <View style={styles.container}>
       <ScreenHeader title="Eliminar mi cuenta" onBack={busy ? undefined : () => navigation.goBack()} />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex}>
         <ScrollView
           contentContainerStyle={{ paddingBottom: globalStyles.getBottomSafeArea(insets) + 16 }}
           showsVerticalScrollIndicator={false}

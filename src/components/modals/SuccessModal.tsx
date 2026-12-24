@@ -2,10 +2,10 @@ import React from 'react';
 import {
   View,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from '../ui/Modal';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors, valley } from '../../config/colors';
 import { Text } from '../ui/Text';

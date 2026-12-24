@@ -9,6 +9,7 @@ import { BenefitsNavigator } from './BenefitsNavigator';
 import { BENEFIT_STACK } from '../config/constants';
 import { ProfileScreen } from '../features/auth/presentation/screens/ProfileScreen';
 import { DeleteAccountScreen } from '../features/auth/presentation/screens/DeleteAccountScreen';
+import { BlockedPeopleScreen } from '../features/blocks/presentation/screens/BlockedPeopleScreen';
 import { LegalScreen } from '../features/legal/presentation/screens/LegalScreen';
 import { ScheduleScreen } from '../features/schedule/presentation/screens/ScheduleScreen';
 import { NotificationSettingsScreen } from '../features/notifications/presentation/screens/NotificationSettingsScreen';
@@ -29,6 +30,7 @@ export const HomeStack = () => {
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Schedule" component={ScheduleScreen} />
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
+      <Stack.Screen name="BlockedPeople" component={BlockedPeopleScreen} />
       <Stack.Screen name="Legal" component={LegalScreen} />
       <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
     </Stack.Navigator>

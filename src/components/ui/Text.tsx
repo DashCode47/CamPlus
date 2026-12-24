@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import {
+  Platform,
   StyleSheet,
   Text as RNText,
   TextInput as RNTextInput,
@@ -65,7 +66,9 @@ export const resolveTypeface = (style: TextStyle, parentSize?: number, brand = f
   const isTitle = brand || (size >= TITLE_SIZE && style.fontStyle !== 'italic');
   return {
     ...style,
-    fontWeight: weight as TextStyle['fontWeight'],
+    // Each League Spartan file is already one weight. Android, told a weight too, looks for
+    // "<name>_bold.ttf" and falls back to the system font.
+    fontWeight: isTitle && Platform.OS === 'android' ? 'normal' : (weight as TextStyle['fontWeight']),
     fontFamily: isTitle ? WEIGHT_TO_FAMILY[weight ?? '400'] ?? FONT_FAMILY.REGULAR : undefined,
   };
 };

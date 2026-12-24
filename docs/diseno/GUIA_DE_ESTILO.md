@@ -98,6 +98,7 @@ showDialog('¿Eliminar este evento?', 'Se borra para siempre.', [
 ]);
 ```
 
+- **`Modal` y `KeyboardAvoidingView`** salen de `components/ui`, no de `react-native`: los originales fallan en Android (se ve la barra de pestañas bajo las hojas y el teclado tapa los campos).
 - **Dentro de un `<Modal>` nuevo** pon `<DialogHost active={visible} />`. Sin él, el aviso queda escondido detrás. `BottomSheet` ya lo trae.
 - **Los errores de un formulario** van junto a cada campo, no en una ventana.
 - `ConfirmationModal`, `SuccessModal` y `ErrorModal` siguen en uso y tienen el mismo estilo. Para algo nuevo, empieza por `showDialog`.

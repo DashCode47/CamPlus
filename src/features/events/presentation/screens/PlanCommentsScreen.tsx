@@ -4,10 +4,10 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Keyboard,
   ActivityIndicator,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../../../components/ui/KeyboardAvoidingView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -23,6 +23,7 @@ import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { usePlanStore } from '../store/plan.store';
 import { useAuthStore } from '../../../auth/presentation/store/auth.store';
 import { Text, TextInput } from '../../../../components/ui/Text';
+import { askToBlock } from '../../../blocks/blocks';
 
 type Props = NativeStackScreenProps<EventStackParamList, 'PlanComments'>;
 
@@ -158,7 +159,15 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
         {item.messageType === PlanMessageType.SYSTEM ? (
           <Text style={styles.system}>{item.message}</Text>
         ) : (
-          <PlanCommentBubble comment={item} isOwn={item.senderId === currentUserId} isCreator={item.senderId === creatorId} />
+          <PlanCommentBubble
+            comment={item}
+            isOwn={item.senderId === currentUserId}
+            isCreator={item.senderId === creatorId}
+            onPerson={() => askToBlock(
+              { id: item.senderId, name: item.user?.name },
+              () => setComments(prev => prev.filter(c => c.senderId !== item.senderId)),
+            )}
+          />
         )}
       </>
     );
@@ -167,7 +176,7 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
   const canSend = !!inputText.trim() && !sending;
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior="padding">
+    <KeyboardAvoidingView style={styles.container}>
       <ScreenHeader
         title={planTitle || 'Comentarios'}
         caption={loading || failed ? undefined : `${textCount} ${textCount === 1 ? 'comentario' : 'comentarios'}`}

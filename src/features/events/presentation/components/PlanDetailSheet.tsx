@@ -1,5 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { Modal } from '../../../../components/ui/Modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { LoadError } from '../../../../components/LoadError';
@@ -9,6 +10,8 @@ import { valley } from '../../../../config/colors';
 import { thud } from '../../../../core/utils/haptics';
 import { shareLink } from '../../../../services/deep-links';
 import { ReportLink } from '../../../reports/presentation/components/ReportLink';
+import { BlockLink } from '../../../blocks/presentation/components/BlockLink';
+import { DialogHost } from '../../../../components/Dialog';
 import { Avatar } from '../../../trips/presentation/components/Avatar';
 import { usePlanComments } from '../hooks/usePlanComments';
 import { usePlanDetailSheet } from '../hooks/usePlanDetailSheet';
@@ -138,7 +141,12 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({ planId, visibl
                   onViewAll={openComments}
                   onJoinToComment={canJoin && !joining ? join : undefined}
                 />
-                {!plan.isCreator ? <ReportLink target="PLAN" id={plan.id} /> : null}
+                {!plan.isCreator ? (
+                  <>
+                    <ReportLink target="PLAN" id={plan.id} />
+                    <BlockLink person={{ id: plan.creatorId, name: plan.creator?.name }} onBlocked={onClose} />
+                  </>
+                ) : null}
               </View>
             </ScrollView>
 
@@ -167,6 +175,7 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({ planId, visibl
           <MaterialCommunityIcons name="close" size={24} color={plan ? ink : valley.tinta} />
         </TouchableOpacity>
       </View>
+      <DialogHost active={visible} />
     </Modal>
   );
 };
