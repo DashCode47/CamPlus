@@ -53,4 +53,6 @@ Versiones revisadas en npm el 24 de diciembre de 2026.
 - **Inicio:** hecho en la rama `feature/valle-vivo` (24 dic 2026). Falta medirlo en un Android de gama baja.
 - **Comunidad:** hecha en la misma rama (24 dic 2026): carteles, planes con asientos y edificio de confesiones.
 - **Mercado:** hecho en la misma rama (24 dic 2026): puesto con toldo, calle de casas y volantes con tiras.
-- **Siguiente:** Beneficios y Viajes.
+- **Beneficios:** hecho en la misma rama (24 dic 2026): boletos que se cortan y calle de tiendas con rótulo.
+- **Viajes:** hecho en la misma rama (24 dic 2026): la ruta vista desde arriba, con la luz de la hora de salida, y los puestos dibujados.
+- **Siguiente:** probar todo en un Android de gama baja, en un iPhone real y con VoiceOver.

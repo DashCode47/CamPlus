@@ -1,38 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-  Modal,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { CreateTripData } from '../../domain/repositories/trip.repository';
-import { useTripStore } from '../store/trip.store';
-import { colors } from '../../../../config/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { valley } from '../../../../config/colors';
 import { RideStackParamList } from '../../../../navigation/types';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
-import { globalStyles } from '../../../../config/globalStyles';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { cleanPriceInput, parsePrice } from '../../../../core/utils/price';
-import { Text, TextInput } from '../../../../components/ui/Text';
+import { Button } from '../../../../components/ui/Button';
+import { Text } from '../../../../components/ui/Text';
+import { TextField } from '../../../../components/ui/TextField';
+import { nextHalfHour } from '../../utils/trip-format';
+import { useTripStore } from '../store/trip.store';
+import { RouteInputs } from '../components/RouteInputs';
+import { DepartureFields, FieldLabel, FormSection, SeatsField } from '../components/TripFields';
 
 type CreateTripScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'CreateTrip'>;
 
 const VEHICLE_COLORS = [
   { name: 'Blanco', color: '#FFFFFF' },
   { name: 'Negro', color: '#222222' },
-  { name: 'Gris', color: colors.textMuted },
+  { name: 'Gris', color: '#6B7280' },
   { name: 'Rojo', color: '#C62F22' },
   { name: 'Azul', color: '#3B82F6' },
   { name: 'Verde', color: '#22C55E' },
@@ -45,30 +38,22 @@ const VEHICLE_COLORS = [
 export const CreateTripScreen = () => {
   const navigation = useNavigation<CreateTripScreenNavigationProp>();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { user: profile } = useAuthStore();
   const { createTrip } = useTripStore();
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState<Omit<CreateTripData, 'contactPhone' | 'vehicle'>>({
-    origin: '',
-    destination: '',
-    departureTime: new Date().toISOString(),
-    availableSeats: 0,
-    price: undefined,
-    notes: '',
-  });
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [showTimePicker, setShowTimePicker] = useState(false);
-  const [showSeatsPicker, setShowSeatsPicker] = useState(false);
-  const [tempDate, setTempDate] = useState(new Date(formData.departureTime));
+  const [origin, setOrigin] = useState('');
+  const [destination, setDestination] = useState('');
+  const [departure, setDeparture] = useState(() => nextHalfHour());
+  const [availableSeats, setAvailableSeats] = useState(0);
   const [priceValue, setPriceValue] = useState('');
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [showErrorModal, setShowErrorModal] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [notes, setNotes] = useState('');
   const [vehicleModel, setVehicleModel] = useState('');
-  const [vehicleColor, setVehicleColor] = useState<{ name: string; color: string }>({ name: 'Blanco', color: '#FFFFFF' });
+  const [vehicleColor, setVehicleColor] = useState(VEHICLE_COLORS[0].name);
   const [vehiclePlate, setVehiclePlate] = useState('');
   const [contactPhone, setContactPhone] = useState('');
-  const [showColorPicker, setShowColorPicker] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useHideNavbar(true);
 
@@ -84,127 +69,34 @@ export const CreateTripScreen = () => {
         setVehiclePlate(current => current || last.plate || '');
         setContactPhone(current => current || last.phone || '');
         const color = VEHICLE_COLORS.find(c => c.name === last.color);
-        if (color) {setVehicleColor(color);}
+        if (color) {setVehicleColor(color.name);}
       })
       .catch(() => {});
   }, [lastRideKey]);
 
-  const handleInputChange = (field: keyof typeof formData, value: any) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const openDatePicker = () => {
-    setTempDate(new Date(formData.departureTime));
-    setShowDatePicker(true);
-  };
-
-  const openTimePicker = () => {
-    setTempDate(new Date(formData.departureTime));
-    setShowTimePicker(true);
-  };
-
-  const confirmDate = () => {
-    const newDateTime = new Date(tempDate);
-    const currentTime = new Date(formData.departureTime);
-    newDateTime.setHours(currentTime.getHours());
-    newDateTime.setMinutes(currentTime.getMinutes());
-    handleInputChange('departureTime', newDateTime.toISOString());
-    setShowDatePicker(false);
-  };
-
-  const confirmTime = () => {
-    const newDateTime = new Date(formData.departureTime);
-    newDateTime.setHours(tempDate.getHours());
-    newDateTime.setMinutes(tempDate.getMinutes());
-    handleInputChange('departureTime', newDateTime.toISOString());
-    setShowTimePicker(false);
-  };
-
-  const adjustDate = (days: number) => {
-    const newDate = new Date(tempDate);
-    newDate.setDate(newDate.getDate() + days);
-    if (newDate >= new Date()) {
-      setTempDate(newDate);
-    }
-  };
-
-  const adjustHour = (hours: number) => {
-    const newDate = new Date(tempDate);
-    newDate.setHours(newDate.getHours() + hours);
-    if (newDate.getHours() < 0) {
-      newDate.setHours(23);
-    } else if (newDate.getHours() > 23) {
-      newDate.setHours(0);
-    }
-    setTempDate(newDate);
-  };
-
-  const adjustMinute = (minutes: number) => {
-    const newDate = new Date(tempDate);
-    newDate.setMinutes(newDate.getMinutes() + minutes);
-    if (newDate.getMinutes() < 0) {
-      newDate.setMinutes(59);
-      newDate.setHours(newDate.getHours() - 1);
-    } else if (newDate.getMinutes() > 59) {
-      newDate.setMinutes(0);
-      newDate.setHours(newDate.getHours() + 1);
-    }
-    setTempDate(newDate);
-  };
-
-  const adjustSeats = (seats: number) => {
-    const newSeats = formData.availableSeats + seats;
-    if (newSeats >= 0 && newSeats <= 10) {
-      handleInputChange('availableSeats', newSeats);
-    }
-  };
-
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString('es-ES', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
-
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
   const validateForm = (): boolean => {
-    if (!formData.origin.trim()) {
-      setErrorMessage('El origen es requerido');
-      setShowErrorModal(true);
+    if (!origin.trim()) {
+      setErrorMessage('Escribe desde dónde sales');
       return false;
     }
-    if (!formData.destination.trim()) {
-      setErrorMessage('El destino es requerido');
-      setShowErrorModal(true);
+    if (!destination.trim()) {
+      setErrorMessage('Escribe a dónde vas');
       return false;
     }
-    if (formData.availableSeats < 1) {
-      setErrorMessage('Debe haber al menos 1 asiento disponible');
-      setShowErrorModal(true);
+    if (availableSeats < 1) {
+      setErrorMessage('Elige al menos 1 puesto');
       return false;
     }
     if (vehicleModel.trim().length < 2) {
       setErrorMessage('Escribe el modelo del auto para que te reconozcan');
-      setShowErrorModal(true);
       return false;
     }
     if (contactPhone.replace(/\D/g, '').length < 9) {
       setErrorMessage('Escribe un teléfono válido para que te puedan contactar');
-      setShowErrorModal(true);
       return false;
     }
-    const departureDate = new Date(formData.departureTime);
-    const now = new Date();
-    if (departureDate <= now) {
-      setErrorMessage('La fecha y hora de salida debe ser en el futuro');
-      setShowErrorModal(true);
+    if (departure <= new Date()) {
+      setErrorMessage('La salida tiene que ser más tarde que ahora');
       return false;
     }
     return true;
@@ -218,16 +110,19 @@ export const CreateTripScreen = () => {
     try {
       setLoading(true);
       await createTrip({
-        ...formData,
-        notes: formData.notes || undefined,
+        origin,
+        destination,
+        departureTime: departure.toISOString(),
+        availableSeats,
+        notes: notes || undefined,
         price: parsePrice(priceValue) || undefined,
         contactPhone: contactPhone.trim(),
-        vehicle: { model: vehicleModel, color: vehicleColor.name, plate: vehiclePlate },
+        vehicle: { model: vehicleModel, color: vehicleColor, plate: vehiclePlate },
       });
       if (lastRideKey) {
         AsyncStorage.setItem(
           lastRideKey,
-          JSON.stringify({ model: vehicleModel.trim(), color: vehicleColor.name, plate: vehiclePlate.trim(), phone: contactPhone.trim() }),
+          JSON.stringify({ model: vehicleModel.trim(), color: vehicleColor, plate: vehiclePlate.trim(), phone: contactPhone.trim() }),
         ).catch(() => {});
       }
       setShowSuccessModal(true);
@@ -236,7 +131,6 @@ export const CreateTripScreen = () => {
       setErrorMessage(
         error.response?.data?.message || error.message || 'No se pudo crear el viaje. Intenta nuevamente.'
       );
-      setShowErrorModal(true);
     } finally {
       setLoading(false);
     }
@@ -244,893 +138,132 @@ export const CreateTripScreen = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
       <ScreenHeader title="Crear viaje" onBack={() => navigation.goBack()} />
 
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoidingView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: globalStyles.getBottomSafeArea(insets) + 20 },
-          ]}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
+          {/* The light of the map is the one at the chosen hour. */}
+          <RouteInputs
+            width={width}
+            date={departure}
+            origin={origin}
+            destination={destination}
+            onOrigin={setOrigin}
+            onDestination={setDestination}
+            originPlaceholder="¿Desde dónde sales?"
+            destinationPlaceholder="¿A dónde vas?"
+            drive={0}
+          />
 
-          {/* User Info */}
-          <View style={styles.userSection}>
-            {profile?.avatarUrl ? (
-              <Image source={{ uri: profile.avatarUrl }} style={styles.userAvatar} />
-            ) : (
-              <View style={styles.userAvatarPlaceholder}>
-                <MaterialCommunityIcons name="account" size={20} color={colors.primary} />
-              </View>
-            )}
-            <View style={styles.userInfo}>
-              <Text style={styles.userName}>{profile?.name || 'Nombre Apellido'}</Text>
-              <Text style={styles.userCareer}>{profile?.career || 'Carrera'}</Text>
-            </View>
-          </View>
+          <View style={styles.form}>
+            <FormSection title="Cuándo sales">
+              <DepartureFields value={departure} onChange={setDeparture} />
+            </FormSection>
 
-          {/* Route Inputs */}
-          <View style={styles.routeSection}>
-            <View style={styles.routeInputWrapper}>
-              <MaterialCommunityIcons
-                name="circle-outline"
-                size={20}
-                color={colors.primary}
-                style={styles.routeInputIcon}
-              />
-              <TextInput
-                style={styles.routeInput}
-                placeholder="¿Desde dónde sales?"
-                placeholderTextColor={colors.textMuted}
-                value={formData.origin}
-                onChangeText={(text) => handleInputChange('origin', text)}
-              />
-            </View>
+            <FormSection title="Puestos libres">
+              <SeatsField value={availableSeats} min={0} onChange={setAvailableSeats} />
+            </FormSection>
 
-            <View style={styles.routeDottedLine} />
-
-            <View style={styles.routeInputWrapper}>
-              <MaterialCommunityIcons
-                name="map-marker"
-                size={20}
-                color={colors.accent}
-                style={styles.routeInputIcon}
-              />
-              <TextInput
-                style={styles.routeInput}
-                placeholder="¿A dónde vas?"
-                placeholderTextColor={colors.textMuted}
-                value={formData.destination}
-                onChangeText={(text) => handleInputChange('destination', text)}
-              />
-            </View>
-          </View>
-
-          {/* Vehicle Section */}
-          <View style={styles.vehicleSection}>
-            <View style={styles.vehicleSectionHeader}>
-              <MaterialCommunityIcons name="car" size={22} color={colors.primary} />
-              <Text style={styles.vehicleSectionTitle}>Tu vehículo</Text>
-            </View>
-
-            <Text style={styles.vehicleLabel}>Modelo del auto</Text>
-            <TextInput
-              style={styles.vehicleInput}
-              placeholder="Ej. Nissan Versa 2020"
-              placeholderTextColor={colors.textMuted}
-              value={vehicleModel}
-              maxLength={60}
-              onChangeText={setVehicleModel}
-            />
-
-            <Text style={styles.vehicleLabel}>Teléfono de contacto</Text>
-            <TextInput
-              style={styles.vehicleInput}
-              placeholder="Ej. +593 99 999 9999"
-              placeholderTextColor={colors.textMuted}
-              value={contactPhone}
-              onChangeText={setContactPhone}
-              keyboardType="phone-pad"
-            />
-
-            <View style={styles.vehicleRow}>
-              <View style={styles.vehicleRowItem}>
-                <Text style={styles.vehicleLabel}>Color</Text>
-                <TouchableOpacity
-                  style={styles.colorPickerButton}
-                  onPress={() => setShowColorPicker(true)}
-                  activeOpacity={0.7}
-                >
-                  <View
-                    style={[
-                      styles.colorDot,
-                      { backgroundColor: vehicleColor.color },
-                      vehicleColor.color === '#FFFFFF' && styles.colorDotWhite,
-                    ]}
-                  />
-                  <Text style={styles.colorPickerText}>{vehicleColor.name}</Text>
-                  <MaterialCommunityIcons name="chevron-down" size={18} color={colors.textMuted} style={{ marginLeft: 'auto' }} />
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.vehicleRowItem}>
-                <Text style={styles.vehicleLabel}>Placa (opcional)</Text>
-                <TextInput
-                  style={[styles.vehicleInput, styles.vehiclePlateInput]}
-                  placeholder="ABC-123"
-                  placeholderTextColor={colors.textMuted}
-                  value={vehiclePlate}
-                  maxLength={12}
-                  onChangeText={(text) => setVehiclePlate(text.toUpperCase())}
-                  autoCapitalize="characters"
-                />
-              </View>
-            </View>
-            <Text style={styles.vehicleHint}>
-              El auto y la placa solo los ve quien aceptes. El teléfono sirve para coordinar y se puede usar antes.
-            </Text>
-          </View>
-
-          {/* Schedule Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Horario</Text>
-
-            {/* Date Field */}
-            <TouchableOpacity
-              style={styles.pickerField}
-              onPress={openDatePicker}
-              activeOpacity={0.7}>
-              <MaterialCommunityIcons name="calendar" size={20} color={colors.textMuted} />
-              <View style={styles.pickerFieldContent}>
-                <Text style={styles.pickerFieldLabel}>Selecciona una fecha</Text>
-                <Text style={styles.pickerFieldValue}>
-                  {formatDate(new Date(formData.departureTime)) || '00/00/0000'}
-                </Text>
-              </View>
-              <MaterialCommunityIcons
-                name={showDatePicker ? 'chevron-up' : 'chevron-down'}
-                size={20}
-                color={colors.textMuted}
-              />
-            </TouchableOpacity>
-
-            {/* Time Field */}
-            <TouchableOpacity
-              style={styles.pickerField}
-              onPress={openTimePicker}
-              activeOpacity={0.7}>
-              <MaterialCommunityIcons name="clock-outline" size={20} color={colors.textMuted} />
-              <View style={styles.pickerFieldContent}>
-                <Text style={styles.pickerFieldLabel}>Selecciona una hora de salida</Text>
-                <Text style={styles.pickerFieldValue}>
-                  {formatTime(new Date(formData.departureTime)) || '00:00'}
-                </Text>
-              </View>
-              <MaterialCommunityIcons
-                name={showTimePicker ? 'chevron-up' : 'chevron-down'}
-                size={20}
-                color={colors.textMuted}
-              />
-            </TouchableOpacity>
-          </View>
-
-          {/* Passengers Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Pasajeros</Text>
-            <TouchableOpacity
-              style={styles.pickerField}
-              onPress={() => setShowSeatsPicker(true)}
-              activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Mi perfil">
-              <MaterialCommunityIcons name="account" size={20} color={colors.textMuted} />
-              <View style={styles.pickerFieldContent}>
-                <Text style={styles.pickerFieldLabel}>Selecciona los cupos</Text>
-                <Text style={styles.pickerFieldValue}>{formData.availableSeats}</Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.textMuted} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Price Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Precio</Text>
-            <View style={styles.priceField}>
-              <View style={styles.priceCurrency}>
-                <Text style={styles.currencyText}>USD</Text>
-                <View style={styles.priceSeparator} />
-              </View>
-              <TextInput
-                style={styles.priceInput}
-                placeholder="$ 0.00"
-                placeholderTextColor={colors.textMuted}
+            <FormSection title="Precio por persona" hint="Déjalo vacío si es un aporte voluntario.">
+              <TextField
+                icon="currency-usd"
+                placeholder="0.00"
+                accessibilityLabel="Precio por persona en dólares"
                 value={priceValue}
-                onChangeText={(text) => {
+                onChangeText={text => {
                   const cleaned = cleanPriceInput(text);
                   if (cleaned !== null) {setPriceValue(cleaned);}
                 }}
                 keyboardType="decimal-pad"
               />
-            </View>
-          </View>
+            </FormSection>
 
-          {/* Action Buttons */}
-          <View style={styles.actionButtons}>
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={() => navigation.goBack()}>
-              <Text style={styles.cancelButtonText}>Cancelar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.createButton}
-              onPress={handleSubmit}
-              disabled={loading}>
-              <Text style={styles.createButtonText}>
-                {loading ? 'Creando...' : 'Crear viaje'}
-              </Text>
-            </TouchableOpacity>
+            <FormSection
+              title="Tu auto"
+              hint="El auto y la placa solo los ve quien aceptes. El teléfono sirve para coordinar y se puede usar antes.">
+              <FieldLabel>Modelo</FieldLabel>
+              <TextField placeholder="Ej. Nissan Versa 2020" accessibilityLabel="Modelo del auto" value={vehicleModel} maxLength={60} onChangeText={setVehicleModel} />
+              <FieldLabel>Color</FieldLabel>
+              <View style={styles.colors}>
+                {VEHICLE_COLORS.map(c => {
+                  const selected = c.name === vehicleColor;
+                  return (
+                    <TouchableOpacity
+                      key={c.name}
+                      style={[styles.color, selected && styles.colorSelected]}
+                      onPress={() => setVehicleColor(c.name)}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Color ${c.name.toLowerCase()}`}
+                      accessibilityState={{ selected }}>
+                      <View style={[styles.swatch, { backgroundColor: c.color }]} />
+                      <Text style={[styles.colorText, selected && styles.colorTextSelected]}>{c.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <FieldLabel>Placa (opcional)</FieldLabel>
+              <TextField
+                placeholder="ABC-1234"
+                accessibilityLabel="Placa"
+                value={vehiclePlate}
+                maxLength={12}
+                onChangeText={text => setVehiclePlate(text.toUpperCase())}
+                autoCapitalize="characters"
+                autoCorrect={false}
+              />
+              <FieldLabel>Teléfono de contacto</FieldLabel>
+              <TextField placeholder="Ej. 099 999 9999" accessibilityLabel="Teléfono de contacto" value={contactPhone} onChangeText={setContactPhone} keyboardType="phone-pad" />
+            </FormSection>
+
+            <FormSection title="Notas (opcional)">
+              <TextField
+                placeholder="Punto de encuentro, equipaje, paradas..."
+                accessibilityLabel="Notas"
+                value={notes}
+                onChangeText={setNotes}
+                maxLength={300}
+                multiline
+              />
+            </FormSection>
+
+            <View style={styles.buttons}>
+              <Button label="Cancelar" variant="secondary" onPress={() => navigation.goBack()} style={styles.flex} />
+              <Button label="Publicar viaje" onPress={handleSubmit} loading={loading} style={styles.main} />
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Date Picker Modal */}
-      <Modal
-        visible={showDatePicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowDatePicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar fecha</Text>
-              <TouchableOpacity
-                onPress={() => setShowDatePicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.pickerContainer}>
-              <View style={styles.pickerRow}>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Día</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustDate(1)} accessibilityRole="button" accessibilityLabel="Aumentar día">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>{tempDate.getDate()}</Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustDate(-1)} accessibilityRole="button" accessibilityLabel="Disminuir día">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Mes</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempDate);
-                        newDate.setMonth(newDate.getMonth() - 1);
-                        if (newDate >= new Date()) {
-                          setTempDate(newDate);
-                        }
-                      }} accessibilityRole="button" accessibilityLabel="Aumentar mes">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempDate.toLocaleDateString('es-ES', { month: 'short' })}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempDate);
-                        newDate.setMonth(newDate.getMonth() + 1);
-                        setTempDate(newDate);
-                      }} accessibilityRole="button" accessibilityLabel="Disminuir mes">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Año</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempDate);
-                        newDate.setFullYear(newDate.getFullYear() - 1);
-                        if (newDate >= new Date()) {
-                          setTempDate(newDate);
-                        }
-                      }} accessibilityRole="button" accessibilityLabel="Aumentar año">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>{tempDate.getFullYear()}</Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempDate);
-                        newDate.setFullYear(newDate.getFullYear() + 1);
-                        setTempDate(newDate);
-                      }} accessibilityRole="button" accessibilityLabel="Disminuir año">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-              <TouchableOpacity style={styles.modalConfirmButton} onPress={confirmDate}>
-                <Text style={styles.modalConfirmText}>Confirmar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Time Picker Modal */}
-      <Modal
-        visible={showTimePicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowTimePicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar hora</Text>
-              <TouchableOpacity
-                onPress={() => setShowTimePicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.pickerContainer}>
-              <View style={styles.pickerRow}>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Hora</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustHour(1)} accessibilityRole="button" accessibilityLabel="Aumentar hora">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempDate.getHours().toString().padStart(2, '0')}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustHour(-1)} accessibilityRole="button" accessibilityLabel="Disminuir hora">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Minutos</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustMinute(1)} accessibilityRole="button" accessibilityLabel="Aumentar minutos">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempDate.getMinutes().toString().padStart(2, '0')}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustMinute(-1)} accessibilityRole="button" accessibilityLabel="Disminuir minutos">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-              <TouchableOpacity style={styles.modalConfirmButton} onPress={confirmTime}>
-                <Text style={styles.modalConfirmText}>Confirmar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Seats Picker Modal */}
-      <Modal
-        visible={showSeatsPicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowSeatsPicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar cupos</Text>
-              <TouchableOpacity
-                onPress={() => setShowSeatsPicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.pickerContainer}>
-              <View style={styles.pickerRow}>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Cupos</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustSeats(1)} accessibilityRole="button" accessibilityLabel="Aumentar cupos">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>{formData.availableSeats}</Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustSeats(-1)} accessibilityRole="button" accessibilityLabel="Disminuir cupos">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={styles.modalConfirmButton}
-                onPress={() => setShowSeatsPicker(false)}>
-                <Text style={styles.modalConfirmText}>Confirmar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Color Picker Modal */}
-      <Modal
-        visible={showColorPicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowColorPicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar color</Text>
-              <TouchableOpacity
-                onPress={() => setShowColorPicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.colorGrid}>
-              {VEHICLE_COLORS.map((vc) => (
-                <TouchableOpacity
-                  key={vc.name}
-                  style={[
-                    styles.colorOption,
-                    vehicleColor.name === vc.name && styles.colorOptionSelected,
-                  ]}
-                  onPress={() => {
-                    setVehicleColor(vc);
-                    setShowColorPicker(false);
-                  }}>
-                  <View
-                    style={[
-                      styles.colorOptionDot,
-                      { backgroundColor: vc.color },
-                      vc.color === '#FFFFFF' && styles.colorDotWhite,
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.colorOptionText,
-                      vehicleColor.name === vc.name && styles.colorOptionTextSelected,
-                    ]}>
-                    {vc.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Success and Error Modals */}
       <SuccessModal
         visible={showSuccessModal}
-        title="¡Viaje Creado!"
-        message="Tu viaje ha sido creado exitosamente y ya está disponible para otros usuarios."
+        title="Tu viaje ya está publicado"
+        message="Te avisaremos cuando alguien pida un puesto."
         onClose={() => {
           setShowSuccessModal(false);
-          navigation.navigate('RidesList', { initialTab: 'offer' });
+          navigation.popTo('RidesList', { initialTab: 'offer' });
         }}
         icon="check-circle"
       />
 
-      <ErrorModal
-        visible={showErrorModal}
-        message={errorMessage}
-        onClose={() => {
-          setShowErrorModal(false);
-          setErrorMessage('');
-        }}
-      />
+      <ErrorModal visible={!!errorMessage} message={errorMessage} onClose={() => setErrorMessage('')} />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  keyboardAvoidingView: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 20,
-  },
-  userSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-    gap: 12,
-  },
-  userAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
-  userAvatarPlaceholder: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
-  userInfo: {
-    flex: 1,
-  },
-  userName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginBottom: 2,
-  },
-  userCareer: {
-    fontSize: 14,
-    color: colors.textMuted,
-  },
-  routeSection: {
-    marginBottom: 24,
-    position: 'relative',
-  },
-  routeInputWrapper: {
-    position: 'relative',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  routeInputIcon: {
-    position: 'absolute',
-    left: 16,
-    zIndex: 1,
-  },
-  routeInput: {
-    flex: 1,
-    height: 56,
-    paddingLeft: 48,
-    paddingRight: 16,
-    backgroundColor: '#f6f8f7',
-    borderRadius: 18,
-    fontSize: 15,
-    fontWeight: '500',
-    color: colors.primaryDark,
-  },
-  routeDottedLine: {
-    position: 'absolute',
-    left: 25,
-    top: 48,
-    height: 28,
-    width: 0,
-    borderLeftWidth: 2,
-    borderStyle: 'dotted',
-    borderLeftColor: '#ddd',
-    zIndex: 0,
-  },
-  vehicleSection: {
-    backgroundColor: '#fff',
-    borderRadius: 24,
-    padding: 24,
-    marginBottom: 24,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: `${colors.primary}1A`,
-  },
-  vehicleSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 20,
-  },
-  vehicleSectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  vehicleLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textMuted,
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  vehicleInput: {
-    height: 48,
-    backgroundColor: '#f6f8f7',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    fontSize: 15,
-    fontWeight: '500',
-    color: colors.primaryDark,
-    marginBottom: 16,
-  },
-  vehicleHint: { fontSize: 13, lineHeight: 18, color: '#5F6461', marginTop: 12 },
-  vehicleRow: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  vehicleRowItem: {
-    flex: 1,
-  },
-  colorPickerButton: {
-    height: 48,
-    backgroundColor: '#f6f8f7',
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    gap: 8,
-    marginBottom: 16,
-  },
-  colorDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  colorDotWhite: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-  },
-  colorPickerText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: colors.primaryDark,
-  },
-  vehiclePlateInput: {
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
-  colorGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    paddingVertical: 10,
-  },
-  colorOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    backgroundColor: '#F5F5F5',
-    width: '47%',
-  },
-  colorOptionSelected: {
-    backgroundColor: `${colors.primary}15`,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  colorOptionDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  colorOptionText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: colors.primaryDark,
-  },
-  colorOptionTextSelected: {
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primary,
-    marginBottom: 12,
-  },
-  pickerField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    marginBottom: 12,
-    gap: 12,
-  },
-  pickerFieldContent: {
-    flex: 1,
-  },
-  pickerFieldLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.primaryDark,
-    marginBottom: 4,
-  },
-  pickerFieldValue: {
-    fontSize: 14,
-    color: colors.textMuted,
-  },
-  priceField: {
-    flexDirection: 'row',
-    backgroundColor: '#F5F5F5',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  priceCurrency: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    backgroundColor: '#F5F5F5',
-  },
-  currencyText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.primaryDark,
-  },
-  priceSeparator: {
-    width: 1,
-    height: 20,
-    backgroundColor: '#E0E0E0',
-    marginLeft: 12,
-  },
-  priceInput: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 16,
-    color: colors.primaryDark,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: 16,
-    borderRadius: 12,
-    backgroundColor: '#E8F5E9',
-    borderWidth: 2,
-    borderColor: colors.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.success,
-  },
-  createButton: {
-    flex: 1,
-    paddingVertical: 16,
-    borderRadius: 12,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  createButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.white,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    maxHeight: '80%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  modalCloseButton: {
-    paddingVertical: 8,
-  },
-  modalCancelText: {
-    fontSize: 16,
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  pickerContainer: {
-    paddingVertical: 20,
-  },
-  pickerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: 20,
-  },
-  pickerColumn: {
-    alignItems: 'center',
-  },
-  pickerLabel: {
-    fontSize: 14,
-    color: colors.textMuted,
-    marginBottom: 12,
-  },
-  pickerControls: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  pickerButton: {
-    padding: 8,
-  },
-  pickerValue: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    minWidth: 60,
-    textAlign: 'center',
-  },
-  modalConfirmButton: {
-    backgroundColor: colors.primary,
-    paddingVertical: 16,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  modalConfirmText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.white,
-  },
+  flex: { flex: 1 },
+  container: { flex: 1, backgroundColor: valley.papel },
+  form: { padding: 20, paddingTop: 26, gap: 30 },
+  colors: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  color: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10, paddingRight: 14, borderRadius: 6, backgroundColor: '#FFFFFF' },
+  colorSelected: { backgroundColor: valley.selva, borderTopRightRadius: 22 },
+  swatch: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#A9B8B0' },
+  colorText: { fontSize: 14, fontWeight: '600', color: valley.tinta },
+  colorTextSelected: { color: '#FFFFFF' },
+  buttons: { flexDirection: 'row', gap: 10 },
+  main: { flex: 1.6 },
 });

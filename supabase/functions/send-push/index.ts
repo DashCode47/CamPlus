@@ -71,7 +71,7 @@ async function buildPush(db: any, callerId: string, input: any): Promise<Push | 
 
   if (type.startsWith('trip_')) {
     const tripId = String(input.tripId ?? '');
-    const { data: trip } = await db.from('trips').select('id, driver_id, origin, destination').eq('id', tripId).maybeSingle();
+    const { data: trip } = await db.from('trips').select('id, driver_id, origin, destination, status').eq('id', tripId).maybeSingle();
     if (!trip) return 'trip not found';
     const route = `${trip.origin} a ${trip.destination}`;
 
@@ -83,6 +83,12 @@ async function buildPush(db: any, callerId: string, input: any): Promise<Push | 
       return { userIds: [trip.driver_id], title: 'Nueva solicitud de viaje', body: `${who} quiere unirse a tu viaje de ${route}` };
     }
     if (trip.driver_id !== callerId) return 'only the driver';
+    if (type === 'trip_cancelled') {
+      if (trip.status !== 'CANCELLED') return 'not cancelled';
+      const { data: reqs } = await db.from('trip_requests').select('passenger_id')
+        .eq('trip_id', tripId).in('status', ['ACCEPTED', 'PENDING']);
+      return { userIds: (reqs ?? []).map((r: any) => r.passenger_id), title: 'Viaje cancelado', body: `El conductor canceló el viaje de ${route}` };
+    }
     const userId = String(input.userId ?? '');
     if (type === 'trip_accepted') {
       const { data: req } = await db.from('trip_requests').select('status')

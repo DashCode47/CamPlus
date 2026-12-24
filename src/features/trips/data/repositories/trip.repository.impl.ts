@@ -63,6 +63,9 @@ export class TripRepositoryImpl implements ITripRepository {
         endOfDay.setHours(23, 59, 59, 999);
         query = query.gte('departure_time', startOfDay.toISOString());
         query = query.lte('departure_time', endOfDay.toISOString());
+      } else {
+        // Nobody closes a trip once it leaves: without this, old ones fill the page and hide the next ones.
+        query = query.gte('departure_time', new Date().toISOString());
       }
 
       const limit = Math.min(params?.limit ?? 50, 100);
@@ -239,6 +242,9 @@ export class TripRepositoryImpl implements ITripRepository {
         .single();
         
       if (error) return left(new ServerFailure(error.message));
+
+      // Tell everyone who asked for a seat
+      notifyPush({ type: 'trip_cancelled', tripId: id });
 
       const trip = TripMapper.mapRowToTrip(updated as TripRow);
       return right(trip);
@@ -451,7 +457,7 @@ export class TripRepositoryImpl implements ITripRepository {
 
       let trips: Trip[] = [];
 
-      if (params?.type === 'created' || !params?.type) {
+      if (params?.type !== 'joined') {
         // Trips created by user
         const { data: createdRows, error: createdError } = await supabase
           .from('trips')
@@ -502,6 +508,11 @@ export class TripRepositoryImpl implements ITripRepository {
               .order('departure_time', { ascending: false });
               
             if (!joinedError && joinedRows) {
+              const { data: rated } = await supabase
+                .from('trip_ratings')
+                .select('trip_id')
+                .eq('rater_id', userId);
+              const ratedIds = new Set((rated ?? []).map(r => r.trip_id));
               const mappedJoined = joinedRows.map((r) => {
                 const tripRequests = userRequests
                   .filter((req) => req.trip_id === r.id)
@@ -509,7 +520,8 @@ export class TripRepositoryImpl implements ITripRepository {
                 
                 return { 
                   ...TripMapper.mapRowToTrip(r as TripRow, tripRequests), 
-                  userRole: 'passenger' as const 
+                  userRole: 'passenger' as const,
+                  ratedByMe: ratedIds.has(r.id),
                 };
               });
               trips = [...trips, ...mappedJoined];

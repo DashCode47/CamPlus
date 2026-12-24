@@ -3,21 +3,29 @@ import {
   View,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
+  ActivityIndicator,
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { Button } from 'react-native-paper';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Trip } from '../../domain/entities/trip.entity';
 import { CreateRatingData } from '../../domain/repositories/trip.repository';
+import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { useTripStore } from '../store/trip.store';
-import { colors } from '../../../../config/colors';
+import { valley } from '../../../../config/colors';
 import { RideStackParamList } from '../../../../navigation/types';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
-import { Text, TextInput } from '../../../../components/ui/Text';
+import { Button } from '../../../../components/ui/Button';
+import { EmptyState } from '../../../../components/ui/EmptyState';
+import { Text } from '../../../../components/ui/Text';
+import { TextField } from '../../../../components/ui/TextField';
+import { tick } from '../../../../core/utils/haptics';
+import { driverRating } from '../../utils/trip-format';
+import { Avatar } from '../components/Avatar';
+
+const LABELS = ['Muy malo', 'Malo', 'Regular', 'Bueno', 'Excelente'];
 
 type RateDriverScreenRouteProp = RouteProp<RideStackParamList, 'RateDriver'>;
 type RateDriverScreenNavigationProp = NativeStackNavigationProp<
@@ -36,6 +44,8 @@ export const RateDriverScreen = () => {
   const [submitting, setSubmitting] = useState(false);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+
+  useHideNavbar(true);
 
   useEffect(() => {
     fetchTrip();
@@ -56,6 +66,7 @@ export const RateDriverScreen = () => {
   };
 
   const handleRatingPress = (selectedRating: number) => {
+    tick();
     setRating(selectedRating);
   };
 
@@ -72,11 +83,11 @@ export const RateDriverScreen = () => {
         comment: comment.trim() || undefined,
       };
       await rateDriver(tripId, ratingData);
-      Alert.alert('Éxito', 'Calificación enviada exitosamente', [
+      Alert.alert('Gracias por calificar', 'Ayudas a que otros viajen con más confianza.', [
         {
           text: 'OK',
           onPress: () => {
-            navigation.navigate('TripDetail', { tripId });
+            navigation.goBack();
           },
         },
       ]);
@@ -91,293 +102,80 @@ export const RateDriverScreen = () => {
     }
   };
 
-  if (loading) {
+  if (!trip) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Cargando...</Text>
-        </View>
-      </SafeAreaView>
+      <View style={styles.container}>
+        <ScreenHeader title="Calificar conductor" onBack={() => navigation.goBack()} />
+        {loading ? (
+          <ActivityIndicator style={styles.loading} size="large" color={valley.selva} />
+        ) : (
+          <EmptyState icon="road-variant" title="No encontramos este viaje" />
+        )}
+      </View>
     );
   }
 
-  if (!trip) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Viaje no encontrado</Text>
-          <Button onPress={() => navigation.goBack()}>Volver</Button>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const average = driverRating(trip);
 
   return (
     <View style={styles.container}>
       <ScreenHeader title="Calificar conductor" onBack={() => navigation.goBack()} />
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-        {/* Driver Info */}
-        <View style={styles.driverCard}>
-          <View style={styles.driverHeader}>
-            {trip.driver.avatarUrl ? (
-              <MaterialCommunityIcons name="account-circle" size={64} color={colors.primary} />
-            ) : (
-              <MaterialCommunityIcons name="account-circle" size={64} color={colors.primary} />
-            )}
-            <View style={styles.driverInfo}>
-              <Text style={styles.driverName}>{trip.driver.name}</Text>
-              <Text style={styles.driverCareer}>{trip.driver.career}</Text>
-              {trip.driver.averageRating && (
-                <View style={styles.ratingContainer}>
-                  <MaterialCommunityIcons name="star" size={16} color="#FFD700" />
-                  <Text style={styles.ratingText}>
-                    {trip.driver.averageRating.toFixed(1)} ({trip.driver.totalRatings} calificaciones)
-                  </Text>
-                </View>
-              )}
-            </View>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <View style={styles.driver}>
+          <Avatar name={trip.driver.name} url={trip.driver.avatarUrl} size={64} />
+          <View style={styles.driverInfo}>
+            <Text style={styles.driverName}>{trip.driver.name}</Text>
+            <Text style={styles.driverText}>{trip.origin} a {trip.destination}</Text>
+            {trip.driver.career || average ? (
+              <Text style={styles.driverText}>{[trip.driver.career, average && `calificación ${average}`].filter(Boolean).join(', ')}</Text>
+            ) : null}
           </View>
         </View>
 
-        {/* Trip Info */}
-        <View style={styles.tripCard}>
-          <Text style={styles.sectionTitle}>Viaje</Text>
-          <View style={styles.tripInfo}>
-            <MaterialCommunityIcons name="map-marker" size={20} color={colors.primary} />
-            <Text style={styles.tripText}>{trip.origin}</Text>
-          </View>
-          <View style={styles.tripInfo}>
-            <MaterialCommunityIcons name="map-marker-check" size={20} color={colors.secondary} />
-            <Text style={styles.tripText}>{trip.destination}</Text>
-          </View>
+        <Text style={styles.title}>¿Cómo estuvo el viaje?</Text>
+        <View style={styles.stars}>
+          {LABELS.map((label, i) => (
+            <TouchableOpacity
+              key={label}
+              accessibilityRole="button"
+              accessibilityLabel={`${i + 1} ${i === 0 ? 'estrella' : 'estrellas'}, ${label.toLowerCase()}`}
+              accessibilityState={{ selected: rating === i + 1 }}
+              style={styles.star}
+              onPress={() => handleRatingPress(i + 1)}
+              activeOpacity={0.7}>
+              <MaterialCommunityIcons name={i < rating ? 'star' : 'star-outline'} size={48} color={i < rating ? valley.achiote : '#7F938A'} />
+            </TouchableOpacity>
+          ))}
         </View>
+        <Text style={styles.label}>{rating > 0 ? LABELS[rating - 1] : 'Toca una estrella'}</Text>
 
-        {/* Rating Selection */}
-        <View style={styles.ratingCard}>
-          <Text style={styles.sectionTitle}>¿Cómo calificarías este viaje?</Text>
-          <View style={styles.starsContainer}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <TouchableOpacity
-                key={star}
-                accessibilityRole="button" accessibilityLabel={`${star} ${star === 1 ? 'estrella' : 'estrellas'}`} style={styles.starButton}
-                onPress={() => handleRatingPress(star)}
-                activeOpacity={0.7}
-              >
-                <MaterialCommunityIcons
-                  name={star <= rating ? 'star' : 'star-outline'}
-                  size={48}
-                  color={star <= rating ? '#FFD700' : '#CCC'}
-                />
-              </TouchableOpacity>
-            ))}
-          </View>
-          {rating > 0 && (
-            <Text style={styles.ratingLabel}>
-              {rating === 1
-                ? 'Muy malo'
-                : rating === 2
-                  ? 'Malo'
-                  : rating === 3
-                    ? 'Regular'
-                    : rating === 4
-                      ? 'Bueno'
-                      : 'Excelente'}
-            </Text>
-          )}
-        </View>
+        <Text style={styles.title}>Cuéntalo, si quieres</Text>
+        <TextField
+          value={comment}
+          onChangeText={setComment}
+          placeholder="Qué tal manejó, si fue puntual..."
+          multiline
+          maxLength={300}
+        />
 
-        {/* Comment Section */}
-        <View style={styles.commentCard}>
-          <Text style={styles.sectionTitle}>Comentario (Opcional)</Text>
-          <Text style={styles.commentHint}>
-            Comparte tu experiencia con otros pasajeros
-          </Text>
-          <View style={styles.commentInputContainer}>
-            <TextInput
-              style={styles.commentInput}
-              value={comment}
-              onChangeText={setComment}
-              placeholder="Escribe tu comentario aquí..."
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={300}
-              textAlignVertical="top"
-            />
-          </View>
-        </View>
-
-        <Button
-          mode="contained"
-          onPress={handleSubmit}
-          loading={submitting}
-          disabled={submitting || rating === 0}
-          style={styles.submitButton}
-        >
-          Enviar Calificación
-        </Button>
+        <Button label="Enviar calificación" onPress={handleSubmit} loading={submitting} disabled={rating === 0} style={styles.submit} />
       </ScrollView>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F5F5',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    fontSize: 16,
-    color: colors.black,
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  errorText: {
-    fontSize: 16,
-    color: colors.black,
-    marginBottom: 16,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  driverCard: {
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  driverHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  driverInfo: {
-    marginLeft: 16,
-    flex: 1,
-  },
-  driverName: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: colors.black,
-  },
-  driverCareer: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 4,
-  },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  ratingText: {
-    fontSize: 14,
-    color: '#666',
-    marginLeft: 4,
-  },
-  tripCard: {
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.black,
-    marginBottom: 16,
-  },
-  tripInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  tripText: {
-    fontSize: 16,
-    color: colors.black,
-    marginLeft: 12,
-  },
-  ratingCard: {
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: 24,
-    marginBottom: 16,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  starsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginVertical: 24,
-    gap: 8,
-  },
-  starButton: {
-    padding: 4,
-  },
-  ratingLabel: {
-    fontSize: 18,
-    fontWeight: '500',
-    color: colors.black,
-    marginTop: 8,
-  },
-  commentCard: {
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  commentHint: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 12,
-  },
-  commentInputContainer: {
-    minHeight: 100,
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
-    borderRadius: 8,
-    padding: 12,
-  },
-  commentInput: {
-    fontSize: 16,
-    color: colors.black,
-    minHeight: 80,
-  },
-  submitButton: {
-    marginTop: 8,
-    paddingVertical: 8,
-    backgroundColor: colors.primary,
-  },
+  container: { flex: 1, backgroundColor: valley.papel },
+  loading: { paddingVertical: 60 },
+  scrollContent: { padding: 20, paddingTop: 8, paddingBottom: 48 },
+  driver: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, backgroundColor: '#FFFFFF', borderRadius: 6, borderTopRightRadius: 40 },
+  driverInfo: { flex: 1, gap: 2 },
+  driverName: { fontSize: 21, lineHeight: 24, fontWeight: '800', color: valley.tinta },
+  driverText: { fontSize: 14, lineHeight: 19, color: '#4C5A53' },
+  title: { fontSize: 26, fontWeight: '800', color: valley.tinta, letterSpacing: -0.3, marginTop: 30, marginBottom: 12 },
+  stars: { flexDirection: 'row', justifyContent: 'space-between' },
+  star: { minWidth: 48, minHeight: 48 },
+  label: { fontSize: 16, fontWeight: '700', color: valley.selva, marginTop: 8 },
+  submit: { marginTop: 24 },
 });
-

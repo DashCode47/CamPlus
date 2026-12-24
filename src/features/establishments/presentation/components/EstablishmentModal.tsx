@@ -1,19 +1,13 @@
 import React from 'react';
-import {
-  View,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  Image,
-  Linking,
-  Pressable,
-} from 'react-native';
+import { Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Svg, Path } from 'react-native-svg';
 import { Establishment } from '../../domain/entities/establishment.entity';
 import { Text } from '../../../../components/ui/Text';
-import { colors } from '../../../../config/colors';
+import { valley } from '../../../../config/colors';
+import { toEcuadorInternational } from '../../../../core/utils/monetization';
+import { promotionLook, signFor } from '../../utils/benefit-look';
 
 interface EstablishmentModalProps {
     visible: boolean;
@@ -21,7 +15,7 @@ interface EstablishmentModalProps {
     establishment: Establishment;
 }
 
-const TikTokIcon = ({ size = 24, color = "#000" }: { size?: number, color?: string }) => (
+const TikTokIcon = ({ size, color }: { size: number; color: string }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
         <Path
             d="M19.589 6.686a4.793 4.793 0 0 1-3.288-1.442 4.832 4.832 0 0 1-1.301-3.244h-3.049v13.791a2.894 2.894 0 1 1-3.111-2.873c.129-.001.258.006.386.021v-3.16a5.952 5.952 0 1 0 4.167 4.195l.001-8.156A7.835 7.835 0 0 0 19.589 9.3V6.686z"
@@ -30,325 +24,129 @@ const TikTokIcon = ({ size = 24, color = "#000" }: { size?: number, color?: stri
     </Svg>
 );
 
-const EstablishmentModal: React.FC<EstablishmentModalProps> = ({
-    visible,
-    onClose,
-    establishment,
-}) => {
+/** "@name", with the spaces and line breaks some rows carry, as it goes in a link. */
+const handle = (value: string) => value.trim().replace(/^@/, '');
+
+const open = (url: string) =>
+    Linking.openURL(url).catch(() => Alert.alert('No se pudo abrir', url));
+
+/** A business up close: its sign, its window and how to reach it. */
+const EstablishmentModal: React.FC<EstablishmentModalProps> = ({ visible, onClose, establishment }) => {
     const insets = useSafeAreaInsets();
 
-    if (!establishment) return null;
+    if (!establishment) {return null;}
 
-    const getCategory = () => {
-        if (establishment.promotions && establishment.promotions.length > 0) {
-            const category = establishment.promotions[0].category;
-            const categoryMap: { [key: string]: string } = {
-                'FOOD': 'Comida',
-                'DRINKS': 'Bebidas',
-                'EVENTS': 'Eventos',
-                'PARTIES': 'Fiestas',
-                'OTHER': 'Otros',
-            };
-            return categoryMap[category] || category;
-        }
-        return null;
-    };
-
-    const handleWhatsAppPress = () => {
-        if (establishment.phone) {
-            const digits = establishment.phone.replace(/\D/g, '');
-            const international = digits.startsWith('0') ? '593' + digits.slice(1) : digits;
-            Linking.openURL(`https://wa.me/${international}`);
-        }
-    };
-
-    const handleWebsitePress = () => {
-        if (establishment.website) {
-            Linking.openURL(establishment.website);
-        }
-    };
-
-    const handleInstagramPress = () => {
-        if (establishment.instagram) {
-            const username = establishment.instagram.replace('@', '');
-            Linking.openURL(`https://instagram.com/${username}`);
-        }
-    };
-
-    const handleTikTokPress = () => {
-        if (establishment.tiktok) {
-            const username = establishment.tiktok.replace('@', '');
-            Linking.openURL(`https://www.tiktok.com/@${username}`);
-        }
-    };
-
-    const category = getCategory();
+    const sign = signFor(establishment.id);
+    const category = establishment.promotions?.[0]?.category;
+    const { phone, instagram, website, tiktok } = establishment;
+    const links = [
+        phone?.trim() && { label: 'WhatsApp', icon: 'whatsapp', url: `https://wa.me/${toEcuadorInternational(phone)}` },
+        instagram?.trim() && { label: 'Instagram', icon: 'instagram', url: `https://instagram.com/${handle(instagram)}` },
+        website?.trim() && { label: 'Web', icon: 'web', url: website.trim() },
+        tiktok?.trim() && { label: 'TikTok', icon: 'tiktok', url: `https://www.tiktok.com/@${handle(tiktok)}` },
+    ].filter((l): l is { label: string; icon: string; url: string } => !!l);
 
     return (
-        <Modal
-            visible={visible}
-            transparent
-            animationType="slide"
-            onRequestClose={onClose}>
-            <Pressable style={styles.overlay} onPress={onClose} accessible={false}>
-                <Pressable
-                    accessible={false}
-                    style={[styles.modalContainer, { paddingBottom: insets.bottom + 32 }]}
-                    onPress={(e) => e.stopPropagation()}>
-                    <View style={styles.dragHandleContainer}>
-                        <View style={styles.dragHandle} />
-                    </View>
-
-                    <View style={styles.content}>
-                        <View style={styles.header}>
-                            <View style={styles.avatarContainer}>
-                                <View style={styles.avatar}>
-                                    {establishment.imageUrl ? (
-                                        <Image
-                                            source={{ uri: establishment.imageUrl }}
-                                            style={styles.avatarImage}
-                                            resizeMode="cover"
-                                        />
-                                    ) : (
-                                        <MaterialCommunityIcons name="store" size={40} color={colors.textMuted} />
-                                    )}
-                                </View>
-                            </View>
-
-                            <View style={styles.storeInfo}>
-                                {category && (
-                                    <View style={styles.categoryContainer}>
-                                        <View style={styles.categoryChip}>
-                                            <Text style={styles.categoryText}>{category}</Text>
-                                        </View>
-                                    </View>
-                                )}
-
-                                <Text style={styles.storeName} numberOfLines={2}>
-                                    {establishment.name}
+        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+            <View style={styles.overlay}>
+                <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar" />
+                <View style={styles.sheet}>
+                    <View style={[styles.sign, { backgroundColor: sign.color }]}>
+                        <View style={styles.signText}>
+                            {category || establishment.isFeatured ? (
+                                <Text style={[styles.category, { color: sign.ink }]}>
+                                    {[establishment.isFeatured && 'Destacado', category && promotionLook(category).label].filter(Boolean).join(', ')}
                                 </Text>
-
-                                {establishment.address && (
-                                    <Text style={styles.storeSubtitle} numberOfLines={1}>
-                                        {establishment.address}
-                                    </Text>
-                                )}
-                            </View>
+                            ) : null}
+                            <Text style={[styles.name, { color: sign.ink }]} numberOfLines={3} accessibilityRole="header">
+                                {establishment.name}
+                            </Text>
                         </View>
-
-                        {establishment.description && (
-                            <View style={styles.descriptionContainer}>
-                                <Text style={styles.description}>
-                                    {establishment.description}
-                                </Text>
-                            </View>
-                        )}
-
-                        {(establishment.instagram || establishment.phone || establishment.website || establishment.tiktok) && (
-                            <View style={styles.socialRow}>
-                                {establishment.instagram && (
-                                    <TouchableOpacity
-                                        style={styles.socialButton}
-                                        onPress={handleInstagramPress}
-                                        activeOpacity={0.7}>
-                                        <View style={[styles.socialIconContainer, styles.instagramBg]}>
-                                            <MaterialCommunityIcons name="instagram" size={28} color="#E1306C" />
-                                        </View>
-                                        <Text style={styles.socialLabel}>Instagram</Text>
-                                    </TouchableOpacity>
-                                )}
-
-                                {establishment.phone && (
-                                    <TouchableOpacity
-                                        style={styles.socialButton}
-                                        onPress={handleWhatsAppPress}
-                                        activeOpacity={0.7}>
-                                        <View style={[styles.socialIconContainer, styles.whatsappBg]}>
-                                            <MaterialCommunityIcons name="whatsapp" size={28} color="#25D366" />
-                                        </View>
-                                        <Text style={styles.socialLabel}>WhatsApp</Text>
-                                    </TouchableOpacity>
-                                )}
-
-                                {establishment.website && (
-                                    <TouchableOpacity
-                                        style={styles.socialButton}
-                                        onPress={handleWebsitePress}
-                                        activeOpacity={0.7}>
-                                        <View style={[styles.socialIconContainer, styles.websiteBg]}>
-                                            <MaterialCommunityIcons name="web" size={28} color="#3B82F6" />
-                                        </View>
-                                        <Text style={styles.socialLabel}>Web</Text>
-                                    </TouchableOpacity>
-                                )}
-
-                                {establishment.tiktok && (
-                                    <TouchableOpacity
-                                        style={styles.socialButton}
-                                        onPress={handleTikTokPress}
-                                        activeOpacity={0.7}>
-                                        <View style={[styles.socialIconContainer, styles.tiktokBg]}>
-                                            <TikTokIcon size={24} color="#000000" />
-                                        </View>
-                                        <Text style={styles.socialLabel}>TikTok</Text>
-                                    </TouchableOpacity>
-                                )}
-                            </View>
-                        )}
-
+                        <TouchableOpacity style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar">
+                            <MaterialCommunityIcons name="close" size={22} color="#FFFFFF" />
+                        </TouchableOpacity>
                     </View>
-                </Pressable>
-            </Pressable>
+                    <ScrollView bounces={false} contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}>
+                        {establishment.imageUrl ? (
+                            <Image source={{ uri: establishment.imageUrl }} style={styles.window} resizeMode="cover" />
+                        ) : null}
+                        <View style={styles.content}>
+                            {establishment.address?.trim() ? (
+                                <Text style={styles.address}>{establishment.address.trim()}</Text>
+                            ) : null}
+                            {establishment.description?.trim() ? (
+                                <Text style={styles.description}>{establishment.description.trim()}</Text>
+                            ) : null}
+                            {links.length > 0 ? (
+                                <View style={styles.links}>
+                                    {links.map(link => (
+                                        <TouchableOpacity
+                                            key={link.label}
+                                            style={styles.link}
+                                            onPress={() => open(link.url)}
+                                            activeOpacity={0.8}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={link.label}>
+                                            {link.icon === 'tiktok' ? (
+                                                <TikTokIcon size={24} color="#FFFFFF" />
+                                            ) : (
+                                                <MaterialCommunityIcons name={link.icon} size={26} color="#FFFFFF" />
+                                            )}
+                                            <Text style={styles.linkText} numberOfLines={1}>{link.label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            ) : null}
+                        </View>
+                    </ScrollView>
+                </View>
+            </View>
         </Modal>
     );
 };
 
 const styles = StyleSheet.create({
-    overlay: {
-        flex: 1,
-        backgroundColor: 'rgba(20, 20, 20, 0.6)',
-        justifyContent: 'flex-end',
-    },
-    modalContainer: {
-        backgroundColor: '#FFFFFF',
-        borderTopLeftRadius: 48,
-        borderTopRightRadius: 48,
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(4, 19, 12, 0.6)' },
+    backdrop: { ...StyleSheet.absoluteFillObject },
+    sheet: {
         maxHeight: '85%',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 40,
-        elevation: 10,
-    },
-    dragHandleContainer: {
-        width: '100%',
-        alignItems: 'center',
-        paddingTop: 16,
-        paddingBottom: 8,
-    },
-    dragHandle: {
-        width: 48,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: '#D1D5DB',
-    },
-    content: {
-        paddingHorizontal: 24,
-        paddingBottom: 32,
-        paddingTop: 8,
-        gap: 24,
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 16,
-    },
-    avatarContainer: {
-        position: 'relative',
-        flexShrink: 0,
-    },
-    avatar: {
-        width: 80,
-        height: 80,
-        borderRadius: 32,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
         backgroundColor: '#FFFFFF',
-        justifyContent: 'center',
-        alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        borderTopLeftRadius: 6,
+        borderTopRightRadius: 56,
+        overflow: 'hidden',
     },
-    avatarImage: {
-        width: '100%',
-        height: '100%',
-    },
-    storeInfo: {
-        flex: 1,
-        paddingTop: 4,
-    },
-    categoryContainer: {
-        marginBottom: 4,
-    },
-    categoryChip: {
-        backgroundColor: 'rgba(46, 238, 130, 0.2)',
-        paddingHorizontal: 10,
-        paddingVertical: 2,
+    sign: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: 24, paddingBottom: 20, paddingLeft: 22, paddingRight: 24 },
+    signText: { flex: 1, gap: 4 },
+    category: { fontSize: 14, fontWeight: '700' },
+    name: { fontSize: 32, lineHeight: 33, fontWeight: '800', letterSpacing: -0.5 },
+    close: {
+        width: 44,
+        height: 44,
         borderRadius: 6,
-        alignSelf: 'flex-start',
+        borderTopRightRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: valley.tinta,
     },
-    categoryText: {
-        color: '#104e33',
-        fontSize: 12,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-        letterSpacing: 1,
-    },
-    storeName: {
-        fontSize: 24,
-        fontWeight: '800',
-        color: '#111814',
-        lineHeight: 30,
-    },
-    storeSubtitle: {
-        fontSize: 14,
-        fontWeight: '500',
-        color: '#6B7280',
-        marginTop: 2,
-    },
-    descriptionContainer: {
-        backgroundColor: '#F6F8F7',
-        padding: 16,
-        borderRadius: 12,
-    },
-    description: {
-        fontSize: 15,
-        fontWeight: '500',
-        color: '#111814',
-        lineHeight: 24,
-    },
-    socialRow: {
+    window: { width: '100%', height: 200 },
+    content: { padding: 22, gap: 12 },
+    address: { fontSize: 16, fontWeight: '700', color: valley.selva },
+    description: { fontSize: 16, lineHeight: 24, color: '#33413A' },
+    links: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+    link: {
+        flexGrow: 1,
+        flexBasis: '45%',
+        minHeight: 52,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-    },
-    socialButton: {
-        flex: 1,
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 8,
-        padding: 12,
-        borderRadius: 12,
-    },
-    socialIconContainer: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
         justifyContent: 'center',
-        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderTopRightRadius: 24,
+        backgroundColor: valley.selva,
     },
-    instagramBg: {
-        backgroundColor: 'rgba(225, 48, 108, 0.1)',
-    },
-    whatsappBg: {
-        backgroundColor: 'rgba(37, 211, 102, 0.1)',
-    },
-    websiteBg: {
-        backgroundColor: 'rgba(59, 130, 246, 0.1)',
-    },
-    tiktokBg: {
-        backgroundColor: 'rgba(0, 0, 0, 0.05)',
-    },
-    socialLabel: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#6B7280',
-    },
+    linkText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
 });
 
 export default EstablishmentModal;

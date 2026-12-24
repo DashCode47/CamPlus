@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RideStackParamList } from './types';
+import { valley } from '../config/colors';
 import { RidesScreen } from '../features/trips/presentation/screens/RidesScreen';
 import { TripDetailScreen } from '../features/trips/presentation/screens/TripDetailScreen';
 import { CreateTripScreen } from '../features/trips/presentation/screens/CreateTripScreen';
@@ -17,7 +18,7 @@ export const RideStack = () => {
       screenOptions={{
         headerShown: false,
         // Each screen handles its own top safe area (see ScreenHeader).
-        contentStyle: { backgroundColor: '#F6F8F7' },
+        contentStyle: { backgroundColor: valley.papel },
       }}
     >
       <Stack.Screen name="RidesList" component={RidesScreen} />

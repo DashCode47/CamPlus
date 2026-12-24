@@ -69,4 +69,6 @@ export interface Trip {
   requests?: TripRequest[];
   ratings?: Rating[];
   userRole?: 'driver' | 'passenger';
+  /** Only in the student's own list, which does not carry the ratings. */
+  ratedByMe?: boolean;
 }

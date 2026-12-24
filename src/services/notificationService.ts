@@ -19,7 +19,7 @@ const stringData = (data?: Record<string, unknown>): Record<string, string> | un
 export type PushEvent =
   | { type: 'plan_joined' | 'plan_request'; planId: string }
   | { type: 'plan_accepted' | 'plan_rejected' | 'plan_removed'; planId: string; userId: string }
-  | { type: 'trip_request'; tripId: string }
+  | { type: 'trip_request' | 'trip_cancelled'; tripId: string }
   | { type: 'trip_accepted' | 'trip_rejected'; tripId: string; userId: string }
   | { type: 'confession_reported' };
 

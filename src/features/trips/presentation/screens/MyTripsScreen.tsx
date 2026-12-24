@@ -1,408 +1,175 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  RefreshControl,
-  ActivityIndicator,
-  TouchableOpacity,
-} from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useCallback, useRef } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { Trip, TripType } from '../../domain/entities/trip.entity';
-import { TripRepositoryImpl } from '../../data/repositories/trip.repository.impl';
-import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
-import {
-  Ride,
-  TripSectionHeader,
-  MyTripItem
-} from '../components';
-import { colors } from '../../../../config/colors';
-import { LoadError } from '../../../../components/LoadError';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { valley } from '../../../../config/colors';
 import { RideStackParamList } from '../../../../navigation/types';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
-import { ErrorModal } from '../../../../components/modals/ErrorModal';
+import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
+import { LoadError } from '../../../../components/LoadError';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { SegmentedControl } from '../../../../components/SegmentedControl';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 import { Text } from '../../../../components/ui/Text';
+import { Trip, TripType } from '../../domain/entities/trip.entity';
+import { TripRepositoryImpl } from '../../data/repositories/trip.repository.impl';
+import { hasLeft, ratingState, requestsWith } from '../../utils/trip-format';
+import { TripCard } from '../components/TripCard';
 
 type MyTripsScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'MyTrips'>;
 
 const repository = new TripRepositoryImpl();
+const PAGE = 20;
+
+const EMPTY: Record<TripType, { title: string; text: string }> = {
+  created: { title: 'Aún no has creado ningún viaje', text: 'Publica uno desde Viajes, en Ofrezco viaje.' },
+  joined: { title: 'Aún no te has unido a ningún viaje', text: 'Cuando reserves un puesto, lo verás aquí.' },
+  all: { title: 'No tienes viajes todavía', text: 'Aquí quedan los que publicas y los que reservas.' },
+};
 
 export const MyTripsScreen = () => {
   const navigation = useNavigation<MyTripsScreenNavigationProp>();
-  const { user: profile } = useAuthStore();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const profileId = useAuthStore(s => s.user?.id);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [tripType, setTripType] = useState<TripType>('created'); // Por defecto mostrar solo creados
-  const [showErrorModal, setShowErrorModal] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [tripType, setTripType] = useState<TripType>('created');
   const [loadFailed, setLoadFailed] = useState(false);
+  const latest = useRef(0);
 
   useHideNavbar(true);
 
-  useEffect(() => {
-    if (!profile) {
-      setErrorMessage('Debes iniciar sesión para ver tus viajes');
-      setShowErrorModal(true);
-      setTimeout(() => {
-        navigation.goBack();
-      }, 2000);
-    } else {
-      fetchTrips();
-    }
-  }, [profile?.id, tripType]);
-
-  const fetchTrips = async () => {
-    if (!profile?.id) return;
-
-    try {
-      setLoading(true);
-      setLoadFailed(false);
-      const result = await repository.getUserTrips(profile.id, {
-        type: tripType,
-      });
-      if (result.isRight()) {
-        setTrips(result.value);
-      } else {
-        setTrips([]); // the other tab's trips must not stay here
-        setLoadFailed(true);
-      }
-    } catch (error: any) {
-      console.error('Error fetching trips:', error);
-      setTrips([]);
-      setLoadFailed(true);
-    } finally {
+  const load = useCallback(async () => {
+    if (!profileId) {
       setLoading(false);
-      setRefreshing(false);
+      return;
     }
+    const request = ++latest.current;
+    setLoading(true);
+    setLoadFailed(false);
+    const result = await repository.getUserTrips(profileId, { type: tripType });
+    // A slower answer from the previous tab must not land on this one.
+    if (request !== latest.current) {return;}
+    setTrips(result.isRight() ? result.value : []);
+    setLoadFailed(result.isLeft());
+    setLoading(false);
+  }, [profileId, tripType]);
+
+  // Also on return: accepting or editing changes what the cards say.
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const changeType = (type: TripType) => {
+    if (type === tripType) {return;}
+    setTrips([]);
+    setTripType(type);
   };
 
-  const handleTripPress = (tripId: string) => {
-    navigation.navigate('TripDetail', { tripId });
-  };
-
-  const handleManageRequests = (tripId: string) => {
-    navigation.navigate('ManageTripRequests', { tripId });
-  };
-
-  const onRefresh = useCallback(() => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    fetchTrips();
-  }, [profile?.id, tripType]);
-
-  // Convert Trip to Ride format for RideCard component
-  const convertTripToRide = (trip: Trip): Ride => {
-    const departureDate = new Date(trip.departureTime);
-    const timeString = departureDate.toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    return {
-      id: trip.id,
-      driver: {
-        id: trip.driver.id,
-        name: trip.driver.name,
-        avatarUrl: trip.driver.avatarUrl || undefined,
-        role: trip.driver.averageRating
-          ? `Conductor · ${trip.driver.averageRating.toFixed(1)} ⭐`
-          : 'Estudiante',
-      },
-      route: {
-        from: trip.origin,
-        to: trip.destination,
-      },
-      schedule: {
-        departureTime: `${timeString}h`,
-      },
-      seats: {
-        available: trip.availableSeats,
-      },
-      price: {
-        type: trip.price ? 'fixed' : 'voluntary',
-        amount: trip.price || undefined,
-      },
-    };
+    await load();
+    setRefreshing(false);
   };
 
-  if (loading && trips.length === 0) {
+  const isPast = (trip: Trip) => hasLeft(trip) || trip.status === 'CANCELLED';
+  const myRequest = (trip: Trip) => trip.requests?.find(r => r.passengerId === profileId);
+
+  const statusOf = (trip: Trip): { label: string; alert?: boolean } | undefined => {
+    if (trip.status === 'CANCELLED') {return { label: 'Cancelado', alert: true };}
+    if (trip.userRole === 'driver') {
+      const pending = requestsWith(trip, 'PENDING').length;
+      if (hasLeft(trip)) {return { label: 'Ya salió' };}
+      if (pending > 0) {return { label: `${pending} ${pending === 1 ? 'solicitud' : 'solicitudes'}`, alert: true };}
+      return { label: trip.status === 'FULL' ? 'Completo' : 'Activo' };
+    }
+    const rate = ratingState(trip, profileId);
+    if (rate) {return { label: rate === 'done' ? 'Calificado' : 'Ya salió' };}
+    const status = myRequest(trip)?.status;
+    if (status === 'ACCEPTED') {return { label: 'Aceptado' };}
+    if (status === 'REJECTED') {return { label: 'Rechazado', alert: true };}
+    return { label: hasLeft(trip) ? 'Ya salió' : 'Solicitado' };
+  };
+
+  const renderTrip = (trip: Trip) => {
+    const own = trip.userRole === 'driver';
+    const past = isPast(trip);
     return (
-      <View style={styles.container}>
-        <ScreenHeader title="Mis viajes" onBack={() => navigation.goBack()} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Cargando viajes...</Text>
-        </View>
-      </View>
+      <TripCard
+        key={trip.id}
+        trip={trip}
+        width={width - PAGE * 2}
+        own={own}
+        past={past && ratingState(trip, profileId) !== 'open'}
+        status={statusOf(trip)}
+        onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
+        action={own && !past
+          ? {
+              label: 'Solicitudes',
+              primary: requestsWith(trip, 'PENDING').length > 0,
+              onPress: () => navigation.navigate('ManageTripRequests', { tripId: trip.id }),
+            }
+          : ratingState(trip, profileId) === 'open'
+            ? { label: 'Calificar', primary: true, onPress: () => navigation.navigate('RateDriver', { tripId: trip.id }) }
+            : undefined}
+      />
     );
-  }
+  };
+
+  const coming = (status: string) => trips.filter(t => !isPast(t) && myRequest(t)?.status === status);
+  const sections = tripType === 'joined'
+    ? [
+        { title: 'Reservas aceptadas', trips: coming('ACCEPTED') },
+        { title: 'Esperan respuesta', trips: coming('PENDING') },
+        { title: 'Historial', trips: [...coming('REJECTED'), ...trips.filter(t => isPast(t))] },
+      ]
+    : [
+        { title: 'Por salir', trips: trips.filter(t => !isPast(t)).reverse() },
+        { title: 'Historial', trips: trips.filter(t => isPast(t)) },
+      ];
 
   return (
     <View style={styles.container}>
       <ScreenHeader title="Mis viajes" onBack={() => navigation.goBack()} />
-
-      <View style={styles.filterContainer}>
-        <View style={styles.filterButtons}>
-          <TouchableOpacity
-            style={[styles.filterButton, tripType === 'created' && styles.filterButtonActive]}
-            onPress={() => setTripType('created')}
-            activeOpacity={0.7}>
-            <MaterialCommunityIcons
-              name="car"
-              size={20}
-              color={tripType === 'created' ? colors.white : colors.primaryDark}
-            />
-            <Text
-              style={[
-                styles.filterButtonText,
-                tripType === 'created' && styles.filterButtonTextActive,
-              ]}>
-              Creados
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterButton, tripType === 'joined' && styles.filterButtonActive]}
-            onPress={() => setTripType('joined')}
-            activeOpacity={0.7}>
-            <MaterialCommunityIcons
-              name="account-plus"
-              size={20}
-              color={tripType === 'joined' ? colors.white : colors.primaryDark}
-            />
-            <Text
-              style={[
-                styles.filterButtonText,
-                tripType === 'joined' && styles.filterButtonTextActive,
-              ]}>
-              Unidos
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterButton, tripType === 'all' && styles.filterButtonActive]}
-            onPress={() => setTripType('all')}
-            activeOpacity={0.7}>
-            <MaterialCommunityIcons
-              name="format-list-bulleted"
-              size={20}
-              color={tripType === 'all' ? colors.white : colors.primaryDark}
-            />
-            <Text
-              style={[styles.filterButtonText, tripType === 'all' && styles.filterButtonTextActive]}>
-              Todos
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {loadFailed ? (
-        <LoadError what="tus viajes" onRetry={fetchTrips} />
-      ) : trips.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <MaterialCommunityIcons name="road-variant" size={64} color="#CCC" />
-          <Text style={styles.emptyText}>No hay viajes</Text>
-          <Text style={styles.emptySubtext}>
-            {tripType === 'created'
-              ? 'Aún no has creado ningún viaje'
-              : tripType === 'joined'
-                ? 'Aún no te has unido a ningún viaje'
-                : 'No tienes viajes registrados'}
-          </Text>
-        </View>
-      ) : (
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-        >
-          {(() => {
-            if (tripType !== 'joined') {
-              return trips.map(trip => (
-                <MyTripItem
-                  key={trip.id}
-                  trip={trip}
-                  profileId={profile?.id}
-                  onPress={handleTripPress}
-                  onManageRequests={handleManageRequests}
-                  convertTripToRide={convertTripToRide}
-                />
-              ));
-            }
-
-            const now = new Date();
-            const accepted = trips.filter(t => {
-              const myReq = t.requests?.find(r => r.passengerId === profile?.id);
-              return myReq?.status === 'ACCEPTED' && new Date(t.departureTime) >= now;
-            });
-            const pending = trips.filter(t => {
-              const myReq = t.requests?.find(r => r.passengerId === profile?.id);
-              return myReq?.status === 'PENDING' && new Date(t.departureTime) >= now;
-            });
-            const rejected = trips.filter(t => {
-              const myReq = t.requests?.find(r => r.passengerId === profile?.id);
-              return myReq?.status === 'REJECTED' && new Date(t.departureTime) >= now;
-            });
-            const expired = trips.filter(t => new Date(t.departureTime) < now);
-
-            return (
-              <>
-                {accepted.length > 0 && (
-                  <>
-                    <TripSectionHeader
-                      title="Reservas Aceptadas"
-                      iconName="check-decagram"
-                      iconColor={colors.primary}
-                    />
-                    {accepted.map(trip => (
-                      <MyTripItem
-                        key={trip.id}
-                        trip={trip}
-                        profileId={profile?.id}
-                        onPress={handleTripPress}
-                        convertTripToRide={convertTripToRide}
-                      />
-                    ))}
-                  </>
-                )}
-
-                {pending.length > 0 && (
-                  <>
-                    <TripSectionHeader
-                      title="Solicitudes Pendientes"
-                      iconName="clock-outline"
-                      iconColor="#FBC02D"
-                      style={{ marginTop: accepted.length > 0 ? 32 : 16 }}
-                    />
-                    {pending.map(trip => (
-                      <MyTripItem
-                        key={trip.id}
-                        trip={trip}
-                        profileId={profile?.id}
-                        onPress={handleTripPress}
-                        convertTripToRide={convertTripToRide}
-                      />
-                    ))}
-                  </>
-                )}
-
-                {(rejected.length > 0 || expired.length > 0) && (
-                  <>
-                    <TripSectionHeader
-                      title="Historial y Otros"
-                      iconName="history"
-                      iconColor="#666"
-                      style={{ marginTop: (accepted.length > 0 || pending.length > 0) ? 32 : 16 }}
-                    />
-                    {[...rejected, ...expired].map(trip => (
-                      <MyTripItem
-                        key={trip.id}
-                        trip={trip}
-                        profileId={profile?.id}
-                        onPress={handleTripPress}
-                        convertTripToRide={convertTripToRide}
-                      />
-                    ))}
-                  </>
-                )}
-              </>
-            );
-          })()}
-        </ScrollView>
-      )}
-
-      {/* Error Modal */}
-      <ErrorModal
-        visible={showErrorModal}
-        message={errorMessage}
-        onClose={() => {
-          setShowErrorModal(false);
-          setErrorMessage('');
-        }}
+      <SegmentedControl
+        style={styles.segments}
+        value={tripType}
+        onChange={changeType}
+        segments={[
+          { key: 'created', label: 'Creados' },
+          { key: 'joined', label: 'Unidos' },
+          { key: 'all', label: 'Todos' },
+        ]}
       />
+
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={valley.selva} colors={[valley.selva]} />}>
+        {loading && trips.length === 0 ? (
+          <ActivityIndicator style={styles.loading} size="large" color={valley.selva} />
+        ) : loadFailed ? (
+          <LoadError what="tus viajes" onRetry={load} />
+        ) : trips.length === 0 ? (
+          <EmptyState icon="road-variant" {...EMPTY[tripType]} />
+        ) : (
+          sections.filter(s => s.trips.length > 0).map(section => (
+            <View key={section.title} style={styles.section}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">{section.title}</Text>
+              {section.trips.map(renderTrip)}
+            </View>
+          ))
+        )}
+      </ScrollView>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F5F5',
-    paddingBottom: 70,
-  },
-  filterContainer: {
-    padding: 16,
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
-  },
-  filterButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  filterButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: '#F5F5F5',
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
-  filterButtonActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  filterButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.primaryDark,
-  },
-  filterButtonTextActive: {
-    color: colors.white,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: colors.black,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.black,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#666',
-    textAlign: 'center',
-  },
+  container: { flex: 1, backgroundColor: valley.papel },
+  segments: { marginHorizontal: PAGE, marginTop: 4, marginBottom: 8 },
+  loading: { paddingVertical: 60 },
+  section: { paddingHorizontal: PAGE, paddingTop: 12, paddingBottom: 12, gap: 16 },
+  sectionTitle: { fontSize: 26, fontWeight: '800', color: valley.tinta, letterSpacing: -0.3, marginBottom: -4 },
 });
-

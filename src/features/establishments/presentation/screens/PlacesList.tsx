@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { View, StyleSheet, FlatList, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../../../config/colors';
+import { valley } from '../../../../config/colors';
+import { globalStyles } from '../../../../config/globalStyles';
 import { LoadError } from '../../../../components/LoadError';
-import { EstablishmentListItem } from '../components/EstablishmentListItem';
+import { StoreFront } from '../components/StoreFront';
+import { toBlocks } from '../../utils/benefit-look';
 import useHome from '../../../home/presentation/hooks/useHome';
 import { useEstablishmentStore } from '../store/establishment.store';
 import { Establishment } from '../../domain/entities/establishment.entity';
 import EstablishmentModal from '../components/EstablishmentModal';
-import { Text } from '../../../../components/ui/Text';
+import { EmptyState } from '../../../../components/ui/EmptyState';
+
+const PAGE = 20;
+const GAP = 12;
 
 interface PlacesListProps {
     /** Text from the screen's search box: matches the business name. */
@@ -19,12 +23,13 @@ interface PlacesListProps {
 }
 
 /**
- * The "Lugares" view of the Negocios tab (see BusinessesScreen): every business, featured first.
+ * The "Lugares" view of the Beneficios tab (see BusinessesScreen): the street of shops, featured first.
  * The old category chips (Cafeterías, Bibliotecas…) were dropped: businesses have no category
  * in the database yet, so they filtered nothing.
  */
 export const PlacesList: React.FC<PlacesListProps> = ({ query = '', onCount }) => {
     const insets = useSafeAreaInsets();
+    const { width } = useWindowDimensions();
     const { establishments, fetchEstablishments, establishmentsLoading } = useHome();
     const loadError = useEstablishmentStore(state => state.error);
     const [selected, setSelected] = useState<Establishment | null>(null);
@@ -45,38 +50,45 @@ export const PlacesList: React.FC<PlacesListProps> = ({ query = '', onCount }) =
         return q ? establishments.filter(e => e.name.toLowerCase().includes(q)) : establishments;
     }, [establishments, query]);
 
+    const blocks = useMemo(() => toBlocks(filtered), [filtered]);
+    const full = width - PAGE * 2;
+
+    const empty = establishmentsLoading && establishments.length === 0 ? (
+        <ActivityIndicator style={styles.loading} size="large" color={valley.selva} />
+    ) : loadError && establishments.length === 0 ? (
+        <LoadError what="los lugares" onRetry={() => fetchEstablishments({ limit: 100 })} />
+    ) : (
+        <EmptyState
+            icon="store-search-outline"
+            title={query.trim() ? 'Ningún lugar coincide' : 'No hay lugares todavía'}
+        />
+    );
+
     return (
         <View style={styles.container}>
-            <ScrollView
-                contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled">
-                {establishmentsLoading && establishments.length === 0 ? (
-                    <View style={styles.center}>
-                        <ActivityIndicator size="large" color={colors.primary} />
+            <FlatList
+                data={blocks}
+                keyExtractor={block => block[0].id}
+                renderItem={({ item: block }) => (
+                    <View style={styles.block}>
+                        {block.map(place => (
+                            <StoreFront
+                                key={place.id}
+                                place={place}
+                                width={place.isFeatured ? full : (full - GAP) / 2}
+                                onPress={() => {
+                                    setSelected(place);
+                                    setModalOpen(true);
+                                }}
+                            />
+                        ))}
                     </View>
-                ) : loadError && establishments.length === 0 ? (
-                    <LoadError what="los lugares" onRetry={() => fetchEstablishments({ limit: 100 })} />
-                ) : filtered.length === 0 ? (
-                    <View style={styles.center}>
-                        <MaterialCommunityIcons name="store-search-outline" size={48} color="#ccc" />
-                        <Text style={styles.emptyText}>
-                            {query.trim() ? 'Ningún lugar coincide' : 'No hay lugares todavía'}
-                        </Text>
-                    </View>
-                ) : (
-                    filtered.map(establishment => (
-                        <EstablishmentListItem
-                            key={establishment.id}
-                            establishment={establishment}
-                            onPress={() => {
-                                setSelected(establishment);
-                                setModalOpen(true);
-                            }}
-                        />
-                    ))
                 )}
-            </ScrollView>
+                ListEmptyComponent={empty}
+                contentContainerStyle={[styles.street, { paddingBottom: globalStyles.getBottomSafeArea(insets) + 20 }]}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+            />
 
             {selected && (
                 <EstablishmentModal
@@ -91,7 +103,7 @@ export const PlacesList: React.FC<PlacesListProps> = ({ query = '', onCount }) =
 
 const styles = StyleSheet.create({
     container: { flex: 1 },
-    scrollContent: { padding: 20, gap: 24 },
-    center: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-    emptyText: { marginTop: 16, fontSize: 16, color: colors.textMuted },
+    street: { paddingHorizontal: PAGE, paddingTop: 12, gap: GAP },
+    block: { flexDirection: 'row', gap: GAP },
+    loading: { paddingVertical: 60 },
 });

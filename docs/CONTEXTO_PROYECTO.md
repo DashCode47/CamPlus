@@ -177,7 +177,7 @@ Aparecieron al preparar este documento y están confirmados en el código. Son e
 - **Solicitudes de viaje:** "Compartir viaje".
 
 ### Funciones incompletas o sin acceso
-- **Calificar conductor** existe, pero ninguna pantalla lleva a ella.
+- **Calificar conductor** existe, pero ninguna pantalla lleva a ella. ✅ *Corregido el 24 dic 2026.*
 - **Entradas de eventos:** el enlace de compra se guarda en la base, pero ninguna pantalla lo muestra.
 - **Publicaciones y eventos propios:** la app no ofrece editarlos ni borrarlos.
 - **Reportar** solo existe en Confesiones; no en productos, planes, viajes ni usuarios.

@@ -1,115 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Dimensions,
-  Image,
-  ActivityIndicator,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BenefitsStackParamList } from '../../../../navigation/types';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { valley } from '../../../../config/colors';
+import { globalStyles } from '../../../../config/globalStyles';
 import { LoadError } from '../../../../components/LoadError';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Promotion, Establishment, isPromotionAvailable } from '../../domain/entities/establishment.entity';
 import { BENEFIT_DETAILS } from '../../../../config/constants';
 import { useEstablishmentStore } from '../store/establishment.store';
-import { Text } from '../../../../components/ui/Text';
 import { Chip } from '../../../../components/ui/Chip';
 import { EmptyState } from '../../../../components/ui/EmptyState';
+import { DiscountTicket } from '../components/DiscountTicket';
+import { BENEFIT_FILTERS } from '../../utils/benefit-look';
 
 type BenefitsScreenNavigationProp = NativeStackNavigationProp<BenefitsStackParamList>;
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-const ASPECT_RATIOS = [1.25, 1, 0.75, 0.8, 1] as const;
-
-interface MasonryBenefitCardProps {
-    promotion: Promotion;
-    establishment: Establishment;
-    aspectRatio: number;
-    badgeRotation?: number;
-    onPress: () => void;
-}
-
-const MasonryBenefitCard: React.FC<MasonryBenefitCardProps> = ({
-    promotion,
-    establishment,
-    aspectRatio,
-    badgeRotation = 0,
-    onPress,
-}) => {
-    const cardWidth = (SCREEN_WIDTH - 48) / 2;
-    const imageHeight = cardWidth * aspectRatio;
-
-    const getDiscountLabel = () => {
-        if (promotion?.discount !== undefined && promotion?.discount !== null && promotion.discount > 0) {
-            return `${promotion.discount}% OFF`;
-        }
-        if (promotion?.title?.includes('2x1')) return '2x1';
-        return null;
-    };
-
-    return (
-        <TouchableOpacity
-            style={[styles.masonryCard, { width: cardWidth }]}
-            onPress={onPress}
-            activeOpacity={0.9}
-        >
-            <View style={[styles.masonryImageContainer, { height: imageHeight }]}>
-                {establishment.imageUrl ? (
-                    <Image
-                        source={{ uri: establishment.imageUrl }}
-                        style={styles.masonryImage}
-                        resizeMode="cover"
-                    />
-                ) : (
-                    <View style={styles.masonryImagePlaceholder}>
-                        <MaterialCommunityIcons name="store" size={48} color="#ccc" />
-                    </View>
-                )}
-
-                {getDiscountLabel() && (
-                    <View
-                        style={[
-                            styles.masonryBadge,
-                            { transform: [{ rotate: `${badgeRotation}deg` }] },
-                        ]}
-                    >
-                        <Text style={styles.masonryBadgeText}>{getDiscountLabel()}</Text>
-                    </View>
-                )}
-
-                <View style={styles.masonryGradient} />
-            </View>
-
-            <View style={styles.masonryContent}>
-                <Text style={styles.masonryTitle} numberOfLines={1}>
-                    {establishment.name}
-                </Text>
-                <Text style={styles.masonrySubtitle} numberOfLines={1}>
-                    {promotion.title || 'Promoción especial'}
-                </Text>
-
-                <View style={styles.masonryFooter}>
-                    {establishment.address ? (
-                        <View style={styles.masonryDistance}>
-                            <MaterialCommunityIcons name="map-marker" size={14} color={colors.textMuted} />
-                            <Text style={styles.masonryDistanceText} numberOfLines={1}>{establishment.address}</Text>
-                        </View>
-                    ) : <View />}
-                    <View style={styles.masonryActionButton}>
-                        <MaterialCommunityIcons name="arrow-right" size={18} color={colors.white} />
-                    </View>
-                </View>
-            </View>
-        </TouchableOpacity>
-    );
-};
+/** The section's color: the tickets show it through their notches. */
+export const BENEFITS_BACKGROUND = valley.achiote;
 
 interface BenefitsListProps {
     /** Text from the screen's search box: matches the business name or the promotion title. */
@@ -118,19 +27,17 @@ interface BenefitsListProps {
     onCount?: (count: number) => void;
 }
 
-/** The "Beneficios" view of the Negocios tab (see BusinessesScreen). */
+/** The "Descuentos" view of the Beneficios tab (see BusinessesScreen): a ticket per promotion. */
 export const BenefitsList: React.FC<BenefitsListProps> = ({ query = '', onCount }) => {
     const insets = useSafeAreaInsets();
     const navigation = useNavigation<BenefitsScreenNavigationProp>();
-    const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
+    const [selectedCategory, setSelectedCategory] = useState(BENEFIT_FILTERS[0]);
 
     const getEstablishmentsWithPromotions = useEstablishmentStore(state => state.getEstablishmentsWithPromotions);
     // Own list, not the store's shared page of the 10 newest businesses: businesses with
     // promotions can be older and would never show up there.
     const [establishments, setEstablishments] = useState<Establishment[]>([]);
     const [loading, setLoading] = useState(true);
-
-    const categories = ['Todos', 'Comida', 'Bebidas', 'Entretenimiento', 'Otros'];
 
     const [failed, setFailed] = useState(false);
     const mounted = useRef(true);
@@ -161,19 +68,11 @@ export const BenefitsList: React.FC<BenefitsListProps> = ({ query = '', onCount 
             });
         });
 
-        const categoryMap: { [key: string]: string } = {
-            'Todos': 'ALL',
-            'Comida': 'FOOD',
-            'Bebidas': 'DRINKS',
-            'Entretenimiento': 'EVENTS',
-            'Otros': 'OTHER',
-        };
-
-        const categoryFilter = categoryMap[selectedCategory] || 'ALL';
+        const { categories } = selectedCategory;
         const q = query.trim().toLowerCase();
 
         return allPromotionsData.filter(item =>
-            (categoryFilter === 'ALL' || item.promotion.category === categoryFilter) &&
+            (!categories || categories.includes(item.promotion.category)) &&
             (!q ||
                 item.establishment.name.toLowerCase().includes(q) ||
                 (item.promotion.title || '').toLowerCase().includes(q)),
@@ -188,221 +87,62 @@ export const BenefitsList: React.FC<BenefitsListProps> = ({ query = '', onCount 
         if (!loading && !failed) {onCount?.(totalBenefits);}
     }, [loading, failed, totalBenefits, onCount]);
 
-    return (
-        <View style={styles.container}>
-            <ScrollView
-                style={styles.scrollView}
-                contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled">
+    const filtering = !!query.trim() || selectedCategory !== BENEFIT_FILTERS[0];
 
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.categorySlider}>
-                    {categories.map((category) => (
-                        <Chip
-                            key={category}
-                            label={category}
-                            selected={selectedCategory === category}
-                            onPress={() => setSelectedCategory(category)}
+    return (
+        <ScrollView
+            contentContainerStyle={{ paddingBottom: globalStyles.getBottomSafeArea(insets) + 20 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled">
+            <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filters}>
+                {BENEFIT_FILTERS.map(filter => (
+                    <Chip
+                        key={filter.label}
+                        label={filter.label}
+                        selected={selectedCategory === filter}
+                        onPress={() => setSelectedCategory(filter)}
+                        color={filter.color}
+                        ink={filter.ink}
+                    />
+                ))}
+            </ScrollView>
+
+            {loading ? (
+                <ActivityIndicator style={styles.loading} size="large" color={valley.tinta} />
+            ) : promotionsWithEstablishments.length > 0 ? (
+                <View style={styles.tickets}>
+                    {promotionsWithEstablishments.map(({ promotion, establishment }) => (
+                        <DiscountTicket
+                            key={`${establishment.id}-${promotion.id}`}
+                            promotion={promotion}
+                            establishment={establishment}
+                            background={BENEFITS_BACKGROUND}
+                            onPress={() => navigation.navigate(BENEFIT_DETAILS, { data: { promotion, establishment } })}
                         />
                     ))}
-                </ScrollView>
-
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Todos los beneficios</Text>
-                    {loading ? (
-                        <View style={styles.loadingContainer}>
-                            <ActivityIndicator size="large" color={colors.primary} />
-                        </View>
-                    ) : promotionsWithEstablishments && promotionsWithEstablishments.length > 0 ? (
-                        <View style={styles.masonryContainer}>
-                            <View style={styles.masonryColumn}>
-                                {promotionsWithEstablishments
-                                    .filter((_, index) => index % 2 === 0)
-                                    .map((item, index) => (
-                                        <MasonryBenefitCard
-                                            key={`${item.establishment.id}-${item.promotion.id}`}
-                                            promotion={item.promotion}
-                                            establishment={item.establishment}
-                                            aspectRatio={ASPECT_RATIOS[index % ASPECT_RATIOS.length]}
-                                            badgeRotation={index % 2 === 0 ? 3 : -2}
-                                            onPress={() =>
-                                                navigation.navigate(BENEFIT_DETAILS, {
-                                                    data: { promotion: item.promotion, establishment: item.establishment },
-                                                })
-                                            }
-                                        />
-                                    ))}
-                            </View>
-                            <View style={styles.masonryColumn}>
-                                {promotionsWithEstablishments
-                                    .filter((_, index) => index % 2 === 1)
-                                    .map((item, index) => (
-                                        <MasonryBenefitCard
-                                            key={`${item.establishment.id}-${item.promotion.id}`}
-                                            promotion={item.promotion}
-                                            establishment={item.establishment}
-                                            aspectRatio={ASPECT_RATIOS[(index + 2) % ASPECT_RATIOS.length]}
-                                            badgeRotation={index % 2 === 0 ? -1 : 2}
-                                            onPress={() =>
-                                                navigation.navigate(BENEFIT_DETAILS, {
-                                                    data: { promotion: item.promotion, establishment: item.establishment },
-                                                })
-                                            }
-                                        />
-                                    ))}
-                            </View>
-                        </View>
-                    ) : (
-                        failed ? <LoadError what="los descuentos" onRetry={load} /> :
+                </View>
+            ) : (
+                // On paper: the grays of these messages can't be read on the section's color.
+                <View style={styles.blank}>
+                    {failed ? <LoadError what="los descuentos" onRetry={load} /> : (
                         <EmptyState
-                            icon="tag-off"
-                            title={query.trim() || selectedCategory !== 'Todos'
-                                ? 'Ningún beneficio coincide'
-                                : 'No hay beneficios disponibles'}
+                            icon="ticket-percent-outline"
+                            title={filtering ? 'Ningún descuento coincide' : 'No hay descuentos por ahora'}
+                            text={filtering ? 'Prueba con otra palabra o mira todos.' : 'Mira en Lugares los negocios cerca del campus.'}
                         />
                     )}
                 </View>
-            </ScrollView>
-        </View>
+            )}
+        </ScrollView>
     );
 };
 
 const styles = StyleSheet.create({
-    // Transparent: the Negocios screen sets the background for both views.
-    container: {
-        flex: 1,
-    },
-    scrollView: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingBottom: 100,
-    },
-    // Same filter chips as Mercado: light, so they read as filters inside a section.
-    categorySlider: {
-        paddingHorizontal: 20,
-        paddingVertical: 12,
-        gap: 8,
-    },
-    section: {
-        paddingHorizontal: 20,
-        marginBottom: 24,
-    },
-    sectionTitle: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#131413',
-        marginBottom: 16,
-    },
-    masonryContainer: {
-        flexDirection: 'row',
-        gap: 12,
-    },
-    masonryColumn: {
-        flex: 1,
-        gap: 12,
-    },
-    masonryCard: {
-        backgroundColor: colors.white,
-        borderRadius: 12,
-        overflow: 'hidden',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 6,
-        elevation: 3,
-    },
-    masonryImageContainer: {
-        width: '100%',
-        overflow: 'hidden',
-        position: 'relative',
-    },
-    masonryImage: {
-        width: '100%',
-        height: '100%',
-    },
-    masonryImagePlaceholder: {
-        width: '100%',
-        height: '100%',
-        backgroundColor: '#F5F5F5',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    masonryBadge: {
-        position: 'absolute',
-        top: 12,
-        right: 12,
-        backgroundColor: colors.accent,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.2,
-        shadowRadius: 2,
-        elevation: 2,
-    },
-    masonryBadgeText: {
-        fontSize: 11,
-        fontWeight: '900',
-        color: colors.primaryDark,
-    },
-    masonryGradient: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 60,
-        backgroundColor: 'transparent',
-    },
-    masonryContent: {
-        padding: 12,
-        paddingTop: 8,
-    },
-    masonryTitle: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: colors.primaryDark,
-        marginBottom: 2,
-    },
-    masonrySubtitle: {
-        fontSize: 13,
-        fontWeight: '500',
-        color: colors.primary,
-        marginBottom: 8,
-    },
-    masonryFooter: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginTop: 4,
-    },
-    masonryDistance: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        marginRight: 8,
-        overflow: 'hidden',
-    },
-    masonryDistanceText: {
-        fontSize: 11,
-        color: colors.textMuted,
-        flexShrink: 1,
-    },
-    masonryActionButton: {
-        backgroundColor: colors.primary,
-        width: 28,
-        height: 28,
-        borderRadius: 8,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    loadingContainer: {
-        paddingVertical: 40,
-        alignItems: 'center',
-    },
+    filters: { paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
+    tickets: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
+    loading: { paddingVertical: 60 },
+    blank: { marginHorizontal: 20, marginTop: 4, borderRadius: 6, borderTopRightRadius: 48, backgroundColor: '#FFFFFF' },
 });

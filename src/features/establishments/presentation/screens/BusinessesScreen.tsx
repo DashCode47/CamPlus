@@ -2,17 +2,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, StatusBar, TouchableOpacity, Keyboard } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { RouteProp, useRoute } from '@react-navigation/native';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
 import { SegmentedControl } from '../../../../components/SegmentedControl';
 import { BenefitsStackParamList, BusinessesSegment } from '../../../../navigation/types';
-import { BenefitsList } from './BenefitsList';
+import { BENEFITS_BACKGROUND, BenefitsList } from './BenefitsList';
 import { PlacesList } from './PlacesList';
 import { TextInput } from '../../../../components/ui/Text';
 
 /**
- * "Negocios" tab: one place for everything about the businesses around campus.
- *   - Beneficios: running promotions (what brings students in), the default.
+ * "Beneficios" tab: one place for everything about the businesses around campus.
+ *   - Descuentos: running promotions (what brings students in), the default.
  *   - Lugares: every business.
  * Replaces the separate Establecimientos and Beneficios tabs. Both views stay mounted
  * so switching keeps each one's scroll position and does not refetch.
@@ -41,16 +41,18 @@ export const BusinessesScreen: React.FC = () => {
         setSearchOpen(!searchOpen);
     };
 
+    const background = segment === 'benefits' ? BENEFITS_BACKGROUND : valley.papel;
+
     return (
-        <View style={styles.container}>
-            <StatusBar barStyle="dark-content" backgroundColor={BACKGROUND} />
+        <View style={[styles.container, { backgroundColor: background }]}>
+            <StatusBar barStyle="dark-content" backgroundColor={background} />
 
             <ScreenHeader
                 title="Beneficios"
                 right={
                     <HeaderButton
                         icon={searchOpen ? 'close' : 'magnify'}
-                        accessibilityLabel="Buscar"
+                        accessibilityLabel={searchOpen ? 'Cerrar búsqueda' : 'Buscar'}
                         onPress={toggleSearch}
                     />
                 }
@@ -99,18 +101,12 @@ export const BusinessesScreen: React.FC = () => {
             <View style={[styles.view, segment !== 'places' && styles.hidden]}>
                 <PlacesList query={query} onCount={onPlacesCount} />
             </View>
-
-            {/* Decorative background, shared by both views */}
-            <View style={styles.blobBottom} pointerEvents="none" />
-            <View style={styles.blobTop} pointerEvents="none" />
         </View>
     );
 };
 
-const BACKGROUND = '#f6f8f7';
-
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: BACKGROUND },
+    container: { flex: 1 },
     segments: { marginHorizontal: 20, marginTop: 4, marginBottom: 4 },
     view: { flex: 1 },
     hidden: { display: 'none' },
@@ -119,31 +115,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 8,
         marginHorizontal: 20,
-        marginTop: 12,
+        marginTop: 8,
         paddingHorizontal: 14,
-        height: 44,
-        borderRadius: 14,
+        height: 46,
+        borderRadius: 6,
         backgroundColor: colors.white,
     },
-    searchInput: { flex: 1, fontSize: 15, color: colors.primaryDark },
-    blobBottom: {
-        position: 'absolute',
-        bottom: -40,
-        right: -40,
-        width: 250,
-        height: 250,
-        borderRadius: 125,
-        backgroundColor: `${colors.accent}1A`,
-        zIndex: -1,
-    },
-    blobTop: {
-        position: 'absolute',
-        top: 80,
-        left: -40,
-        width: 180,
-        height: 180,
-        borderRadius: 90,
-        backgroundColor: `${colors.primary}0D`,
-        zIndex: -1,
-    },
+    searchInput: { flex: 1, fontSize: 16, alignSelf: 'stretch', color: valley.tinta, paddingVertical: 0 },
 });

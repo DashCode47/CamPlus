@@ -1,97 +1,101 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  SafeAreaView,
-  TouchableOpacity,
-  ActivityIndicator,
-  Image,
-  Linking,
-} from 'react-native';
-import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect, useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { Trip, TripRequest } from '../../domain/entities/trip.entity';
-import { useTripStore } from '../store/trip.store';
-import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
-import { ReportLink } from '../../../reports/presentation/components/ReportLink';
-import { colors } from '../../../../config/colors';
+import { valley } from '../../../../config/colors';
+import { openWhatsApp } from '../../../../core/utils/monetization';
 import { RideStackParamList } from '../../../../navigation/types';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
+import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
+import { ReportLink } from '../../../reports/presentation/components/ReportLink';
 import { ConfirmationModal } from '../../../../components/modals/ConfirmationModal';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
+import { Button } from '../../../../components/ui/Button';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 import { Text } from '../../../../components/ui/Text';
+import { PriceTag } from '../../../marketplace/presentation/components/PriceTag';
+import { driverRating, formatDay, formatTime, formatTripPrice, freeSeats, hasLeft, ratingState, requestsWith } from '../../utils/trip-format';
+import { detailRoad, lightAt } from '../../utils/route-art';
+import { useTripStore } from '../store/trip.store';
+import { Avatar } from '../components/Avatar';
+import { RouteMap } from '../components/RouteMap';
+import { SafetySheet } from '../components/SafetySheet';
+import { Seats } from '../components/Seats';
 
 type TripDetailScreenRouteProp = RouteProp<RideStackParamList, 'TripDetail'>;
 type TripDetailScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'TripDetail'>;
 
+const MAP_HEIGHT = 300;
+
 export const TripDetailScreen = () => {
   const route = useRoute<TripDetailScreenRouteProp>();
   const navigation = useNavigation<TripDetailScreenNavigationProp>();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { tripId } = route.params;
 
   const { user: profile } = useAuthStore();
-  const { trips, myTrips, joinTrip, fetchTripById } = useTripStore();
-  const trip = [...trips, ...myTrips].find((t: Trip) => t.id === tripId) || null;
+  const { trips, myTrips, joinTrip, cancelTrip, fetchTripById } = useTripStore();
+  const trip = [...trips, ...myTrips].find(t => t.id === tripId) || null;
   const [loading, setLoading] = useState(!trip);
   const [actionLoading, setActionLoading] = useState(false);
   const [showReserveModal, setShowReserveModal] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [showSecurityModal, setShowSecurityModal] = useState(false);
-  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const road = useMemo(() => detailRoad(tripId, width), [tripId, width]);
 
   useHideNavbar(true);
 
-  useEffect(() => {
-    fetchTripData();
-  }, [tripId]);
+  // Also when coming back from editing or from the requests.
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    fetchTripById(tripId).finally(() => { if (alive) {setLoading(false);} });
+    return () => { alive = false; };
+  }, [tripId, fetchTripById]));
 
-  const fetchTripData = async () => {
-    try {
-      if (!trip) setLoading(true);
-      await fetchTripById(tripId);
-    } catch (error: any) {
-      console.error('Error fetching trip:', error);
-      setErrorMessage('No se pudo cargar el viaje');
-      setShowErrorModal(true);
-      setTimeout(() => {
-        navigation.goBack();
-      }, 2000);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const back = (
+    <TouchableOpacity
+      style={[styles.topButton, { top: insets.top + 12 }]}
+      onPress={() => navigation.goBack()}
+      accessibilityRole="button"
+      accessibilityLabel="Volver">
+      <MaterialCommunityIcons name="arrow-left" size={22} color="#FFFFFF" />
+    </TouchableOpacity>
+  );
+
+  if (!trip) {
+    return (
+      <View style={[styles.container, styles.center]}>
+        {loading ? (
+          <ActivityIndicator size="large" color={valley.selva} />
+        ) : (
+          <EmptyState
+            icon="road-variant"
+            title="No encontramos este viaje"
+            text="Puede que ya no esté publicado o que no haya conexión."
+            action={{ label: 'Volver', onPress: () => navigation.goBack() }}
+          />
+        )}
+        {back}
+      </View>
+    );
+  }
 
   const handleContact = () => {
-    const raw = trip?.contactPhone;
-    if (!raw) {
+    if (!trip.contactPhone) {
       setErrorMessage('El conductor no tiene número de contacto');
-      setShowErrorModal(true);
       return;
     }
-    // Convert 09XXXXXXXX → 593XXXXXXXX
-    const digits = raw.replace(/\D/g, '');
-    const international = digits.startsWith('0') ? '593' + digits.slice(1) : digits;
-    Linking.openURL(`https://wa.me/${international}`);
-  };
-
-  const handleReserve = () => {
-    if (!trip || !profile) {
-      setErrorMessage('Debes iniciar sesión para reservar un viaje');
-      setShowErrorModal(true);
-      return;
-    }
-
-    if (trip.driverId === profile.id) {
-      setErrorMessage('No puedes reservar tu propio viaje');
-      setShowErrorModal(true);
-      return;
-    }
-
-    setShowReserveModal(true);
+    const phone = trip.contactPhone;
+    openWhatsApp(phone, `Hola, vi en CamPlus tu viaje de ${trip.origin} a ${trip.destination}.`)
+      .then(opened => { if (!opened) {Alert.alert('Teléfono del conductor', phone);} })
+      .catch(() => Alert.alert('No se pudo abrir WhatsApp', `Su número es ${phone}.`));
   };
 
   const confirmReserve = async () => {
@@ -101,957 +105,280 @@ export const TripDetailScreen = () => {
       await joinTrip(tripId);
       setShowSuccessModal(true);
     } catch (error: any) {
-      setErrorMessage(
-        error.response?.data?.message || error.message || 'No se pudo reservar el viaje. Intenta nuevamente.'
-      );
-      setShowErrorModal(true);
+      setErrorMessage(error.message || 'No se pudo reservar el viaje. Intenta nuevamente.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('es-ES', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+  const confirmCancel = async () => {
+    setShowCancelModal(false);
+    setActionLoading(true);
+    try {
+      await cancelTrip(tripId);
+    } catch {
+      setErrorMessage('No se pudo cancelar el viaje. Revisa tu conexión e intenta otra vez.');
+    } finally {
+      setActionLoading(false);
+    }
   };
-
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-  };
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.loadingText}>Cargando viaje...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (!trip) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Viaje no encontrado</Text>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButtonFallback}>
-            <Text style={styles.backButtonFallbackText}>Volver</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   const isDriver = trip.driverId === profile?.id;
-  const myRequest = trip.requests?.find((req: TripRequest) => req.passengerId === profile?.id);
-  const isRequested = !!myRequest;
-  const requestStatus = myRequest?.status;
+  const requestStatus = trip.requests?.find(r => r.passengerId === profile?.id)?.status;
+  const passengers = requestsWith(trip, 'ACCEPTED');
+  const pending = requestsWith(trip, 'PENDING').length;
+  const rating = driverRating(trip);
+  const light = lightAt(new Date(trip.departureTime));
+  const left = hasLeft(trip);
+  const cancelled = trip.status === 'CANCELLED';
+  const waiting = passengers.length + pending;
+  const rate = ratingState(trip, profile?.id);
+  const full = trip.status === 'FULL' || trip.availableSeats === 0;
 
-  const occupiedSeats = trip.requests?.filter((req: TripRequest) => req.status === 'ACCEPTED').length || 0;
-  const totalSeats = trip.availableSeats + occupiedSeats;
-  const pendingRequests = trip.requests?.filter((req: TripRequest) => req.status === 'PENDING').length || 0;
-  const acceptedPassengers = trip.requests?.filter((req: TripRequest) => req.status === 'ACCEPTED') || [];
-
-  const handleManageRequests = () => {
-    navigation.navigate('ManageTripRequests', { tripId });
-  };
+  // Why it can't be booked, or null when it can.
+  const closed = cancelled ? 'Viaje cancelado'
+    : rate === 'done' ? 'Ya lo calificaste'
+    : requestStatus === 'ACCEPTED' ? 'Vas en este viaje'
+    : requestStatus ? (left ? 'Ya salió' : 'Solicitud enviada')
+    : left ? 'Ya salió'
+    : full ? 'Sin puestos'
+    : null;
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Volver">
-          <MaterialCommunityIcons name="arrow-left" size={22} color={colors.primary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Detalles del Viaje</Text>
-        <View style={{ width: 40 }} />
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={{ paddingBottom: insets.bottom + (isDriver ? 32 : 120) }}
         showsVerticalScrollIndicator={false}
-      >
-        {/* Driver Profile Section */}
-        <View style={styles.driverSection}>
-          <View style={styles.avatarWrapper}>
-            <View style={styles.avatarGlow} />
-            <View style={styles.avatarContainer}>
-              {trip.driver.avatarUrl ? (
-                <Image source={{ uri: trip.driver.avatarUrl }} style={styles.avatar} />
-              ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <MaterialCommunityIcons name="account" size={48} color={colors.primary} />
-                </View>
-              )}
-            </View>
-            {trip.driver.averageRating && (
-              <View style={styles.ratingBadge}>
-                <MaterialCommunityIcons name="star" size={14} color={colors.accent} />
-                <Text style={styles.ratingText}>
-                  {trip.driver.averageRating.toFixed(1)}
+        bounces={false}>
+        <RouteMap id={trip.id} width={width} height={MAP_HEIGHT} date={new Date(trip.departureTime)} road={road} drive={0} />
+
+        {/* The price hangs between the map and the band, as in Mercado. */}
+        <View style={styles.band}>
+          <PriceTag price={formatTripPrice(trip.price)} size="large" style={styles.price} />
+          <View style={styles.when}>
+            <Text style={styles.time}>{formatTime(trip.departureTime)}</Text>
+            <Text style={styles.day}>{formatDay(trip.departureTime)}</Text>
+            {cancelled ? <Text style={styles.cancelled}>Cancelado</Text> : null}
+          </View>
+          <View style={styles.stop} accessible accessibilityLabel={`Sale de ${trip.origin}`}>
+            <View style={[styles.pin, { backgroundColor: light.start }]} />
+            <Text style={styles.stopText}>{trip.origin}</Text>
+          </View>
+          <View style={styles.link} />
+          <View style={styles.stop} accessible accessibilityLabel={`Llega a ${trip.destination}`}>
+            <View style={[styles.pin, { backgroundColor: light.end }]} />
+            <Text style={styles.stopText}>{trip.destination}</Text>
+          </View>
+        </View>
+
+        <View style={styles.content}>
+          {isDriver ? cancelled ? null : (
+            <TouchableOpacity
+              style={[styles.manage, pending > 0 && styles.managePending]}
+              onPress={() => navigation.navigate('ManageTripRequests', { tripId })}
+              activeOpacity={0.85}
+              accessibilityRole="button">
+              <View style={styles.flex}>
+                <Text style={styles.manageTitle}>Gestionar solicitudes</Text>
+                <Text style={styles.manageText}>
+                  {pending > 0 ? `${pending} ${pending === 1 ? 'persona quiere' : 'personas quieren'} ir contigo` : 'No hay solicitudes pendientes'}
                 </Text>
               </View>
-            )}
-          </View>
-
-          <Text style={styles.driverName}>{trip.driver.name}</Text>
-          <Text style={styles.driverCareer}>{trip.driver.career}</Text>
-
-          {/* Action Buttons */}
-          {!isDriver && <View style={styles.quickActions}>
-            <TouchableOpacity style={styles.quickActionBtn} onPress={handleContact}>
-              <MaterialCommunityIcons name="chat-outline" size={18} color={colors.primary} />
-              <Text style={styles.quickActionText}>Mensaje</Text>
+              <MaterialCommunityIcons name="arrow-right" size={24} color={valley.tinta} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.quickActionBtn} onPress={() => setShowSecurityModal(true)}>
-              <MaterialCommunityIcons name="shield-alert-outline" size={18} color={colors.primary} />
-              <Text style={styles.quickActionText}>Seguridad</Text>
-            </TouchableOpacity>
-          </View>}
-        </View>
-
-        {/* Route Card */}
-        <View style={styles.routeCard}>
-          <View style={styles.routeCardPattern} />
-          <View style={styles.routeContent}>
-            {/* Dashed line connector */}
-            <View style={styles.routeConnector} />
-
-            {/* Origin */}
-            <View style={styles.routePoint}>
-              <View style={styles.originDot}>
-                <MaterialCommunityIcons name="circle-outline" size={22} color={colors.primary} />
+          ) : (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Quién maneja</Text>
+              <View style={styles.driver}>
+                <Avatar name={trip.driver.name} url={trip.driver.avatarUrl} size={60} />
+                <View style={styles.flex}>
+                  <Text style={styles.name}>{trip.driver.name}</Text>
+                  <Text style={styles.muted}>{trip.driver.career || 'Estudiante'}</Text>
+                </View>
+                {rating ? (
+                  <View style={styles.rating} accessible accessibilityLabel={`Calificación ${rating}`}>
+                    <MaterialCommunityIcons name="star" size={20} color={valley.selva} />
+                    <Text style={styles.name}>{rating}</Text>
+                  </View>
+                ) : null}
               </View>
-              <View style={styles.routeTextContainer}>
-                <Text style={styles.routeLabel}>ORIGEN</Text>
-                <Text style={styles.routeValue}>{trip.origin}</Text>
+              <View style={styles.pair}>
+                <Button label="Mensaje" icon="whatsapp" variant="secondary" onPress={handleContact} style={styles.half} />
+                <Button label="Seguridad" icon="shield-alert-outline" variant="secondary" onPress={() => setSafetyOpen(true)} style={styles.half} />
               </View>
             </View>
+          )}
 
-            <View style={{ height: 32 }} />
-
-            {/* Destination */}
-            <View style={styles.routePoint}>
-              <View style={styles.destinationDot}>
-                <MaterialCommunityIcons name="map-marker" size={22} color="#fff" />
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Quién va</Text>
+            <Seats taken={passengers.length} free={trip.availableSeats} size="large" />
+            <Text style={styles.seats}>
+              {passengers.length > 0 ? `${passengers.length} de ${passengers.length + trip.availableSeats} ocupados. ` : ''}
+              {freeSeats(trip.availableSeats)}
+            </Text>
+            {passengers.map(r => (
+              <View key={r.id} style={styles.passenger}>
+                <Avatar name={r.passenger.name} url={r.passenger.avatarUrl} size={36} />
+                <Text style={styles.name}>{r.passengerId === profile?.id ? 'Tú' : r.passenger.name || 'Pasajero'}</Text>
               </View>
-              <View style={styles.routeTextContainer}>
-                <Text style={[styles.routeLabel, { color: colors.accent }]}>DESTINO</Text>
-                <Text style={styles.routeValue}>{trip.destination}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Info Grid */}
-        <View style={styles.infoGrid}>
-          {/* Schedule Card */}
-          <View style={styles.infoCard}>
-            <View style={styles.infoCardHeader}>
-              <MaterialCommunityIcons name="clock-outline" size={18} color={colors.textMuted} />
-              <Text style={styles.infoCardLabel}>HORARIO</Text>
-            </View>
-            <View style={styles.infoCardBody}>
-              <Text style={styles.infoCardBigValue}>{formatTime(trip.departureTime)}</Text>
-              <Text style={styles.infoCardSmallText}>Salida</Text>
-            </View>
-            <Text style={styles.infoCardDate}>{formatDate(trip.departureTime)}</Text>
+            ))}
           </View>
 
-          {/* Vehicle Card */}
-          <View style={styles.infoCard}>
-            <View style={styles.infoCardHeader}>
-              <MaterialCommunityIcons name="car" size={18} color={colors.textMuted} />
-              <Text style={styles.infoCardLabel}>VEHÍCULO</Text>
-            </View>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>El auto</Text>
             {trip.vehicle ? (
-              <>
-                <Text style={styles.vehicleModel}>{trip.vehicle.model}</Text>
-                {!!trip.vehicle.color && <Text style={styles.vehicleNote}>{trip.vehicle.color}</Text>}
-                {!!trip.vehicle.plate && <Text style={styles.vehiclePlate}>{trip.vehicle.plate}</Text>}
-              </>
+              <View style={styles.car}>
+                <View style={styles.flex}>
+                  <Text style={styles.name}>{trip.vehicle.model}</Text>
+                  {trip.vehicle.color ? <Text style={styles.muted}>{trip.vehicle.color}</Text> : null}
+                </View>
+                {trip.vehicle.plate ? <Text style={styles.plate} selectable>{trip.vehicle.plate}</Text> : null}
+              </View>
             ) : (
-              <Text style={styles.vehicleNote}>
+              <Text style={styles.text}>
                 {isDriver || requestStatus === 'ACCEPTED'
                   ? 'Este viaje no tiene datos del auto.'
                   : 'Verás el auto y la placa cuando te acepten.'}
               </Text>
             )}
           </View>
+
+          {trip.notes ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Notas</Text>
+              <Text style={styles.text}>{trip.notes}</Text>
+            </View>
+          ) : null}
+
+          {isDriver && !left && !cancelled ? (
+            <Button label="Cancelar viaje" icon="close" variant="secondary" loading={actionLoading} onPress={() => setShowCancelModal(true)} />
+          ) : null}
+
+          {!isDriver && <ReportLink target="TRIP" id={trip.id} />}
         </View>
-
-        {!!trip.notes && (
-          <View style={styles.notes}>
-            <Text style={styles.infoCardLabel}>NOTAS</Text>
-            <Text style={styles.notesText}>{trip.notes}</Text>
-          </View>
-        )}
-
-        {/* Passengers Section */}
-        <View style={styles.passengersSection}>
-          <View style={styles.passengersSectionHeader}>
-            <View style={styles.passengersTitleRow}>
-              <MaterialCommunityIcons name="account-group" size={20} color={colors.primary} />
-              <Text style={styles.passengersTitle}>Pasajeros</Text>
-            </View>
-            <View style={styles.seatsBadge}>
-              <Text style={styles.seatsBadgeText}>
-                {occupiedSeats}/{totalSeats} Ocupados
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.passengersCard}>
-            <View style={styles.passengersRow}>
-              {/* Accepted passengers */}
-              {acceptedPassengers.map((req: TripRequest) => (
-                <View key={req.id} style={styles.passengerItem}>
-                  <View style={styles.passengerAvatar}>
-                    {req.passenger.avatarUrl ? (
-                      <Image
-                        source={{ uri: req.passenger.avatarUrl }}
-                        style={styles.passengerAvatarImage}
-                      />
-                    ) : (
-                      <View style={styles.passengerAvatarPlaceholder}>
-                        <MaterialCommunityIcons name="account" size={20} color={colors.primary} />
-                      </View>
-                    )}
-                  </View>
-                  <Text style={styles.passengerName} numberOfLines={1}>
-                    {req.passengerId === profile?.id ? 'Tu' : (req.passenger.name?.split(' ')[0] || 'Pasajero')}
-                  </Text>
-                </View>
-              ))}
-
-              {/* Empty seats */}
-              {Array.from({ length: trip.availableSeats }).map((_, index) => (
-                <View key={`empty-${index}`} style={styles.passengerItem}>
-                  <View style={styles.emptySeat}>
-                    <MaterialCommunityIcons name="account-plus" size={18} color="#bbb" />
-                  </View>
-                  <Text style={styles.emptySeatText}>Libre</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        </View>
-
-        {/* Manage Requests Banner - Only for Driver */}
-        {isDriver && (
-          <TouchableOpacity
-            style={styles.manageRequestsBanner}
-            onPress={handleManageRequests}
-            activeOpacity={0.8}
-          >
-            <View style={styles.manageRequestsContent}>
-              <View style={styles.manageRequestsLeft}>
-                <View style={styles.manageRequestsIconContainer}>
-                  <MaterialCommunityIcons name="account-group" size={24} color={colors.primary} />
-                </View>
-                <View style={styles.manageRequestsTextContainer}>
-                  <Text style={styles.manageRequestsTitle}>Gestionar solicitudes</Text>
-                  <Text style={styles.manageRequestsSubtitle}>
-                    {pendingRequests > 0
-                      ? `${pendingRequests} solicitud${pendingRequests > 1 ? 'es' : ''} pendiente${pendingRequests > 1 ? 's' : ''}`
-                      : 'No hay solicitudes pendientes'}
-                  </Text>
-                </View>
-              </View>
-              <MaterialCommunityIcons name="chevron-right" size={24} color={colors.primary} />
-            </View>
-            {pendingRequests > 0 && (
-              <View style={styles.pendingBadge}>
-                <Text style={styles.pendingBadgeText}>{pendingRequests}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        )}
-
-        {!isDriver && <ReportLink target="TRIP" id={trip.id} />}
-
-        {/* Bottom spacing for fixed bar (only needed for passengers) */}
-        {!isDriver && <View style={{ height: 120 }} />}
       </ScrollView>
 
-      {/* Bottom Action Bar — only for passengers */}
-      {!isDriver && (
-        <View style={styles.bottomBar}>
-          <View style={styles.bottomBarInner}>
-            <View style={styles.priceContainer}>
-              <Text style={styles.priceLabel}>Precio total</Text>
-              <View style={styles.priceRow}>
-                <Text style={styles.priceValue}>
-                  ${trip.price?.toFixed(2) || '0.00'}
-                </Text>
-              </View>
-            </View>
-            <TouchableOpacity
-              style={[
-                styles.confirmButton,
-                (actionLoading || trip.availableSeats === 0 || isRequested) && styles.confirmButtonDisabled,
-                isRequested && requestStatus === 'ACCEPTED' && styles.confirmButtonSuccess,
-              ]}
-              onPress={handleReserve}
-              disabled={actionLoading || trip.availableSeats === 0 || isRequested}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.confirmButtonText}>
-                {isRequested
-                  ? (requestStatus === 'ACCEPTED' ? 'Aceptado' : 'Solicitado')
-                  : 'Confirmar reserva'}
-              </Text>
-              <MaterialCommunityIcons
-                name={isRequested ? (requestStatus === 'ACCEPTED' ? 'check-circle' : 'clock-outline') : "arrow-right"}
-                size={20}
-                color="#fff"
-              />
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      {back}
 
-      {/* Modals */}
+      {!isDriver ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
+          {rate === 'open' ? (
+            <Button label="Calificar conductor" icon="star" onPress={() => navigation.navigate('RateDriver', { tripId })} />
+          ) : closed ? (
+            <View style={[styles.closed, requestStatus && !cancelled && styles.closedMine]} accessible>
+              {requestStatus && !cancelled ? (
+                <MaterialCommunityIcons name={requestStatus === 'ACCEPTED' ? 'check' : 'clock-outline'} size={20} color={valley.selva} />
+              ) : null}
+              <Text style={styles.closedText}>{closed}</Text>
+            </View>
+          ) : (
+            <Button label="Reservar un puesto" icon="seat-passenger" loading={actionLoading} onPress={() => setShowReserveModal(true)} />
+          )}
+        </View>
+      ) : null}
+
       <ConfirmationModal
         visible={showReserveModal}
-        title="Reservar Viaje"
-        message="¿Estás seguro de que deseas reservar este viaje? El conductor te notificará cuando acepte tu solicitud."
-        confirmText="Confirmar"
+        title="Reservar un puesto"
+        message={`${trip.origin} a ${trip.destination}, ${formatDay(trip.departureTime).toLowerCase()} a las ${formatTime(trip.departureTime)}. Te avisaremos cuando el conductor acepte tu solicitud.`}
+        confirmText="Reservar"
         cancelText="Cancelar"
         icon="car"
         onConfirm={confirmReserve}
         onCancel={() => setShowReserveModal(false)}
       />
 
+      <ConfirmationModal
+        visible={showCancelModal}
+        type="danger"
+        title="¿Cancelar este viaje?"
+        message={waiting > 0
+          ? `Se lo avisaremos a ${waiting === 1 ? 'la persona que pidió puesto' : `las ${waiting} personas que pidieron puesto`}. No se puede deshacer.`
+          : 'Dejará de aparecer en Viajes. No se puede deshacer.'}
+        confirmText="Sí, cancelar"
+        cancelText="Volver"
+        onConfirm={confirmCancel}
+        onCancel={() => setShowCancelModal(false)}
+      />
+
       <SuccessModal
         visible={showSuccessModal}
-        title="¡Solicitud Enviada!"
-        message="Tu solicitud ha sido enviada exitosamente. El conductor te notificará cuando la acepte."
+        title="Solicitud enviada"
+        message="Te avisaremos cuando el conductor la acepte. Mientras tanto, puedes escribirle por WhatsApp."
         onClose={() => setShowSuccessModal(false)}
         icon="check-circle"
       />
 
-      <SuccessModal
-        visible={showSecurityModal}
-        title="Antes de viajar"
-        message="CamPlus no verifica la identidad de los conductores. Confirma por mensaje el auto y la placa, encuéntrense en un lugar concurrido y comparte tu viaje con alguien de confianza."
-        onClose={() => setShowSecurityModal(false)}
-        icon="shield-alert-outline"
-      />
+      <SafetySheet visible={safetyOpen} onClose={() => setSafetyOpen(false)} />
 
-      <ErrorModal
-        visible={showErrorModal}
-        message={errorMessage}
-        onClose={() => {
-          setShowErrorModal(false);
-          setErrorMessage('');
-        }}
-      />
-    </SafeAreaView>
+      <ErrorModal visible={!!errorMessage} message={errorMessage} onClose={() => setErrorMessage('')} />
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6f8f7',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: colors.primary,
-    fontWeight: '500',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  errorText: {
-    fontSize: 16,
-    color: colors.primaryDark,
-    marginBottom: 16,
-    fontWeight: '600',
-  },
-  backButtonFallback: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: colors.primary,
-  },
-  backButtonFallbackText: {
-    fontSize: 16,
-    color: '#fff',
-    fontWeight: '600',
-  },
-
-  // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primary,
-    textAlign: 'center',
-    flex: 1,
-  },
-
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 20,
-  },
-
-  // Driver Section
-  driverSection: {
-    alignItems: 'center',
-    marginTop: 24,
-    paddingHorizontal: 16,
-  },
-  avatarWrapper: {
-    position: 'relative',
-    marginBottom: 12,
-  },
-  avatarGlow: {
+  flex: { flex: 1 },
+  container: { flex: 1, backgroundColor: valley.papel },
+  center: { justifyContent: 'center' },
+  topButton: {
     position: 'absolute',
-    top: -4,
-    left: -4,
-    right: -4,
-    bottom: -4,
-    borderRadius: 60,
-    backgroundColor: colors.primary,
-    opacity: 0.15,
-  },
-  avatarContainer: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    borderWidth: 4,
-    borderColor: '#fff',
-    overflow: 'hidden',
-    backgroundColor: '#fff',
-  },
-  avatar: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarPlaceholder: {
-    width: '100%',
-    height: '100%',
+    left: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 6,
+    borderTopRightRadius: 22,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f0f7f3',
+    backgroundColor: valley.tinta,
   },
-  ratingBadge: {
-    position: 'absolute',
-    bottom: 4,
-    right: -4,
+  band: { paddingHorizontal: 22, paddingBottom: 26, borderBottomRightRadius: 64, backgroundColor: valley.selva },
+  price: { marginTop: -30, marginBottom: 10 },
+  when: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 14 },
+  time: { fontSize: 76, lineHeight: 78, fontWeight: '800', color: '#FFFFFF', letterSpacing: -3 },
+  day: { fontSize: 24, fontWeight: '700', color: '#FFFFFF' },
+  cancelled: { fontSize: 18, fontWeight: '800', color: valley.maiz },
+  stop: { flexDirection: 'row', gap: 14, paddingRight: 30 },
+  pin: { width: 16, height: 16, borderRadius: 8, marginTop: 5, borderWidth: 2, borderColor: '#FFFFFF' },
+  link: { width: 2, height: 14, marginLeft: 7, marginVertical: 2, backgroundColor: valley.maiz },
+  stopText: { flex: 1, fontSize: 21, lineHeight: 25, fontWeight: '700', color: '#FFFFFF' },
+  content: { padding: 22, gap: 30 },
+  section: { gap: 12 },
+  sectionTitle: { fontSize: 22, fontWeight: '800', color: valley.tinta },
+  driver: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pair: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1, paddingHorizontal: 8 },
+  name: { fontSize: 16, fontWeight: '700', color: valley.tinta },
+  muted: { fontSize: 14, color: '#4C5A53', marginTop: 2 },
+  text: { fontSize: 16, lineHeight: 24, color: '#33413A' },
+  seats: { fontSize: 15, fontWeight: '600', color: valley.selva },
+  passenger: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  car: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 20,
-    gap: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-  },
-  ratingText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  driverName: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    textAlign: 'center',
-  },
-  driverCareer: {
-    fontSize: 15,
-    color: colors.primary,
-    opacity: 0.8,
-    fontWeight: '500',
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  quickActions: {
-    flexDirection: 'row',
-    gap: 16,
-    marginTop: 16,
-  },
-  quickActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-  },
-  quickActionText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.primaryDark,
-  },
-
-  // Route Card
-  routeCard: {
-    marginTop: 32,
-    marginHorizontal: 16,
-    borderRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: '#eaf4ef',
-    padding: 24,
-    paddingBottom: 28,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 2,
-    borderColor: '#fff',
-  },
-  routeCardPattern: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.06,
-  },
-  routeContent: {
-    position: 'relative',
-  },
-  routeConnector: {
-    position: 'absolute',
-    left: 23,
-    top: 48,
-    bottom: 48,
-    width: 0,
-    borderLeftWidth: 2,
-    borderStyle: 'dashed',
-    borderLeftColor: `${colors.primary}66`,
-  },
-  routePoint: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 20,
-  },
-  originDot: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
-    borderWidth: 2,
-    borderColor: colors.primary,
-  },
-  destinationDot: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.accent,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
-    borderWidth: 2,
-    borderColor: '#fff',
-  },
-  routeTextContainer: {
-    flex: 1,
-    paddingTop: 4,
-  },
-  routeLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: `${colors.primary}B3`,
-    letterSpacing: 2,
-    marginBottom: 4,
-  },
-  routeValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-
-  // Info Grid
-  infoGrid: {
-    flexDirection: 'row',
-    gap: 16,
-    marginTop: 24,
-    marginHorizontal: 16,
-  },
-  infoCard: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-    minHeight: 104,
-    justifyContent: 'center',
-  },
-  infoCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-  infoCardLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textMuted,
-    letterSpacing: 1.5,
-  },
-  infoCardBody: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-  },
-  infoCardBigValue: {
-    fontSize: 30,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  infoCardSmallText: {
-    fontSize: 13,
-    color: colors.textMuted,
-    fontWeight: '500',
-  },
-  infoCardDate: {
-    fontSize: 13,
-    color: colors.textMuted,
-    fontWeight: '500',
-    marginTop: 4,
-  },
-  vehicleModel: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginTop: 4,
-  },
-  vehiclePlate: { fontSize: 15, fontWeight: '800', letterSpacing: 1, color: colors.primary, marginTop: 6 },
-  notes: { marginTop: 24, marginHorizontal: 16, gap: 6 },
-  notesText: { fontSize: 15, lineHeight: 21, color: '#3A3F3C' },
-  vehicleNote: {
-    fontSize: 13,
-    color: colors.textMuted,
-    marginTop: 6,
-  },
-
-  // Passengers Section
-  passengersSection: {
-    marginTop: 24,
-    paddingHorizontal: 16,
-  },
-  passengersSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  passengersTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  passengersTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  seatsBadge: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-  },
-  seatsBadgeText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: colors.textMuted,
-  },
-  passengersCard: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-  },
-  passengersRow: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  passengerItem: {
-    alignItems: 'center',
-    gap: 6,
-  },
-  passengerAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  passengerAvatarImage: {
-    width: '100%',
-    height: '100%',
-  },
-  passengerAvatarPlaceholder: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f0f7f3',
-  },
-  passengerName: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#666',
-    maxWidth: 56,
-    textAlign: 'center',
-  },
-  emptySeat: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#ddd',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#fafafa',
-  },
-  emptySeatText: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: '#bbb',
-  },
-
-  // Manage Requests Banner
-  manageRequestsBanner: {
-    marginHorizontal: 16,
-    marginTop: 20,
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  manageRequestsContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  manageRequestsLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
     gap: 12,
+    padding: 16,
+    borderRadius: 4,
+    borderTopRightRadius: 34,
+    backgroundColor: '#FFFFFF',
   },
-  manageRequestsIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#eaf4ef',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  manageRequestsTextContainer: {
-    flex: 1,
-  },
-  manageRequestsTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginBottom: 4,
-  },
-  manageRequestsSubtitle: {
-    fontSize: 14,
-    fontWeight: '400',
-    color: '#666',
-  },
-  pendingBadge: {
-    position: 'absolute',
-    top: -8,
-    right: -8,
-    backgroundColor: colors.error,
-    borderRadius: 12,
-    minWidth: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8,
+  plate: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: valley.tinta,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 10,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: valley.tinta,
+    borderRadius: 4,
   },
-  pendingBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#fff',
-  },
-
-  // Bottom Bar
-  bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    paddingTop: 8,
-  },
-  bottomBarInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#fff',
-    borderRadius: 24,
-    padding: 8,
-    paddingLeft: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    elevation: 10,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-    gap: 16,
-  },
-  priceContainer: {
-    flexShrink: 0,
-  },
-  priceLabel: {
-    fontSize: 11,
-    color: colors.textMuted,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  priceValue: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: colors.accent,
-    letterSpacing: -0.5,
-  },
-  priceCurrency: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textMuted,
-  },
-  confirmButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.primary,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 18,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  confirmButtonDisabled: {
-    backgroundColor: '#ccc',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  confirmButtonSuccess: {
-    backgroundColor: colors.success,
-  },
-  confirmButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#fff',
-  },
+  manage: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, borderRadius: 6, borderBottomRightRadius: 34, backgroundColor: '#FFFFFF' },
+  managePending: { backgroundColor: valley.maiz },
+  manageTitle: { fontSize: 21, fontWeight: '800', color: valley.tinta },
+  manageText: { fontSize: 15, color: '#33413A', marginTop: 2 },
+  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 20, paddingTop: 14, backgroundColor: '#FFFFFF' },
+  closed: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 6, borderTopRightRadius: 24, backgroundColor: '#E9EFEC' },
+  closedMine: { backgroundColor: '#DCEBE3' },
+  closedText: { fontSize: 16, fontWeight: '700', color: valley.selva },
 });

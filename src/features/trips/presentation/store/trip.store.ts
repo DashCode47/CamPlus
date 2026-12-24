@@ -70,13 +70,9 @@ export const useTripStore = create<TripStore>((set, get) => ({
   cancelTrip: async (tripId: string) => {
     const result = await repository.cancelTrip(tripId);
     if (result.isRight()) {
-      get().fetchTrips();
-      const { myTrips } = get();
-      set({
-        myTrips: myTrips.map(t =>
-          t.id === tripId ? { ...t, status: 'CANCELLED' as const } : t
-        ),
-      });
+      // Marked in place: reloading the list would drop it while its detail is open.
+      const cancel = (t: Trip): Trip => (t.id === tripId ? { ...t, status: 'CANCELLED' } : t);
+      set(state => ({ trips: state.trips.map(cancel), myTrips: state.myTrips.map(cancel) }));
     } else {
       throw new Error(result.value.message);
     }
