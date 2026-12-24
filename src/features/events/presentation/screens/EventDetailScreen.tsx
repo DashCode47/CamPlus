@@ -18,6 +18,8 @@ import { ReportLink } from '../../../reports/presentation/components/ReportLink'
 import { useAuthStore } from '../../../auth/presentation/store/auth.store';
 import { PosterArt } from '../posters/EventPoster';
 import { paletteFor } from '../posters/poster-art';
+import { webLink } from '../../../../core/utils/web-link';
+import { analytics } from '../../../../services/analytics.service';
 import { thud } from '../../../../core/utils/haptics';
 import { colors, valley } from '../../../../config/colors';
 import { useEventStore } from '../store/event.store';
@@ -189,6 +191,17 @@ export const EventDetailScreen = () => {
 
   const palette = paletteFor(event.id);
 
+  // Nothing left to buy once it is over. Without an end time, it counts until the day ends.
+  const over = event.endTime
+    ? new Date(event.endTime) < new Date()
+    : new Date(event.startTime).setHours(23, 59, 59) < Date.now();
+  const tickets = over ? null : webLink(event.ticketUrl);
+  const openTickets = () => {
+    if (!tickets) {return;}
+    analytics.trackContact('EVENT', event.id);
+    Linking.openURL(tickets.url).catch(() => showDialog('No se pudo abrir el enlace', tickets.url));
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
@@ -259,14 +272,34 @@ export const EventDetailScreen = () => {
             </Text>
           </View>
 
-          {/* Price info */}
-          {event.price > 0 && (
+          {/* Tickets: with a link, where to get them; without one, only the price */}
+          {tickets ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Entradas</Text>
+              <TouchableOpacity
+                style={styles.place}
+                onPress={openTickets}
+                accessibilityRole="link"
+                accessibilityLabel={`${event.price > 0 ? 'Comprar' : 'Conseguir'} entradas en ${tickets.site}`}
+                activeOpacity={0.8}>
+                <View style={[styles.pin, styles.ticketPin]}>
+                  <MaterialCommunityIcons name="ticket-outline" size={28} color={colors.white} />
+                </View>
+                <View style={styles.placeInfo}>
+                  <Text style={styles.placeText}>{event.price > 0 ? 'Comprar entradas' : 'Conseguir entradas'}</Text>
+                  <Text style={styles.organizerLabel} numberOfLines={1}>{tickets.site}</Text>
+                </View>
+                {event.price > 0 ? <Text style={styles.ticketPrice}>${event.price.toFixed(2)}</Text> : null}
+                <MaterialCommunityIcons name="open-in-new" size={20} color={valley.selva} />
+              </TouchableOpacity>
+            </View>
+          ) : event.price > 0 ? (
             <View style={styles.priceRow}>
               <MaterialCommunityIcons name="ticket-outline" size={20} color={valley.selva} />
               <Text style={styles.priceLabel}>Entrada:</Text>
               <Text style={styles.priceValue}>${event.price.toFixed(2)}</Text>
             </View>
-          )}
+          ) : null}
 
           {/* Map Section */}
           <View style={styles.section}>
@@ -495,6 +528,9 @@ const styles = StyleSheet.create({
 
   place: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.white, borderRadius: 6, borderTopRightRadius: 34, overflow: 'hidden', paddingRight: 22 },
   pin: { width: 72, minHeight: 72, alignSelf: 'stretch', backgroundColor: valley.maiz, alignItems: 'center', justifyContent: 'center' },
+  ticketPin: { backgroundColor: valley.selva },
+  placeInfo: { flex: 1, paddingVertical: 12 },
+  ticketPrice: { fontSize: 22, fontWeight: '800', color: valley.tinta },
   placeText: { fontSize: 16, fontWeight: '600', color: valley.tinta },
 
   // Organizer

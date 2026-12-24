@@ -145,7 +145,7 @@ Aparecieron al preparar este documento y están confirmados en el código. Son e
 
 ### Funciones incompletas o sin acceso
 - **Calificar conductor** existe, pero ninguna pantalla lleva a ella. ✅ *Corregido el 24 dic 2026.*
-- **Entradas de eventos:** el enlace de compra se guarda en la base, pero ninguna pantalla lo muestra.
+- **Entradas de eventos:** el enlace de compra se guarda en la base, pero ninguna pantalla lo muestra. ✅ *Corregido: sale en el detalle del evento.*
 - **Publicaciones y eventos propios:** la app no ofrece editarlos ni borrarlos. ✅ *Corregido.*
 - **Reportar** solo existe en Confesiones; no en productos, planes, viajes ni usuarios. ✅ *Ya está en productos, eventos, planes y viajes; en usuarios, no.*
 - **Eliminar la cuenta** no está disponible. Apple lo exige a las apps que permiten crear cuentas, así que puede frenar la publicación. ✅ *Corregido el 24 dic 2026.*
