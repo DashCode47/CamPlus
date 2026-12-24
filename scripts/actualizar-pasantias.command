@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Doble clic: busca pasantías nuevas en Multitrabajos y las deja en el panel,
+# Doble clic: busca pasantías y empleos de medio tiempo nuevos en Multitrabajos y los deja en el panel,
 # en Empleos > Por aprobar. Con --prueba solo muestra lo que traería.
 #
 # La clave está en el llavero de macOS ("camplus-pasantias"), no en este archivo.
@@ -35,7 +35,7 @@ curl -s -m 120 -o "$T/respuesta.json" -X POST "$FUNCION" -H 'Content-Type: appli
   -H @<(print -r -- "x-internships-key: $CLAVE") --data-binary @"$T/envio.json" \
   || falla 'No pude conectar con CamPlus. Revisa tu internet.'
 
-/usr/bin/python3 -I - "$T/respuesta.json" <<'PY' || falla 'CamPlus no pudo guardar las pasantías.'
+/usr/bin/python3 -I - "$T/respuesta.json" <<'PY' || falla 'CamPlus no pudo guardar las ofertas.'
 import json, sys
 try: r = json.load(open(sys.argv[1], encoding='utf-8'))
 except ValueError: sys.exit('Respuesta inesperada de CamPlus.')
@@ -44,7 +44,7 @@ if r.get('dryRun'):
     print(f"\nPRUEBA, no se guardó nada. Traería {len(r['brought'])} de {r['waiting']}:")
     print('\n'.join('  · ' + x for x in r['brought']))
 else:
-    print(f"\n✓ Nuevas por aprobar: {r['brought']}")
+    print(f"\n✓ Ofertas nuevas por aprobar: {r['brought']}")
     print(f"  Quedan para la próxima: {r['waiting']}")
     print(f"  Apagadas porque ya no están en Multitrabajos: {r['closed']}")
     for e in r['errors']: print('  ! ' + e)

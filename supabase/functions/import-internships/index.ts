@@ -1,6 +1,7 @@
 // @ts-nocheck
 /**
- * Brings the internships listed on Multitrabajos: name and link, nothing else.
+ * Brings the internships and part-time jobs listed on Multitrabajos: name and
+ * link, nothing else.
  * They enter turned off; an administrator approves them in the panel
  * (Empleos → Por aprobar) and "Postular" opens the original ad.
  *
@@ -17,7 +18,7 @@
  */
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { ADS, COMPANIES, isNearbyInternship, readAds, readCompanies, readInternship, SOURCE, SOURCE_NAME } from '../_shared/multitrabajos.ts';
+import { ADS, COMPANIES, isForStudents, isNearby, readAds, readCompanies, readOffer, SOURCE, SOURCE_NAME } from '../_shared/multitrabajos.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -64,30 +65,31 @@ serve(async req => {
     if (ads.length < MIN_ADS || !sitemap.includes('</urlset>')) {throw new Error(`Lista incompleta: ${ads.length} avisos`);}
     const companies = readCompanies(companyList);
 
-    const internships = ads.filter(isNearbyInternship);
+    const offers = ads.filter(isForStudents);
     // The ones still listed that were brought before.
     const alive: string[] = [];
-    for (let i = 0; i < internships.length; i += 200) {
-      const ids = internships.slice(i, i + 200).map(ad => ad.id);
+    for (let i = 0; i < offers.length; i += 200) {
+      const ids = offers.slice(i, i + 200).map(ad => ad.id);
       const known = ok(await db.from('job_imports').select('source_id').eq('source', SOURCE).in('source_id', ids));
       alive.push(...known.map(k => k.source_id));
     }
     const seen = new Set(alive);
 
-    const fresh = internships
+    const fresh = offers
       .filter(ad => !seen.has(ad.id))
-      .sort((a, b) => Number(b.id) - Number(a.id));
-    const batch = fresh.slice(0, MAX_PER_RUN).map(ad => ({ ad, ...readInternship(ad, companies) }));
+      // The ones that name Quito or the valley first, then the newest.
+      .sort((a, b) => Number(isNearby(b)) - Number(isNearby(a)) || Number(b.id) - Number(a.id));
+    const batch = fresh.slice(0, MAX_PER_RUN).map(ad => ({ ad, ...readOffer(ad, companies) }));
     if (dryRun) {
       return json({
         dryRun, ads: ads.length, waiting: fresh.length,
-        brought: batch.map(({ title, company, location }) => [title, company, location].filter(Boolean).join(' | ')),
+        brought: batch.map(({ title, type, company, location }) => [type === 'PART_TIME' ? 'Medio tiempo' : 'Pasantía', title, company, location].filter(Boolean).join(' | ')),
       });
     }
 
     const errors: string[] = [];
     let brought = 0;
-    for (const { ad, title, company, location } of batch) {
+    for (const { ad, title, type, company, location } of batch) {
       const key = { source: SOURCE, source_id: ad.id };
       try {
         // Claimed first, so two runs at once never bring it twice.
@@ -95,7 +97,7 @@ serve(async req => {
         const saved = await db.from('job_postings').insert({
           title, company, location,
           description: 'Aviso publicado en Multitrabajos. Toca Postular para ver ahí los requisitos, el horario y el pago.',
-          job_type: 'INTERNSHIP',
+          job_type: type,
           apply_url: ad.url,
           source_name: SOURCE_NAME,
           source_url: ad.url,

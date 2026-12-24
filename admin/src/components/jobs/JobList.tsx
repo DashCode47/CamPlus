@@ -37,11 +37,9 @@ export function JobList({ jobs, selectedId, onSelect }: { jobs: Job[]; selectedI
                   {j.company || <span className="font-medium text-amber-700">Falta la empresa</span>}
                   {j.location ? ` · ${j.location}` : ''}
                 </span>
-                {note && (
-                  <span className={`mt-1 block text-xs ${status.tone === 'amber' ? 'font-medium text-amber-700' : 'text-stone-500'}`}>
-                    {look.label} · {note}{j.is_featured ? ' · Destacada' : ''}
-                  </span>
-                )}
+                <span className={`mt-1 block text-xs ${note && status.tone === 'amber' ? 'font-medium text-amber-700' : 'text-stone-500'}`}>
+                  {look.label}{note ? ` · ${note}` : ''}{j.is_featured ? ' · Destacada' : ''}
+                </span>
               </span>
             </button>
           </li>

@@ -10,7 +10,7 @@ import { JobReview } from '../components/jobs/JobReview';
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const NOTHING: Record<JobView, { title: string; body: string }> = {
-  REVIEW: { title: 'Nada por aprobar', body: 'Para traer pasantías nuevas, abre actualizar-pasantias.command en tu Mac.' },
+  REVIEW: { title: 'Nada por aprobar', body: 'Para traer ofertas nuevas, abre actualizar-pasantias.command en tu Mac.' },
   LIVE: { title: 'No hay ofertas publicadas', body: 'Aprueba una de la primera pestaña o crea una nueva.' },
   OFF: { title: 'Nada por aquí', body: 'Aquí quedan las ofertas vencidas y las que apagues.' },
 };
