@@ -13,7 +13,7 @@ import { Button } from '../../../../components/ui/Button';
 import { TextField } from '../../../../components/ui/TextField';
 import { Trip } from '../../domain/entities/trip.entity';
 import { UpdateTripData } from '../../domain/repositories/trip.repository';
-import { requestsWith } from '../../utils/trip-format';
+import { changesAgreement, requestsWith } from '../../utils/trip-format';
 import { useTripStore } from '../store/trip.store';
 import { RouteInputs } from '../components/RouteInputs';
 import { DepartureFields, FormSection, SeatsField } from '../components/TripFields';
@@ -42,7 +42,7 @@ export const EditTripScreen = () => {
     notes: '',
   });
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [tellPassengers, setTellPassengers] = useState(false);
+  const [passengersTold, setPassengersTold] = useState(false);
   // The typed text is kept apart from the number: "12." is a step towards "12.5".
   const [priceText, setPriceText] = useState('');
 
@@ -145,8 +145,7 @@ export const EditTripScreen = () => {
     try {
       setLoading(true);
       await updateTrip(tripId, updateData);
-      // Notes and free seats don't change the trip they agreed to.
-      setTellPassengers(accepted > 0 && ['origin', 'destination', 'departureTime', 'price'].some(key => key in updateData));
+      setPassengersTold(accepted > 0 && changesAgreement(updateData));
       setShowSuccessModal(true);
     } catch (error: any) {
       console.error('Error updating trip:', error);
@@ -242,8 +241,8 @@ export const EditTripScreen = () => {
       <SuccessModal
         visible={showSuccessModal}
         title="Viaje actualizado"
-        message={tellPassengers
-          ? `Guardamos los cambios, pero CamPlus no avisa a ${accepted === 1 ? 'tu pasajero' : 'tus pasajeros'}. Cuéntale${accepted === 1 ? '' : 's'} qué cambió.`
+        message={passengersTold
+          ? `Guardamos los cambios y enviamos un aviso a ${accepted === 1 ? 'tu pasajero' : 'tus pasajeros'}.`
           : 'Guardamos los cambios de tu viaje.'}
         buttonText="Ver viaje"
         icon="check-circle"

@@ -18,6 +18,7 @@ import {
 } from '../../domain/repositories/trip.repository';
 import { TripRow, TripRequestRow, RatingRow } from '../models/trip.model';
 import { TripMapper } from '../mappers/trip.mapper';
+import { changesAgreement } from '../../utils/trip-format';
 import { notifyPush } from '../../../../services/notificationService';
 
 export class TripRepositoryImpl implements ITripRepository {
@@ -76,7 +77,7 @@ export class TripRepositoryImpl implements ITripRepository {
       const { data: userRequests } = user 
         ? await supabase
           .from('trip_requests')
-          .select('trip_id, status, passenger_id')
+          .select('id, trip_id, status, passenger_id')
           .eq('passenger_id', user.id)
         : { data: null };
       
@@ -226,6 +227,9 @@ export class TripRepositoryImpl implements ITripRepository {
       
       if (error) return left(new ServerFailure(error.message));
       if (!updated) return left(new ServerFailure('Este viaje ya no se puede editar.'));
+
+      // Tell those already going. Notes and free seats don't change what they agreed to.
+      if (changesAgreement(data)) {notifyPush({ type: 'trip_updated', tripId: id });}
 
       const trip = TripMapper.mapRowToTrip(updated as TripRow);
       return right(trip);

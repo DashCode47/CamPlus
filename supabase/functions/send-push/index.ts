@@ -20,6 +20,11 @@ const json = (data: unknown, status = 200) =>
 
 const link = (kind: 'plan' | 'evento' | 'producto', id: string) => `https://${LINKS_DOMAIN}/${kind}/${id}`;
 
+const tripWhen = (iso: string) =>
+  new Date(iso).toLocaleString('es-EC', {
+    timeZone: 'America/Guayaquil', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false,
+  });
+
 interface Push { userIds: string[]; title: string; body: string; link?: string }
 
 /**
@@ -79,7 +84,7 @@ async function buildPush(db: any, callerId: string, input: any): Promise<Push | 
 
   if (type.startsWith('trip_')) {
     const tripId = String(input.tripId ?? '');
-    const { data: trip } = await db.from('trips').select('id, driver_id, origin, destination, status').eq('id', tripId).maybeSingle();
+    const { data: trip } = await db.from('trips').select('id, driver_id, origin, destination, status, departure_time, price').eq('id', tripId).maybeSingle();
     if (!trip) return 'trip not found';
     const route = `${trip.origin} a ${trip.destination}`;
 
@@ -96,6 +101,19 @@ async function buildPush(db: any, callerId: string, input: any): Promise<Push | 
       const { data: reqs } = await db.from('trip_requests').select('passenger_id')
         .eq('trip_id', tripId).in('status', ['ACCEPTED', 'PENDING']);
       return { userIds: (reqs ?? []).map((r: any) => r.passenger_id), title: 'Viaje cancelado', body: `El conductor canceló el viaje de ${route}` };
+    }
+    if (type === 'trip_updated') {
+      // Says how the trip stands now, whatever changed. Only to those already going.
+      if (trip.status === 'CANCELLED') return 'cancelled';
+      if (new Date(trip.departure_time) <= new Date()) return 'already left';
+      const { data: reqs } = await db.from('trip_requests').select('passenger_id')
+        .eq('trip_id', tripId).eq('status', 'ACCEPTED');
+      const price = Number(trip.price) > 0 ? `$${Number(trip.price).toFixed(2)}` : 'aporte voluntario';
+      return {
+        userIds: (reqs ?? []).map((r: any) => r.passenger_id),
+        title: 'Cambió tu viaje',
+        body: `${route}. Sale el ${tripWhen(trip.departure_time)}. Precio: ${price}.`,
+      };
     }
     const userId = String(input.userId ?? '');
     if (type === 'trip_accepted') {

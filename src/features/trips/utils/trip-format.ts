@@ -1,5 +1,6 @@
 import { formatUSD } from '../../../core/utils/monetization';
 import { Trip, TripRequest } from '../domain/entities/trip.entity';
+import { UpdateTripData } from '../domain/repositories/trip.repository';
 
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -84,3 +85,7 @@ export const shiftTime = (date: Date, by: { hours?: number; minutes?: number }):
   }
   return next;
 };
+
+/** Route, time or price: what an accepted passenger agreed to. */
+export const changesAgreement = (data: UpdateTripData) =>
+  [data.origin, data.destination, data.departureTime, data.price].some(value => value !== undefined);
