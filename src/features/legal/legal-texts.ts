@@ -2,15 +2,15 @@
  * Términos y Privacidad que se ven en la app.
  *
  * BORRADOR: describe lo que la app hace hoy, pero no lo ha revisado un abogado.
- * Antes de lanzar: revisarlo y completar SUPPORT_EMAIL.
+ * Antes de lanzar: revisarlo.
  * Después de cambiar algo aquí: "node scripts/build-legal-pages.js" y publicar
  * links/, para que las páginas web (App Store y Google Play piden el enlace)
  * digan lo mismo.
  * Si la app empieza a guardar o compartir otros datos, hay que actualizarlo.
  */
 
-/** Correo real de contacto. Vacío: la sección de contacto no lo muestra. */
-export const SUPPORT_EMAIL = '';
+/** El único correo que muestra la app: soporte, textos legales y ofertas de empleo. */
+export const SUPPORT_EMAIL = 'daviddev47@hotmail.com';
 
 export const LEGAL_UPDATED = '24 de diciembre de 2026';
 

@@ -93,6 +93,16 @@ export const JOB_MODALITIES: Record<string, string> = {
   HYBRID: 'Híbrido',
 };
 
+export const ACADEMIC_KINDS: Record<string, string> = {
+  HOLIDAY: 'Feriado',
+  BREAK: 'Vacaciones',
+  CLASSES: 'Clases',
+  TERM: 'Parcial',
+  GRADES: 'Notas',
+  ENROLLMENT: 'Matrícula y trámites',
+  GRADUATION: 'Titulación',
+};
+
 export const PLAN_CATEGORIES: Record<string, string> = {
   CAFE: '☕ Café',
   FIESTA: '🎉 Fiesta',

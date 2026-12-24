@@ -170,7 +170,7 @@ export const SetupScreen: React.FC = () => {
                 )}
                 <View style={styles.flex}>
                   <Text style={styles.itemTitle} numberOfLines={2}>{event.title}</Text>
-                  <Text style={styles.itemMeta} numberOfLines={1}>{formatEventDate(event.startTime)}</Text>
+                  <Text style={styles.itemMeta} numberOfLines={1}>{formatEventDate(event.startTime, event.isAllDay)}</Text>
                 </View>
                 {matches ? <Text style={styles.matchTag}>Para ti</Text> : null}
               </View>

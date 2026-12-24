@@ -25,6 +25,7 @@ import { thud } from '../../../../core/utils/haptics';
 import { colors, valley } from '../../../../config/colors';
 import { useEventStore } from '../store/event.store';
 import { EventCategory, Event } from '../../domain/entities/event.entity';
+import { allDayLabel } from '../utils/all-day';
 import { EventStackParamList } from '../../../../navigation/types';
 import LinearGradient from 'react-native-linear-gradient';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
@@ -97,7 +98,7 @@ export const EventDetailScreen = () => {
   // Text plus a link that opens the event in CamPlus (or a page with the stores).
   const handleShare = () => {
     if (!event) return;
-    const when = `${formatDate(event.startTime)} · ${formatTime(event.startTime)}`;
+    const when = event.isAllDay ? formatDate(event.startTime) : `${formatDate(event.startTime)} · ${formatTime(event.startTime)}`;
     const lines = [
       event.title,
       [when, event.location].filter(Boolean).join(' · '),
@@ -197,6 +198,14 @@ export const EventDetailScreen = () => {
     ? new Date(event.endTime) < new Date()
     : new Date(event.startTime).setHours(23, 59, 59) < Date.now();
   const tickets = over ? null : webLink(event.ticketUrl);
+  // Imported events hang from an administrator who neither organizes nor edits them here.
+  const source = event.sourceName ? { name: event.sourceName, link: webLink(event.sourceUrl) } : null;
+  const mine = !source && event.creatorId === userId;
+  const openSource = () => {
+    if (!source?.link) {return;}
+    const { url } = source.link;
+    Linking.openURL(url).catch(() => showDialog('No se pudo abrir el enlace', url));
+  };
   const openTickets = () => {
     if (!tickets) {return;}
     analytics.trackContact('EVENT', event.id);
@@ -240,7 +249,7 @@ export const EventDetailScreen = () => {
                 {new Date(event.startTime).toLocaleDateString('es-ES', { month: 'long' })}
               </Text>
               <Text style={[styles.time, { color: palette.ink }]}>
-                {formatTime(event.startTime)}{endsAt ? ` a ${endsAt}` : ''}
+                {event.isAllDay ? allDayLabel(event.startTime, event.endTime) : `${formatTime(event.startTime)}${endsAt ? ` a ${endsAt}` : ''}`}
               </Text>
             </View>
           </View>
@@ -321,7 +330,28 @@ export const EventDetailScreen = () => {
             </TouchableOpacity>
           </View>
 
-          {/* Organizer Section */}
+          {/* Where it was published, or who organizes it */}
+          {source ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Fuente</Text>
+              <TouchableOpacity
+                style={styles.place}
+                onPress={openSource}
+                disabled={!source.link}
+                accessibilityRole="link"
+                accessibilityLabel={`${source.name}, ver la publicación original`}
+                activeOpacity={0.8}>
+                <View style={styles.pin}>
+                  <MaterialCommunityIcons name="web" size={28} color={valley.tinta} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.placeText}>{source.name}</Text>
+                  <Text style={styles.organizerLabel}>Confirma ahí la hora y los cambios</Text>
+                </View>
+                <MaterialCommunityIcons name="open-in-new" size={20} color={valley.selva} />
+              </TouchableOpacity>
+            </View>
+          ) : (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Organizador</Text>
             <View style={styles.organizerCard}>
@@ -343,7 +373,8 @@ export const EventDetailScreen = () => {
               </View>
             </View>
           </View>
-          {event.creatorId === userId && (
+          )}
+          {mine && (
             <View style={styles.ownerActions}>
               <Button
                 label="Editar"
@@ -355,10 +386,10 @@ export const EventDetailScreen = () => {
               <Button label="Eliminar" icon="trash-can-outline" variant="danger" onPress={confirmDelete} style={styles.ownerAction} />
             </View>
           )}
-          {event.creatorId !== userId && (
+          {!mine && (
             <View>
               <ReportLink target="EVENT" id={event.id} style={styles.report} />
-              {event.creatorId ? (
+              {event.creatorId && !source ? (
                 <BlockLink person={{ id: event.creatorId, name: event.creator.name }} onBlocked={navigation.goBack} />
               ) : null}
             </View>

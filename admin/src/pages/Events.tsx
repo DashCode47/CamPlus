@@ -42,6 +42,9 @@ type EventRow = {
   is_acepted: boolean | null;
   is_featured: boolean | null;
   ticket_url: string | null;
+  is_all_day: boolean;
+  source_name: string | null;
+  source_url: string | null;
   created_at: string;
   profiles?: { full_name: string | null } | null;
   attendees?: { count: number }[];
@@ -118,7 +121,7 @@ export default function Events() {
     <>
       <PageHeader
         title="Eventos"
-        subtitle="Los eventos que crean los estudiantes no se ven en la app hasta que los apruebas."
+        subtitle="Los que crean los estudiantes y los que llegan cada día de la web de la ESPE no se ven en la app hasta que los apruebas."
         actions={
           <>
             <SearchInput value={search} onChange={setSearch} placeholder="Buscar evento" />
@@ -166,11 +169,30 @@ export default function Events() {
                     </div>
                   </div>
                 </Td>
-                <Td className="whitespace-nowrap text-stone-600">{formatDate(e.fecha_inicio)}</Td>
+                <Td className="whitespace-nowrap text-stone-600">
+                  {formatDate(e.fecha_inicio, !e.is_all_day)}
+                  {e.is_all_day && (
+                    <div className="text-xs text-stone-500">
+                      {e.fecha_fin && formatDate(e.fecha_fin, false) !== formatDate(e.fecha_inicio, false)
+                        ? `al ${formatDate(e.fecha_fin, false)}`
+                        : 'Sin hora'}
+                    </div>
+                  )}
+                </Td>
                 <Td>
-                  <Link to={`/usuarios/${e.creado_por}`} className="text-stone-700 hover:underline">
-                    {e.profiles?.full_name || 'Ver usuario'}
-                  </Link>
+                  {e.source_name ? (
+                    /^https?:\/\//.test(e.source_url ?? '') ? (
+                      <a href={e.source_url!} target="_blank" rel="noreferrer" className="text-stone-700 underline">
+                        {e.source_name}
+                      </a>
+                    ) : (
+                      e.source_name
+                    )
+                  ) : (
+                    <Link to={`/usuarios/${e.creado_por}`} className="text-stone-700 hover:underline">
+                      {e.profiles?.full_name || 'Ver usuario'}
+                    </Link>
+                  )}
                 </Td>
                 <Td className="tabular-nums text-stone-600">{e.attendees?.[0]?.count ?? '—'}</Td>
                 <Td>
@@ -237,6 +259,7 @@ function EventForm({
     precio: String(initial.precio ?? 0),
     imagen: initial.imagen ?? '',
     ticket_url: initial.ticket_url ?? '',
+    is_all_day: initial.is_all_day ?? false,
     is_acepted: initial.is_acepted ?? false,
     is_featured: initial.is_featured ?? false,
   });
@@ -255,6 +278,7 @@ function EventForm({
       precio: Number(f.precio) || 0,
       imagen: f.imagen.trim() || null,
       ticket_url: f.ticket_url.trim() || null,
+      is_all_day: f.is_all_day,
       is_acepted: f.is_acepted,
       is_featured: f.is_featured,
     };
@@ -332,6 +356,7 @@ function EventForm({
           <ImageField label="Imagen" value={f.imagen} onChange={(v) => set('imagen', v)} folder="events" />
         </div>
         <div className="flex flex-wrap gap-6 sm:col-span-2">
+          <Check label="Sin hora confirmada" hint="La app muestra solo el día. Quítalo al poner la hora." checked={f.is_all_day} onChange={(v) => set('is_all_day', v)} />
           <Check label="Aprobado" hint="Visible para todos en la app." checked={f.is_acepted} onChange={(v) => set('is_acepted', v)} />
           <Check label="Destacado" hint="Sale primero, con insignia." checked={f.is_featured} onChange={(v) => set('is_featured', v)} />
         </div>

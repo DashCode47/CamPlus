@@ -18,6 +18,7 @@ import { LoadError } from '../../../../components/LoadError';
 import { globalStyles } from '../../../../config/globalStyles';
 import { useEventStore } from '../store/event.store';
 import { EventCategory, Event } from '../../domain/entities/event.entity';
+import { allDayLabel } from '../utils/all-day';
 import { CommunityTab, EventStackParamList } from '../../../../navigation/types';
 import { PosterArt } from '../posters/EventPoster';
 import { PosterStack } from '../posters/PosterStack';
@@ -202,10 +203,11 @@ export const EventsScreen = () => {
     });
   };
 
-  const formatTimeRange = (startDate: string, endDate: string | null) => {
-    const start = formatTime(startDate);
-    if (endDate) {
-      const end = formatTime(endDate);
+  const formatTimeRange = ({ startTime, endTime, isAllDay }: Event) => {
+    if (isAllDay) {return allDayLabel(startTime, endTime);}
+    const start = formatTime(startTime);
+    if (endTime) {
+      const end = formatTime(endTime);
       return `${start} a ${end}`;
     }
     return start;
@@ -260,7 +262,7 @@ export const EventsScreen = () => {
   };
 
   const posterDetails = (event: Event) =>
-    [getCategoryType(event.category), formatTime(event.startTime), event.location].filter(Boolean).join(', ');
+    [getCategoryType(event.category), event.isAllDay ? null : formatTime(event.startTime), event.location].filter(Boolean).join(', ');
 
   // The strip lists only days with events, which can be weeks or months apart,
   // so each chip says its month (and the year when it isn't this one).
@@ -297,13 +299,13 @@ export const EventsScreen = () => {
         activeOpacity={0.8}>
         <View
           style={styles.eventCardContent}
-          {...cardSummary(`${event.title}, ${formatTimeRange(event.startTime, event.endTime)}, ${event.location}`, () => handleEventPress(event.id))}>
+          {...cardSummary(`${event.title}, ${formatTimeRange(event)}, ${event.location}`, () => handleEventPress(event.id))}>
           <View style={styles.eventArt}>
             <PosterArt id={event.id} imageUrl={event.imageUrl} />
           </View>
           <View style={styles.eventDetails}>
             <Text style={styles.eventTitle} numberOfLines={3}>{event.title}</Text>
-            <Text style={styles.eventInfo}>{formatTimeRange(event.startTime, event.endTime)}</Text>
+            <Text style={styles.eventInfo}>{formatTimeRange(event)}</Text>
             <Text style={styles.eventInfo} numberOfLines={1}>{event.location}</Text>
             {!event.isAccepted && <Text style={styles.pending}>En revisión, solo tú lo ves</Text>}
           </View>

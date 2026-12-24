@@ -15,15 +15,14 @@ import { colors, valley } from '../../../../config/colors';
 import { globalStyles } from '../../../../config/globalStyles';
 import { JobType, JOB_TYPE_LABELS } from '../../domain/entities/job.entity';
 import { useJobStore } from '../store/job.store';
+import { SUPPORT_EMAIL } from '../../../legal/legal-texts';
+import { showDialog } from '../../../../components/Dialog';
 import { JOB_LOOKS } from '../../domain/job-look';
 import { JobCard } from './JobCard';
 import { EmptyState } from '../../../../components/ui/EmptyState';
 import { LoadError } from '../../../../components/LoadError';
 import { Text, TextInput } from '../../../../components/ui/Text';
 import { Chip } from '../../../../components/ui/Chip';
-
-// Contact for companies that want to publish an offer (paid listing).
-const PUBLISH_CONTACT_EMAIL = 'empresas@camplus.app';
 
 const FILTERS: Array<{ label: string; value?: JobType }> = [
   { label: 'Todas' },
@@ -54,8 +53,10 @@ export const JobsBoard: React.FC = () => {
   }, [load, search]);
 
   const handlePublish = () => {
-    const subject = encodeURIComponent('Quiero publicar una oferta en CamPlus');
-    Linking.openURL(`mailto:${PUBLISH_CONTACT_EMAIL}?subject=${subject}`).catch(() => {});
+    const subject = encodeURIComponent('Oferta para publicar en CamPlus');
+    const body = encodeURIComponent('Puesto:\nEmpresa:\nEnlace o correo para postular:\nHasta cuándo:\n');
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`)
+      .catch(() => showDialog('No se pudo abrir el correo', `Escríbenos a ${SUPPORT_EMAIL}.`));
   };
 
   const renderEmpty = () => {
@@ -116,8 +117,8 @@ export const JobsBoard: React.FC = () => {
           ListFooterComponent={
             <TouchableOpacity style={styles.publishCard} onPress={handlePublish} activeOpacity={0.85} accessibilityRole="button">
               <View style={styles.flex}>
-                <Text style={styles.publishTitle}>¿Tu empresa busca talento?</Text>
-                <Text style={styles.publishText}>Publica tu oferta y llega a estudiantes de la zona.</Text>
+                <Text style={styles.publishTitle}>¿Sabes de una vacante?</Text>
+                <Text style={styles.publishText}>Envíanosla y la publicamos gratis.</Text>
               </View>
               <MaterialCommunityIcons name="arrow-right" size={24} color={colors.white} />
             </TouchableOpacity>

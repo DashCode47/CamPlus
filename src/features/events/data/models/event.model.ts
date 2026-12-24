@@ -19,6 +19,9 @@ export interface EventRow {
   is_featured?: boolean | null;
   is_acepted?: boolean | null;
   ticket_url?: string | null;
+  is_all_day?: boolean | null;
+  source_name?: string | null;
+  source_url?: string | null;
   created_at: string;
   updated_at: string;
   profiles?: ProfileRow | null;

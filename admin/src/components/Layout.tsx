@@ -7,6 +7,7 @@ const NAV: { to: string; label: string; icon: string; adminOnly?: boolean; group
   { to: '/reportes', label: 'Reportes', icon: '🚩', adminOnly: true, group: 'Comunidad' },
   { to: '/confesiones', label: 'Confesiones', icon: '🛡', group: 'Comunidad' },
   { to: '/eventos', label: 'Eventos', icon: '📅', adminOnly: true, group: 'Contenido' },
+  { to: '/calendario', label: 'Calendario académico', icon: '🎓', adminOnly: true, group: 'Contenido' },
   { to: '/planes', label: 'Planes', icon: '🤝', adminOnly: true, group: 'Contenido' },
   { to: '/marketplace', label: 'Marketplace', icon: '🛍', adminOnly: true, group: 'Contenido' },
   { to: '/negocios', label: 'Negocios', icon: '🏪', adminOnly: true, group: 'Ventas' },

@@ -30,6 +30,11 @@ export interface Event {
   /** Approved by a moderator; until then only its creator sees it. */
   isAccepted: boolean;
   ticketUrl: string | null;
+  /** The source gives the day but no hour: never show one. */
+  isAllDay: boolean;
+  /** Website it was brought from. Null: a person created it. */
+  sourceName: string | null;
+  sourceUrl: string | null;
   createdAt: string;
   updatedAt: string;
   attendeesCount: number;

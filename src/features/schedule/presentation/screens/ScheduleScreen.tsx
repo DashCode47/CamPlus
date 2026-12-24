@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { HomeStackParamList } from '../../../../navigation/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { LoadError } from '../../../../components/LoadError';
@@ -18,18 +20,25 @@ import { formatLength, freeBefore } from '../../utils/day-plots';
 import { classStatus, classesForDay, isoDay, toMinutes, weekDate } from '../../utils/schedule.utils';
 import { ClassFormModal } from '../components/ClassFormModal';
 import { ClassPlot } from '../components/ClassPlot';
+import { AcademicDateRow } from '../components/AcademicDateRow';
+import { useAcademicDatesStore } from '../store/academic-dates.store';
+import { currentAndNext, dayKey, dayOff } from '../../utils/academic-dates';
 import { useScheduleStore } from '../store/schedule.store';
 
 const DAYS: DayOfWeek[] = [1, 2, 3, 4, 5, 6];
 const NOON = 12;
 /** Colors that fit under a day's number. */
 const MAX_MARKS = 4;
+/** Academic dates shown here; the rest are one tap away. */
+const MAX_DATES = 3;
 
 /** The week, one day at a time: its classes on the sun's path, and below as plots as tall as they are long. */
 export const ScheduleScreen: React.FC = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const insets = useSafeAreaInsets();
   const { classes, isLoading, hasLoaded, error, fetchSchedule, saveClass, removeClass } = useScheduleStore();
+
+  const { dates, fetchDates } = useAcademicDatesStore();
 
   const [now, setNow] = useState(() => new Date());
   const today = isoDay(now);
@@ -40,6 +49,8 @@ export const ScheduleScreen: React.FC = () => {
   useEffect(() => {
     if (!hasLoaded) {fetchSchedule();}
   }, [hasLoaded, fetchSchedule]);
+
+  useEffect(() => { fetchDates(); }, [fetchDates]);
 
   useFocusEffect(
     useCallback(() => {
@@ -71,6 +82,8 @@ export const ScheduleScreen: React.FC = () => {
   };
 
   const dayName = DAY_LABELS[selectedDay];
+  const off = dayOff(dates, dayKey(weekDate(selectedDay, now)));
+  const upcoming = currentAndNext(dates, dayKey(now)).slice(0, MAX_DATES);
   const failed = !!error && classes.length === 0;
 
   return (
@@ -114,6 +127,12 @@ export const ScheduleScreen: React.FC = () => {
         </View>
 
         <View style={styles.list}>
+          {off ? (
+            <View style={styles.off}>
+              <MaterialCommunityIcons name="beach" size={24} color={valley.tinta} />
+              <Text style={styles.offText}>{off.title}. Según el calendario de la ESPE, este día no hay clases.</Text>
+            </View>
+          ) : null}
           {!hasLoaded && classes.length === 0 ? (
             <ActivityIndicator style={styles.loading} size="large" color={valley.selva} />
           ) : failed ? (
@@ -168,6 +187,19 @@ export const ScheduleScreen: React.FC = () => {
               <Text style={styles.hintText}>Te avisamos {REMINDER_MINUTES_BEFORE} minutos antes de cada clase.</Text>
             </View>
           ) : null}
+
+          {upcoming.length > 0 ? (
+            <View style={styles.dates}>
+              <View style={styles.heading}>
+                <Text style={styles.title} accessibilityRole="header">Fechas de la U</Text>
+                <TouchableOpacity style={styles.all} onPress={() => navigation.navigate('AcademicCalendar')} accessibilityRole="button">
+                  <Text style={styles.allText}>Ver todas</Text>
+                  <MaterialCommunityIcons name="chevron-right" size={20} color={valley.selva} />
+                </TouchableOpacity>
+              </View>
+              {upcoming.map(date => <AcademicDateRow key={date.id} date={date} today={dayKey(now)} />)}
+            </View>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -210,6 +242,11 @@ const styles = StyleSheet.create({
   free: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingLeft: 16 },
   freeDot: { width: 4, height: 4, borderRadius: 2, marginVertical: 4, backgroundColor: '#8FA097' },
   freeText: { fontSize: 15, fontWeight: '600', color: '#4C5A53' },
+  off: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 18, borderRadius: 4, borderTopRightRadius: 22, backgroundColor: valley.cielo },
+  offText: { flex: 1, fontSize: 15, fontWeight: '600', color: valley.tinta },
+  dates: { marginTop: 34 },
+  all: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
+  allText: { fontSize: 15, fontWeight: '600', color: valley.selva },
   hint: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 },
   hintText: { flex: 1, fontSize: 15, color: '#33413A' },
   add: {

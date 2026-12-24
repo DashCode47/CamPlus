@@ -71,10 +71,12 @@ export const benefitsForYou = (establishments: Establishment[], interests: strin
 const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/** "Vie 12 dic · 21:00" */
-export const formatEventDate = (iso: string) => {
+/** "Vie 12 dic · 21:00", or only the day when the hour is unknown. */
+export const formatEventDate = (iso: string, allDay = false) => {
   const d = new Date(iso);
+  const day = `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  if (allDay) {return day;}
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} · ${hh}:${mm}`;
+  return `${day} · ${hh}:${mm}`;
 };

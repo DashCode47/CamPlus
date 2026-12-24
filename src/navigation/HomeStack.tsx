@@ -12,6 +12,7 @@ import { DeleteAccountScreen } from '../features/auth/presentation/screens/Delet
 import { BlockedPeopleScreen } from '../features/blocks/presentation/screens/BlockedPeopleScreen';
 import { LegalScreen } from '../features/legal/presentation/screens/LegalScreen';
 import { ScheduleScreen } from '../features/schedule/presentation/screens/ScheduleScreen';
+import { AcademicCalendarScreen } from '../features/schedule/presentation/screens/AcademicCalendarScreen';
 import { NotificationSettingsScreen } from '../features/notifications/presentation/screens/NotificationSettingsScreen';
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -29,6 +30,7 @@ export const HomeStack = () => {
       <Stack.Screen name={BENEFIT_STACK} component={BenefitsNavigator} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Schedule" component={ScheduleScreen} />
+      <Stack.Screen name="AcademicCalendar" component={AcademicCalendarScreen} />
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
       <Stack.Screen name="BlockedPeople" component={BlockedPeopleScreen} />
       <Stack.Screen name="Legal" component={LegalScreen} />

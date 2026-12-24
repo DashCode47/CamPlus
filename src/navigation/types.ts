@@ -48,6 +48,7 @@ export type HomeStackParamList = {
   BenefitStack: undefined;
   Profile: undefined;
   Schedule: undefined;
+  AcademicCalendar: undefined;
   NotificationSettings: undefined;
   BlockedPeople: undefined;
   Legal: LegalParams;

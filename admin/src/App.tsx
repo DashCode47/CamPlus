@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard';
 import Users from './pages/Users';
 import UserDetail from './pages/UserDetail';
 import Events from './pages/Events';
+import AcademicCalendar from './pages/AcademicCalendar';
 import Establishments from './pages/Establishments';
 import Banners from './pages/Banners';
 import Jobs from './pages/Jobs';
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="usuarios" element={<Users />} />
             <Route path="usuarios/:id" element={<UserDetail />} />
             <Route path="eventos" element={<Events />} />
+            <Route path="calendario" element={<AcademicCalendar />} />
             <Route path="negocios" element={<Establishments />} />
             <Route path="banners" element={<Banners />} />
             <Route path="empleos" element={<Jobs />} />

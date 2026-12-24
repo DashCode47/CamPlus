@@ -40,9 +40,10 @@ export class EventRepositoryImpl implements IEventRepository {
       }
       // Only events a moderator approved, plus the user's own so a new event
       // doesn't vanish for the person who created it while it waits for review.
+      // Imported events hang from an administrator who didn't create them.
       const { data: { session } } = await supabase.auth.getSession();
       const userId = session?.user?.id;
-      groups.push(userId ? `or(is_acepted.is.true,creado_por.eq.${userId})` : 'is_acepted.is.true');
+      groups.push(userId ? `or(is_acepted.is.true,and(creado_por.eq.${userId},source_name.is.null))` : 'is_acepted.is.true');
       query = query.or(`and(${groups.join(',')})`);
       if (params?.location?.trim()) {
         query = query.ilike('ubicacion', `%${params.location.trim()}%`);
@@ -120,6 +121,7 @@ export class EventRepositoryImpl implements IEventRepository {
         .from('events')
         .select('*, profiles!creado_por(full_name, avatar_url, career)')
         .eq('creado_por', session.user.id)
+        .is('source_name', null)
         .order('fecha_inicio', { ascending: true });
       if (error) return left(new ServerFailure(error.message));
       const now = new Date();
