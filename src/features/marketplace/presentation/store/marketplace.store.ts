@@ -14,7 +14,7 @@ interface MarketplaceState {
   totalProducts: number;
   
   fetchProducts: (params?: { category?: ProductCategory; excludeCategory?: ProductCategory; search?: string; page?: number; limit?: number }) => Promise<void>;
-  createProduct: (data: { title: string; description: string; price: number; category: ProductCategory; images?: { base64: string; type: string; name: string }[]; contact?: string; authorId: string }) => Promise<void>;
+  createProduct: (data: { id?: string; title: string; description: string; price: number; category: ProductCategory; images?: { base64: string; type: string; name: string }[]; contact?: string; authorId: string }) => Promise<void>;
   /** Throws when it can't be saved. `newImages` are uploaded and added after `changes.imageUrls`. */
   updateProduct: (product: Product, changes: ProductChanges, newImages?: { base64: string; type: string; name: string }[]) => Promise<Product>;
   /** Throws when it can't be deleted. */
@@ -84,18 +84,20 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   },
 
   createProduct: async (data) => {
-    set({ isLoading: true, error: null });
+    // Not `isLoading`: the list is hidden behind the form, and iOS leaves its spinner on.
+    set({ error: null });
+    const imageUrls: string[] = [];
     try {
       const { images, ...rest } = data;
-      const imageUrls: string[] = [];
       for (const img of images ?? []) {
         const url = await productRepository.uploadImage(img);
         imageUrls.push(url);
       }
       const newProduct = await productRepository.createProduct({ ...rest, imageUrls });
-      set({ products: [newProduct, ...get().products], myProducts: [newProduct, ...get().myProducts], isLoading: false });
+      set({ products: [newProduct, ...get().products], myProducts: [newProduct, ...get().myProducts] });
     } catch (error: any) {
-      set({ error: error.message, isLoading: false });
+      await productRepository.removeImages(imageUrls);
+      set({ error: error.message });
       throw error;
     }
   },

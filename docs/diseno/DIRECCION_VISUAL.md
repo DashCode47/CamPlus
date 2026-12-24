@@ -59,5 +59,6 @@ Versiones revisadas en npm el 24 de diciembre de 2026.
 - **Primera impresión:** hecha en la misma rama (24 dic 2026): el sol avanza contigo. Amanece en el Splash, la Bienvenida va de la mañana a la noche y cada paso de Registro y de la configuración inicial mueve el sol una parada.
 - **Hechos también:** Mi horario y Mi perfil, con sus formularios, y los planes: detalle, crear, editar, Mis planes, participantes y comentarios. Cada plan es un cartel del color de su tipo.
 - **Crear y editar evento:** hecho (24 dic 2026). Se llena sobre su propio cartel, que es el mismo que saldrá en Comunidad.
-- **Faltan:** crear anuncio y las secundarias.
+- **Crear y editar anuncio:** hecho (24 dic 2026). Se llena sobre su puesto, con el toldo del color de la categoría, o sobre su casa si es un arriendo.
+- **Faltan:** las secundarias (Notificaciones, Legales, Eliminar cuenta y Moderación).
 - **Siguiente:** probar todo en un Android de gama baja, en un iPhone real y con VoiceOver.

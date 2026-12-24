@@ -8,7 +8,8 @@ export type ProductChanges = Partial<
 export interface IProductRepository {
   getProducts(params?: { category?: ProductCategory; excludeCategory?: ProductCategory; search?: string; page?: number; limit?: number }): Promise<{ products: Product[]; total: number }>;
   getProductById(id: string): Promise<Product | null>;
-  createProduct(data: { title: string; description: string; price: number; category: ProductCategory; imageUrls?: string[]; contact?: string; authorId: string }): Promise<Product>;
+  /** `id` can be chosen beforehand: a rental's house is drawn from it, so its preview is the real one. */
+  createProduct(data: { id?: string; title: string; description: string; price: number; category: ProductCategory; imageUrls?: string[]; contact?: string; authorId: string }): Promise<Product>;
   /** The signed-in user's own listings, sold and expired ones too, newest first. */
   getMyProducts(): Promise<Product[]>;
   updateProduct(id: string, data: ProductChanges): Promise<Product>;

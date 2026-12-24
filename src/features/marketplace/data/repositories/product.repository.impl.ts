@@ -92,11 +92,12 @@ export class ProductRepositoryImpl implements IProductRepository {
     return ProductMapper.toEntity(mappedItem);
   }
 
-  async createProduct(data: { title: string; description: string; price: number; category: ProductCategory; imageUrls?: string[]; contact?: string; authorId: string }): Promise<Product> {
+  async createProduct(data: { id?: string; title: string; description: string; price: number; category: ProductCategory; imageUrls?: string[]; contact?: string; authorId: string }): Promise<Product> {
     const urls = data.imageUrls ?? [];
     const { data: product, error } = await supabase
       .from(PRODUCTS_TABLE)
       .insert({
+        ...(data.id ? { id: data.id } : null),
         title: data.title,
         description: data.description,
         price: data.price,

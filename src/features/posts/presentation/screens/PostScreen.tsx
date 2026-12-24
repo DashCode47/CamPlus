@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 // import LinearGradient from 'react-native-linear-gradient';
 import { Appbar, Chip } from 'react-native-paper';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PostStackParamList } from '../../../../navigation/types';
 import { PostType } from '../../domain/entities/post.entity';
@@ -75,6 +75,7 @@ export const PostScreen = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORIES);
   const [showingSaved, setShowingSaved] = useState(false);
   const navigation = useNavigation<PostScreenNavigationProp>();
+  const isFocused = useIsFocused();
 
   const { user } = useAuthStore();
   const { posts, isLoading: postsLoading, fetchPosts } = usePostStore();
@@ -96,7 +97,8 @@ export const PostScreen = () => {
         const q = searchQuery.trim().toLowerCase();
         return !q || p.title.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q);
       })
-    : products;
+    // One just published or edited may belong to another section or category.
+    : products.filter(p => (p.category === 'HOUSING') === isStreet && (isStreet || !selectedValue || p.category === selectedValue));
 
   const loadProducts = () => {
     if (showingSaved) {
@@ -234,7 +236,8 @@ export const PostScreen = () => {
         style={styles.flatListStyle}
         refreshControl={
           <RefreshControl
-            refreshing={loading}
+            // iOS leaves the spinner on if the list reloads while another screen covers it.
+            refreshing={loading && isFocused}
             onRefresh={handleRefresh}
             colors={[colors.primary]}
             tintColor={colors.primary}
