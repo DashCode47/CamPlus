@@ -335,6 +335,11 @@ export const EventsScreen = () => {
       <ScreenHeader
         title="Comunidad"
         dark={night}
+        left={
+          activeTab === 'eventos' ? (
+            <HeaderButton icon="calendar-account" accessibilityLabel="Mis eventos" onPress={() => navigation.navigate('MyEvents')} />
+          ) : null
+        }
         right={
           activeTab === 'confesiones' && isModerator ? (
             <HeaderButton

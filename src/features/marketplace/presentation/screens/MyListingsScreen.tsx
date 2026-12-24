@@ -61,11 +61,16 @@ const Action: React.FC<{ label: string; icon: string; onPress: () => void; dange
 };
 
 /** The student's own listings and events: edit, mark as sold, renew or delete. */
-export const MyListingsScreen: React.FC = () => {
+export const MyListingsScreen: React.FC = () => <OwnListings />;
+
+/** Only the events, for Comunidad. */
+export const MyEventsScreen: React.FC = () => <OwnListings eventsOnly />;
+
+const OwnListings: React.FC<{ eventsOnly?: boolean }> = ({ eventsOnly = false }) => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<PostStackParamList, 'MyListings'>>();
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<'products' | 'events'>(route.params?.tab ?? 'products');
+  const [tab, setTab] = useState<'products' | 'events'>(eventsOnly ? 'events' : route.params?.tab ?? 'products');
   const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -77,11 +82,11 @@ export const MyListingsScreen: React.FC = () => {
 
   const load = useCallback(async () => {
     await Promise.all([
-      useMarketplaceStore.getState().fetchMyProducts(),
+      eventsOnly ? null : useMarketplaceStore.getState().fetchMyProducts(),
       useEventStore.getState().fetchMyEvents(),
     ]);
     setLoaded(true);
-  }, []);
+  }, [eventsOnly]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -132,6 +137,10 @@ export const MyListingsScreen: React.FC = () => {
 
   // Events live in the Comunidad tab.
   const openEvents = (screen: string, params?: object) => {
+    if (eventsOnly) {
+      navigation.navigate(screen as never, params as never);
+      return;
+    }
     const tabs = navigation.getParent();
     const state = tabs?.getState();
     const returnTab = state?.routes[state.index ?? 0]?.name;
@@ -239,16 +248,18 @@ export const MyListingsScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Mis publicaciones" onBack={() => navigation.goBack()} />
-      <SegmentedControl
-        style={styles.segments}
-        value={tab}
-        onChange={setTab}
-        segments={[
-          { key: 'products', label: 'Anuncios', icon: 'tag-outline' },
-          { key: 'events', label: 'Eventos', icon: 'calendar-star' },
-        ]}
-      />
+      <ScreenHeader title={eventsOnly ? 'Mis eventos' : 'Mis publicaciones'} onBack={() => navigation.goBack()} />
+      {eventsOnly ? null : (
+        <SegmentedControl
+          style={styles.segments}
+          value={tab}
+          onChange={setTab}
+          segments={[
+            { key: 'products', label: 'Anuncios', icon: 'tag-outline' },
+            { key: 'events', label: 'Eventos', icon: 'calendar-star' },
+          ]}
+        />
+      )}
       <ScrollView
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}>

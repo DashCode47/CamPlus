@@ -42,6 +42,7 @@ export const EditTripScreen = () => {
     notes: '',
   });
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [tellPassengers, setTellPassengers] = useState(false);
   // The typed text is kept apart from the number: "12." is a step towards "12.5".
   const [priceText, setPriceText] = useState('');
 
@@ -78,6 +79,9 @@ export const EditTripScreen = () => {
     }
   };
 
+  const accepted = trip ? requestsWith(trip, 'ACCEPTED').length : 0;
+  const minSeats = accepted > 0 ? 0 : 1;
+
   const handleInputChange = (field: keyof UpdateTripData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
@@ -91,21 +95,10 @@ export const EditTripScreen = () => {
       showDialog('Falta el destino', 'Escribe a dónde vas.');
       return false;
     }
-    if (formData.availableSeats !== undefined && formData.availableSeats < 1) {
+    // These are the free seats: with everyone on board, none left is fine.
+    if ((formData.availableSeats ?? 0) < minSeats) {
       showDialog('Faltan asientos', 'Tiene que haber al menos uno disponible.');
       return false;
-    }
-    if (trip && formData.availableSeats !== undefined) {
-      const acceptedPassengers = trip.requests?.filter(
-        (req: any) => req.status === 'ACCEPTED'
-      ).length || 0;
-      if (formData.availableSeats < acceptedPassengers) {
-        showDialog(
-          'Faltan asientos',
-          `Ya aceptaste a ${acceptedPassengers} ${acceptedPassengers === 1 ? 'pasajero' : 'pasajeros'}.`
-        );
-        return false;
-      }
     }
     if (formData.departureTime) {
       const departureDate = new Date(formData.departureTime);
@@ -152,6 +145,8 @@ export const EditTripScreen = () => {
     try {
       setLoading(true);
       await updateTrip(tripId, updateData);
+      // Notes and free seats don't change the trip they agreed to.
+      setTellPassengers(accepted > 0 && ['origin', 'destination', 'departureTime', 'price'].some(key => key in updateData));
       setShowSuccessModal(true);
     } catch (error: any) {
       console.error('Error updating trip:', error);
@@ -174,7 +169,6 @@ export const EditTripScreen = () => {
   }
 
   const departure = new Date(formData.departureTime ?? trip.departureTime);
-  const accepted = requestsWith(trip, 'ACCEPTED').length;
 
   return (
     <View style={styles.container}>
@@ -207,7 +201,8 @@ export const EditTripScreen = () => {
               hint={accepted > 0 ? `Ya aceptaste a ${accepted} ${accepted === 1 ? 'pasajero' : 'pasajeros'}.` : undefined}>
               <SeatsField
                 value={formData.availableSeats ?? trip.availableSeats}
-                min={1}
+                min={minSeats}
+                emptyText="Viaje lleno: nadie más puede pedir puesto."
                 max={Math.max(10, trip.availableSeats)}
                 onChange={seats => handleInputChange('availableSeats', seats)}
               />
@@ -247,7 +242,9 @@ export const EditTripScreen = () => {
       <SuccessModal
         visible={showSuccessModal}
         title="Viaje actualizado"
-        message="Guardamos los cambios de tu viaje."
+        message={tellPassengers
+          ? `Guardamos los cambios, pero CamPlus no avisa a ${accepted === 1 ? 'tu pasajero' : 'tus pasajeros'}. Cuéntale${accepted === 1 ? '' : 's'} qué cambió.`
+          : 'Guardamos los cambios de tu viaje.'}
         buttonText="Ver viaje"
         icon="check-circle"
         onClose={() => {

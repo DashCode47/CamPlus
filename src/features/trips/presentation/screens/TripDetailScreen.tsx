@@ -210,6 +210,10 @@ export const TripDetailScreen = () => {
             </View>
           )}
 
+          {isDriver && !left && !cancelled ? (
+            <Button label="Editar viaje" icon="pencil-outline" variant="secondary" onPress={() => navigation.navigate('EditTrip', { tripId })} />
+          ) : null}
+
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Quién va</Text>
             <Seats taken={passengers.length} free={trip.availableSeats} size="large" />

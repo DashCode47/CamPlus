@@ -207,7 +207,11 @@ export class TripRepositoryImpl implements ITripRepository {
       if (data.origin !== undefined) update.origin = data.origin.trim();
       if (data.destination !== undefined) update.destination = data.destination.trim();
       if (data.departureTime !== undefined) update.departure_time = data.departureTime;
-      if (data.availableSeats !== undefined) update.available_seats = data.availableSeats;
+      if (data.availableSeats !== undefined) {
+        update.available_seats = data.availableSeats;
+        // A full trip takes requests again once it has a free seat.
+        update.status = data.availableSeats > 0 ? 'ACTIVE' : 'FULL';
+      }
       if (data.price !== undefined) update.price = data.price ?? null;
       if (data.notes !== undefined) update.notes = data.notes?.trim() || null;
 
@@ -216,10 +220,12 @@ export class TripRepositoryImpl implements ITripRepository {
         .update(update)
         .eq('id', id)
         .eq('driver_id', user.id)
+        .neq('status', 'CANCELLED')
         .select('*, profiles!driver_id(full_name, avatar_url, career), trip_vehicles(model, color, plate)')
-        .single();
+        .maybeSingle();
       
       if (error) return left(new ServerFailure(error.message));
+      if (!updated) return left(new ServerFailure('Este viaje ya no se puede editar.'));
 
       const trip = TripMapper.mapRowToTrip(updated as TripRow);
       return right(trip);

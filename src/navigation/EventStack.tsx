@@ -9,6 +9,7 @@ import { MyPlansScreen } from '../features/events/presentation/screens/MyPlansSc
 import { ManagePlanParticipantsScreen } from '../features/events/presentation/screens/ManagePlanParticipantsScreen';
 import { PlanCommentsScreen } from '../features/events/presentation/screens/PlanCommentsScreen';
 import { ModerationScreen } from '../features/confessions/presentation/screens/ModerationScreen';
+import { MyEventsScreen } from '../features/marketplace/presentation/screens/MyListingsScreen';
 
 const Stack = createNativeStackNavigator<EventStackParamList>();
 
@@ -20,6 +21,7 @@ export const EventStack = () => {
       <Stack.Screen name="CreateEvent" component={CreateEventScreen} />
       <Stack.Screen name="EditPlan" component={EditPlanScreen} />
       <Stack.Screen name="MyPlans" component={MyPlansScreen} />
+      <Stack.Screen name="MyEvents" component={MyEventsScreen} />
       <Stack.Screen name="ManagePlanParticipants" component={ManagePlanParticipantsScreen} />
       <Stack.Screen name="PlanComments" component={PlanCommentsScreen} />
       <Stack.Screen name="Moderation" component={ModerationScreen} />

@@ -101,7 +101,7 @@ export const DepartureFields: React.FC<{ value: Date | null; suggested?: Date; o
 };
 
 /** Free seats, drawn as they will show on the trip. */
-export const SeatsField: React.FC<{ value: number; min: number; max?: number; onChange: (seats: number) => void }> = ({ value, min, max = 10, onChange }) => {
+export const SeatsField: React.FC<{ value: number; min: number; max?: number; /** Shown at zero. */ emptyText?: string; onChange: (seats: number) => void }> = ({ value, min, max = 10, emptyText = '¿Cuántas personas pueden ir contigo?', onChange }) => {
   const button = (step: 1 | -1) => {
     const next = value + step;
     const disabled = next < min || next > max;
@@ -124,7 +124,7 @@ export const SeatsField: React.FC<{ value: number; min: number; max?: number; on
         <Text style={styles.seatsValue} accessibilityLabel={`${value} puestos libres`}>{value}</Text>
         {button(1)}
       </View>
-      {value > 0 ? <Seats taken={value} free={0} /> : <Text style={styles.hint}>¿Cuántas personas pueden ir contigo?</Text>}
+      {value > 0 ? <Seats taken={value} free={0} /> : <Text style={styles.hint}>{emptyText}</Text>}
     </View>
   );
 };

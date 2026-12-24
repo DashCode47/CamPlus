@@ -99,6 +99,7 @@ export type EventStackParamList = {
   CreateEvent: { event?: Event; returnTab?: string } | undefined;
   EditPlan: { planId: string };
   MyPlans: undefined;
+  MyEvents: undefined;
   ManagePlanParticipants: { planId: string };
   PlanComments: { planId: string; planTitle?: string };
 };

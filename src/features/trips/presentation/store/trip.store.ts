@@ -142,7 +142,9 @@ export const useTripStore = create<TripStore>((set, get) => ({
   updateTrip: async (tripId: string, data: UpdateTripData) => {
     const result = await repository.updateTrip(tripId, data);
     if (result.isRight()) {
-      get().updateTripInStore(result.value);
+      // The answer comes without the requests: keep the ones already loaded.
+      const known = [...get().trips, ...get().myTrips].find(t => t.id === tripId);
+      get().updateTripInStore({ ...result.value, requests: known?.requests });
     } else {
       throw new Error(result.value.message);
     }
