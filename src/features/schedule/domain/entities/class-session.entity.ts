@@ -36,4 +36,15 @@ export const DAY_SHORT_LABELS: Record<DayOfWeek, string> = {
   7: 'Dom',
 };
 
-export const CLASS_COLORS = ['#105A39', '#F7B634', '#2F6FDE', '#E63E2F', '#8E44AD', '#16965D', '#FF9101', '#0F9BB5'];
+/** What can be picked. Classes saved with older colors keep theirs. */
+export const CLASS_COLOR_NAMES: Record<string, string> = {
+  '#0B4A33': 'verde selva',
+  '#FFC629': 'maíz',
+  '#79C8F5': 'cielo',
+  '#F2552C': 'achiote',
+  '#B81B52': 'buganvilla',
+  '#17153B': 'noche',
+  '#5DBB63': 'verde claro',
+  '#FFA9C6': 'rosado',
+};
+export const CLASS_COLORS = Object.keys(CLASS_COLOR_NAMES);

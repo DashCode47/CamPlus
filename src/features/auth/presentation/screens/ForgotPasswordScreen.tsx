@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -12,11 +13,15 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { AuthStackParamList } from '../../../../navigation/types';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { MIN_PASSWORD } from '../../../../core/utils/auth-message';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
 import { useAuthStore } from '../store/auth.store';
-import { Text, TextInput } from '../../../../components/ui/Text';
+import { Button } from '../../../../components/ui/Button';
+import { FormField } from '../../../../components/ui/FormField';
+import { Text } from '../../../../components/ui/Text';
+import { TextField } from '../../../../components/ui/TextField';
+import { ValleyBand } from '../../../home/valley/ValleyBand';
 
 const RESEND_SECONDS = 60;
 
@@ -80,21 +85,19 @@ export const ForgotPasswordScreen = () => {
   };
 
   const primary = (label: string, onPress: () => void, enabled: boolean) => (
-    <TouchableOpacity
-      style={[styles.button, (!enabled || busy) && styles.buttonDisabled]}
-      onPress={onPress}
-      disabled={!enabled || busy}
-      accessibilityRole="button"
-      activeOpacity={0.85}>
-      {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.buttonText}>{label}</Text>}
-    </TouchableOpacity>
+    <Button label={label} onPress={onPress} disabled={!enabled} loading={busy} style={styles.button} />
   );
+  // It is night until the code is sent, and day once the password changes.
+  const hour = changed ? 9.5 : sent ? 6.8 : 21;
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
       <ScreenHeader title="Recuperar contraseña" onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <ValleyBand top={192} bottom={366} hour={hour} />
+          <View style={styles.content}>
           {changed ? (
             <>
               <Text style={styles.title}>Tu contraseña ya cambió</Text>
@@ -106,7 +109,7 @@ export const ForgotPasswordScreen = () => {
               ) : (
                 <>
                   <Text style={styles.text}>Entrando a CamPlus…</Text>
-                  <ActivityIndicator color={colors.primary} />
+                  <ActivityIndicator color={valley.selva} />
                 </>
               )}
             </>
@@ -114,11 +117,11 @@ export const ForgotPasswordScreen = () => {
             <>
               <Text style={styles.title}>¿Cuál es tu correo?</Text>
               <Text style={styles.text}>Te enviaremos un código para crear una contraseña nueva.</Text>
-              <Text style={styles.label}>Correo electrónico</Text>
               {/* Keys: without them React reuses this field, and its keyboard, for the code. */}
-              <TextInput
-                key="email"
-                style={styles.input}
+              <FormField key="email" label="Correo" error={error}>
+              <TextField
+                icon="email-outline"
+                invalid={!!error}
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -126,9 +129,9 @@ export const ForgotPasswordScreen = () => {
                 keyboardType="email-address"
                 textContentType="username"
                 autoComplete="email"
-                accessibilityLabel="Correo electrónico"
+                accessibilityLabel="Correo"
               />
-              {error ? <Text style={styles.error}>{error}</Text> : null}
+              </FormField>
               {primary('Enviar código', sendCode, emailOk)}
             </>
           ) : (
@@ -137,10 +140,9 @@ export const ForgotPasswordScreen = () => {
               <Text style={styles.text}>
                 Si hay una cuenta con {email.trim()}, te llegará un código. Mira también en correo no deseado.
               </Text>
-              <Text style={styles.label}>Código</Text>
-              <TextInput
-                key="code"
-                style={[styles.input, styles.code]}
+              <FormField key="code" label="Código">
+              <TextField
+                style={styles.code}
                 value={code}
                 onChangeText={text => setCode(text.replace(/\D/g, ''))}
                 keyboardType="number-pad"
@@ -149,10 +151,10 @@ export const ForgotPasswordScreen = () => {
                 maxLength={10}
                 accessibilityLabel="Código"
               />
-              <Text style={styles.label}>Contraseña nueva</Text>
-              <View style={styles.passwordRow}>
-                <TextInput
-                  style={[styles.input, styles.flex, styles.passwordInput]}
+              </FormField>
+              <FormField label="Contraseña nueva" hint={`Mínimo ${MIN_PASSWORD} caracteres.`} error={error}>
+                <TextField
+                  icon="lock-outline"
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry={!showPassword}
@@ -161,17 +163,17 @@ export const ForgotPasswordScreen = () => {
                   textContentType="newPassword"
                   autoComplete="new-password"
                   accessibilityLabel="Contraseña nueva"
+                  right={
+                    <TouchableOpacity
+                      onPress={() => setShowPassword(!showPassword)}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                      <MaterialCommunityIcons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textMuted} />
+                    </TouchableOpacity>
+                  }
                 />
-                <TouchableOpacity
-                  style={styles.eye}
-                  onPress={() => setShowPassword(!showPassword)}
-                  accessibilityRole="button"
-                  accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
-                  <MaterialCommunityIcons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color="#5F6461" />
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.hint}>Mínimo {MIN_PASSWORD} caracteres.</Text>
-              {error ? <Text style={styles.error}>{error}</Text> : null}
+              </FormField>
               {primary('Cambiar contraseña', save, codeOk && passwordOk)}
               <TouchableOpacity style={styles.link} onPress={sendCode} disabled={wait > 0 || busy} accessibilityRole="button">
                 <Text style={[styles.linkText, wait > 0 && styles.linkOff]}>
@@ -190,6 +192,7 @@ export const ForgotPasswordScreen = () => {
               </TouchableOpacity>
             </>
           )}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -198,38 +201,14 @@ export const ForgotPasswordScreen = () => {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { flex: 1, backgroundColor: colors.white },
-  content: { padding: 24, paddingBottom: 48 },
-  title: { fontSize: 24, fontWeight: '800', color: colors.primaryDark },
-  text: { fontSize: 15, lineHeight: 21, color: '#4F5451', marginTop: 6, marginBottom: 16 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.primaryDark, marginTop: 8, marginBottom: 6 },
-  input: {
-    minHeight: 50,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#D5DAD7',
-    backgroundColor: '#F5F7F6',
-    paddingHorizontal: 16,
-    fontSize: 16,
-    color: colors.primaryDark,
-  },
-  code: { fontSize: 22, letterSpacing: 6, fontWeight: '700' },
-  passwordRow: { flexDirection: 'row', alignItems: 'center' },
-  passwordInput: { paddingRight: 52 },
-  eye: { position: 'absolute', right: 0, width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
-  hint: { fontSize: 13, color: '#5F6461', marginTop: 6 },
-  error: { fontSize: 14, fontWeight: '600', color: '#B42318', marginTop: 12 },
-  button: {
-    marginTop: 20,
-    minHeight: 52,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonDisabled: { opacity: 0.45 },
-  buttonText: { fontSize: 16, fontWeight: '700', color: colors.white },
+  container: { flex: 1, backgroundColor: valley.papel },
+  scroll: { paddingBottom: 48 },
+  content: { paddingHorizontal: 20, paddingTop: 22 },
+  title: { fontSize: 28, lineHeight: 30, fontWeight: '800', color: valley.tinta },
+  text: { fontSize: 16, lineHeight: 23, color: '#33413A', marginTop: 6, marginBottom: 20 },
+  code: { fontSize: 24, letterSpacing: 6, fontWeight: '700' },
+  button: { marginTop: 4 },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
-  linkText: { fontSize: 15, fontWeight: '600', color: colors.primary },
+  linkText: { fontSize: 15, fontWeight: '700', color: valley.selva },
   linkOff: { color: '#5F6461' },
 });

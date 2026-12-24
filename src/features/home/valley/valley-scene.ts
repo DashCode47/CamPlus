@@ -140,6 +140,16 @@ export const classStops = (today: ClassSession[]): ClassStop[] => {
   });
 };
 
+/** The hour that stands for a step of a form or a setup: from morning to late afternoon. */
+export const stepHour = (step: number, total: number) => (total > 1 ? 7.5 + (step * 9) / (total - 1) : 12);
+
+/** The steps of a form as stops on the sun's path. */
+export const stepStops = (total: number): ClassStop[] =>
+  Array.from({ length: total }, (_, i) => {
+    const hour = stepHour(i, total);
+    return { id: String(i), time: '', hour, ...pointAt(hour, DAY_START, SUNSET), label: null };
+  });
+
 export type ValleyAction = 'schedule' | 'plans' | 'retry';
 export interface ValleyCopy {
   title: string;

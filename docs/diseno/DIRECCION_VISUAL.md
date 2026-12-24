@@ -17,7 +17,8 @@ La razón para volver es que siempre se ve distinta: cambia con la hora, con tus
 | Viajes | La ruta vista desde arriba | Hora, precio y puestos libres |
 | Mercado | Una feria: toldo por categoría, casas en arriendo y volantes de empleo | Precio, quién vende y cómo contactar |
 | Planes | Bloques de color con un círculo por cupo | Hora y puestos libres |
-| Horario | Por diseñar | |
+| Horario | El camino del sol con las clases del día como paradas; debajo, cada clase es una parcela tan alta como dura | Hoy, el sol a la hora real |
+| Perfil | Tu foto sobre el valle a la hora real; datos, intereses y ajustes | |
 
 ## Sistema
 - **Formas:** cuarto de círculo, triángulo y círculo sobre una cuadrícula. De ahí salen carteles, íconos, campos y colibrí.
@@ -55,4 +56,7 @@ Versiones revisadas en npm el 24 de diciembre de 2026.
 - **Mercado:** hecho en la misma rama (24 dic 2026): puesto con toldo, calle de casas y volantes con tiras.
 - **Beneficios:** hecho en la misma rama (24 dic 2026): boletos que se cortan y calle de tiendas con rótulo.
 - **Viajes:** hecho en la misma rama (24 dic 2026): la ruta vista desde arriba, con la luz de la hora de salida, y los puestos dibujados.
+- **Primera impresión:** hecha en la misma rama (24 dic 2026): el sol avanza contigo. Amanece en el Splash, la Bienvenida va de la mañana a la noche y cada paso de Registro y de la configuración inicial mueve el sol una parada.
+- **Hechos también:** Mi horario y Mi perfil, con sus formularios.
+- **Faltan:** las pantallas de planes, crear evento y anuncio, y las secundarias.
 - **Siguiente:** probar todo en un Android de gama baja, en un iPhone real y con VoiceOver.

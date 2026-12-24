@@ -1,33 +1,38 @@
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  RefreshControl,
-  StatusBar,
-} from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../../../config/colors';
-import { globalStyles } from '../../../../config/globalStyles';
-import { ClassSession, DAY_LABELS, DAY_SHORT_LABELS, DayOfWeek } from '../../domain/entities/class-session.entity';
-import { useScheduleStore } from '../store/schedule.store';
-import { ClassFormModal } from '../components/ClassFormModal';
-import { classStatus, classesForDay, initials, isoDay, weekDate } from '../../utils/schedule.utils';
-import { REMINDER_MINUTES_BEFORE } from '../../utils/class-reminders';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { LoadError } from '../../../../components/LoadError';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
-import { Text } from '../../../../components/ui/Text';
+import { EmptyState } from '../../../../components/ui/EmptyState';
+import { MAX_SCALE_CONTROL, Text } from '../../../../components/ui/Text';
+import { valley } from '../../../../config/colors';
+import { globalStyles } from '../../../../config/globalStyles';
+import { tick } from '../../../../core/utils/haptics';
+import { ValleyBand } from '../../../home/valley/ValleyBand';
+import { classStops, dayRange, hourOf } from '../../../home/valley/valley-scene';
+import { ClassSession, DAY_LABELS, DAY_SHORT_LABELS, DayOfWeek } from '../../domain/entities/class-session.entity';
+import { REMINDER_MINUTES_BEFORE } from '../../utils/class-reminders';
+import { formatLength, freeBefore } from '../../utils/day-plots';
+import { classStatus, classesForDay, isoDay, toMinutes, weekDate } from '../../utils/schedule.utils';
+import { ClassFormModal } from '../components/ClassFormModal';
+import { ClassPlot } from '../components/ClassPlot';
+import { useScheduleStore } from '../store/schedule.store';
 
 const DAYS: DayOfWeek[] = [1, 2, 3, 4, 5, 6];
+const NOON = 12;
+/** Colors that fit under a day's number. */
+const MAX_MARKS = 4;
 
+/** The week, one day at a time: its classes on the sun's path, and below as plots as tall as they are long. */
 export const ScheduleScreen: React.FC = () => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { classes, isLoading, hasLoaded, error, fetchSchedule, saveClass, removeClass } = useScheduleStore();
 
-  const today = isoDay(new Date());
+  const [now, setNow] = useState(() => new Date());
+  const today = isoDay(now);
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(today === 7 ? 1 : today);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ClassSession | null>(null);
@@ -36,8 +41,25 @@ export const ScheduleScreen: React.FC = () => {
     if (!hasLoaded) {fetchSchedule();}
   }, [hasLoaded, fetchSchedule]);
 
-  const now = new Date();
-  const dayClasses = classesForDay(classes, selectedDay);
+  useFocusEffect(
+    useCallback(() => {
+      setNow(new Date());
+      const timer = setInterval(() => setNow(new Date()), 30_000);
+      return () => clearInterval(timer);
+    }, []),
+  );
+
+  const isToday = selectedDay === today;
+  const dayClasses = useMemo(() => classesForDay(classes, selectedDay), [classes, selectedDay]);
+  const range = useMemo(() => dayRange(dayClasses), [dayClasses]);
+  const stops = useMemo(() => classStops(dayClasses), [dayClasses]);
+  const free = useMemo(() => freeBefore(dayClasses), [dayClasses]);
+
+  const first = dayClasses[0] ? toMinutes(dayClasses[0].startTime) / 60 : null;
+  const pending = dayClasses.find(c => classStatus(c, now) !== 'done');
+  // Today, the real sun. Another day, the sun has yet to rise to its first class.
+  const hour = isToday ? hourOf(now) : first !== null ? range.start : NOON;
+  const target = isToday ? (pending ? toMinutes(pending.startTime) / 60 : null) : first;
 
   const openNew = () => {
     setEditing(null);
@@ -48,111 +70,106 @@ export const ScheduleScreen: React.FC = () => {
     setFormOpen(true);
   };
 
+  const dayName = DAY_LABELS[selectedDay];
+  const failed = !!error && classes.length === 0;
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-
+      <StatusBar barStyle="dark-content" />
       <ScreenHeader title="Mi horario" onBack={() => navigation.goBack()} />
 
-      <View style={styles.days}>
-        {DAYS.map(day => {
-          const count = classesForDay(classes, day).length;
-          const active = day === selectedDay;
-          const isToday = day === today;
-          return (
-            <TouchableOpacity
-              key={day}
-              style={[styles.day, isToday && !active && styles.dayToday, active && styles.dayActive]}
-              onPress={() => setSelectedDay(day)}>
-              <Text style={[styles.dayText, active && styles.dayTextActive]}>{DAY_SHORT_LABELS[day]}</Text>
-              <Text style={[styles.dayNumber, active && styles.dayTextActive]}>{weekDate(day, now).getDate()}</Text>
-              <View style={[styles.dayDot, !count && styles.dayDotHidden]} />
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
       <ScrollView
-        contentContainerStyle={[styles.list, { paddingBottom: globalStyles.getBottomSafeArea(insets) + 90 }]}
-        refreshControl={<RefreshControl refreshing={isLoading && hasLoaded} onRefresh={fetchSchedule} tintColor={colors.primary} />}>
-        <Text style={styles.dayTitle}>
-          {DAY_LABELS[selectedDay]}
-          {selectedDay === today ? ' · hoy' : ''}
-        </Text>
+        contentContainerStyle={{ paddingBottom: globalStyles.getBottomSafeArea(insets) + 16 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={isLoading && hasLoaded} onRefresh={fetchSchedule} tintColor={valley.selva} colors={[valley.selva]} />}>
+        <ValleyBand top={162} bottom={356} hour={hour} stops={stops} range={range} target={target} />
 
-        {error && !classes.length ? (
-          <Text style={styles.errorText}>No pudimos cargar tu horario. Desliza hacia abajo para reintentar.</Text>
-        ) : null}
+        <View style={styles.days}>
+          {DAYS.map(day => {
+            const own = classesForDay(classes, day);
+            const active = day === selectedDay;
+            return (
+              <TouchableOpacity
+                key={day}
+                style={[styles.day, active && styles.dayActive]}
+                onPress={() => { tick(); setSelectedDay(day); }}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`${DAY_LABELS[day]} ${weekDate(day, now).getDate()}${day === today ? ', hoy' : ''}, ${own.length === 0 ? 'sin clases' : own.length === 1 ? '1 clase' : `${own.length} clases`}`}>
+                <Text style={[styles.dayText, active && styles.dayTextActive]} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>
+                  {day === today ? 'Hoy' : DAY_SHORT_LABELS[day]}
+                </Text>
+                <Text style={[styles.dayNumber, active && styles.dayTextActive]} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>
+                  {weekDate(day, now).getDate()}
+                </Text>
+                <View style={styles.marks}>
+                  {own.slice(0, MAX_MARKS).map(c => (
+                    <View key={c.id} style={[styles.mark, { backgroundColor: c.color }, active && styles.markActive]} />
+                  ))}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-        {hasLoaded && dayClasses.length === 0 ? (
-          <TouchableOpacity style={styles.empty} onPress={openNew} activeOpacity={0.85}>
-            <MaterialCommunityIcons name="calendar-plus" size={36} color={colors.primary} />
-            <Text style={styles.emptyTitle}>Sin clases el {DAY_LABELS[selectedDay].toLowerCase()}</Text>
-            <Text style={styles.emptyText}>Toca para agregar una clase a este día.</Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {dayClasses.map(session => {
-          const status = selectedDay === today ? classStatus(session, now) : 'upcoming';
-          return (
-            <TouchableOpacity
-              key={session.id}
-              style={[
-                styles.classCard,
-                { backgroundColor: `${session.color}14` },
-                status === 'now' && [styles.classCardNow, { backgroundColor: `${session.color}26`, borderColor: session.color }],
-                status === 'done' && styles.classCardDone,
-              ]}
-              activeOpacity={0.85}
-              onPress={() => openEdit(session)}>
-              <View style={[styles.colorBar, { backgroundColor: session.color }]} />
-              <View style={styles.timeCol}>
-                <Text style={styles.timeStart}>{session.startTime}</Text>
-                <Text style={styles.timeEnd}>{session.endTime}</Text>
+        <View style={styles.list}>
+          {!hasLoaded && classes.length === 0 ? (
+            <ActivityIndicator style={styles.loading} size="large" color={valley.selva} />
+          ) : failed ? (
+            <LoadError what="tu horario" onRetry={fetchSchedule} retrying={isLoading} />
+          ) : dayClasses.length === 0 ? (
+            <EmptyState
+              icon="weather-sunny"
+              title={`Sin clases el ${dayName.toLowerCase()}`}
+              text="Si tienes alguna, agrégala y te avisamos antes de que empiece."
+              action={{ label: 'Agregar una clase', icon: 'plus', onPress: openNew }}
+            />
+          ) : (
+            <>
+              <View style={styles.heading}>
+                <Text style={styles.title} accessibilityRole="header">
+                  {dayName}, {dayClasses.length === 1 ? '1 clase' : `${dayClasses.length} clases`}
+                </Text>
+                <TouchableOpacity
+                  style={styles.add}
+                  onPress={openNew}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Agregar clase">
+                  <MaterialCommunityIcons name="plus" size={22} color={valley.tinta} />
+                  <Text style={styles.addText} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>Clase</Text>
+                </TouchableOpacity>
               </View>
-              <View style={styles.flex}>
-                <View style={styles.subjectRow}>
-                  <Text style={styles.subject} numberOfLines={1}>{session.subject}</Text>
-                  {status === 'now' ? (
-                    <View style={[styles.nowPill, { backgroundColor: session.color }]}>
-                      <Text style={styles.nowPillText}>AHORA</Text>
+              {dayClasses.map((session, i) => (
+                <React.Fragment key={session.id}>
+                  {free[i] > 0 ? (
+                    <View style={styles.free}>
+                      <View>
+                        {[0, 1, 2].map(dot => <View key={dot} style={styles.freeDot} />)}
+                      </View>
+                      <Text style={styles.freeText}>{formatLength(free[i])} libres</Text>
                     </View>
                   ) : null}
-                </View>
-                {session.classroom ? (
-                  <View style={styles.meta}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.textMuted} />
-                    <Text style={styles.metaText}>{session.classroom}</Text>
-                  </View>
-                ) : null}
-                {session.teacher ? (
-                  <View style={styles.meta}>
-                    <View style={[styles.avatar, { backgroundColor: session.color }]}>
-                      <Text style={styles.avatarText}>{initials(session.teacher) || '?'}</Text>
-                    </View>
-                    <Text style={styles.metaText}>{session.teacher}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <MaterialCommunityIcons name="pencil-outline" size={18} color={colors.textMuted} />
-            </TouchableOpacity>
-          );
-        })}
+                  <ClassPlot
+                    session={session}
+                    status={isToday ? classStatus(session, now) : 'upcoming'}
+                    now={now}
+                    onPress={() => openEdit(session)}
+                  />
+                </React.Fragment>
+              ))}
+            </>
+          )}
 
-        {classes.length > 0 ? (
-          <View style={styles.hint}>
-            <MaterialCommunityIcons name="bell-ring-outline" size={16} color={colors.primary} />
-            <Text style={styles.hintText}>Te avisamos {REMINDER_MINUTES_BEFORE} min antes de cada clase.</Text>
-          </View>
-        ) : null}
+          {classes.length > 0 ? (
+            <View style={styles.hint}>
+              <MaterialCommunityIcons name="bell-ring-outline" size={20} color={valley.selva} />
+              <Text style={styles.hintText}>Te avisamos {REMINDER_MINUTES_BEFORE} minutos antes de cada clase.</Text>
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
-
-      <TouchableOpacity
-        style={[styles.fab, { bottom: globalStyles.getBottomSafeArea(insets) + 8 }]}
-        onPress={openNew}
-        accessibilityLabel="Agregar clase">
-        <MaterialCommunityIcons name="plus" size={28} color={colors.white} />
-      </TouchableOpacity>
 
       <ClassFormModal
         visible={formOpen}
@@ -168,81 +185,43 @@ export const ScheduleScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7F6' },
-  days: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 8 },
-  flex: { flex: 1 },
+  container: { flex: 1, backgroundColor: valley.papel },
+  days: { flexDirection: 'row', gap: 6, paddingHorizontal: 20, marginTop: -22 },
   day: {
     flex: 1,
-    marginHorizontal: 3,
     alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: 16,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
+    paddingTop: 10,
+    paddingBottom: 8,
+    borderRadius: 4,
+    borderTopRightRadius: 20,
+    backgroundColor: '#FFFFFF',
   },
-  dayToday: { borderColor: colors.primary },
-  dayNumber: { fontSize: 18, fontWeight: '800', color: colors.primaryDark, marginTop: 2 },
-  dayActive: { backgroundColor: colors.primary },
-  dayText: { fontSize: 12, fontWeight: '600', color: '#6B6F6C' },
-  dayTextActive: { color: colors.white },
-  dayDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent, marginTop: 4 },
-  dayDotHidden: { opacity: 0 },
-  list: { paddingHorizontal: 20, paddingTop: 8 },
-  dayTitle: { fontSize: 18, fontWeight: '700', color: colors.primaryDark, marginBottom: 12 },
-  errorText: { color: colors.error, marginBottom: 12 },
-  empty: {
-    alignItems: 'center',
-    padding: 28,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: `${colors.primary}66`,
-    backgroundColor: `${colors.primary}08`,
-  },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.primaryDark, marginTop: 8 },
-  emptyText: { fontSize: 13, color: '#666', marginTop: 4 },
-  classCard: {
+  dayActive: { backgroundColor: valley.selva },
+  dayText: { fontSize: 14, fontWeight: '600', color: '#4C5A53' },
+  dayNumber: { fontSize: 24, lineHeight: 27, fontWeight: '800', color: valley.tinta },
+  dayTextActive: { color: '#FFFFFF' },
+  marks: { flexDirection: 'row', gap: 3, height: 8, marginTop: 4 },
+  mark: { width: 8, height: 8, borderRadius: 4 },
+  markActive: { borderWidth: 1, borderColor: '#FFFFFF' },
+  list: { paddingHorizontal: 20, paddingTop: 24 },
+  loading: { paddingVertical: 60 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  title: { flex: 1, fontSize: 26, fontWeight: '800', color: valley.tinta, letterSpacing: -0.3 },
+  free: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingLeft: 16 },
+  freeDot: { width: 4, height: 4, borderRadius: 2, marginVertical: 4, backgroundColor: '#8FA097' },
+  freeText: { fontSize: 15, fontWeight: '600', color: '#4C5A53' },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 },
+  hintText: { flex: 1, fontSize: 15, color: '#33413A' },
+  add: {
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderRadius: 18,
-    padding: 16,
-    paddingLeft: 20,
-    marginBottom: 10,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'transparent',
+    gap: 4,
+    paddingLeft: 12,
+    paddingRight: 18,
+    borderRadius: 4,
+    borderTopRightRadius: 22,
+    backgroundColor: valley.maiz,
   },
-  classCardNow: { borderWidth: 1.5 },
-  classCardDone: { opacity: 0.5 },
-  colorBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
-  timeCol: { width: 48 },
-  timeStart: { fontSize: 15, fontWeight: '700', color: colors.primaryDark },
-  timeEnd: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  subjectRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  subject: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: colors.primaryDark },
-  nowPill: { backgroundColor: colors.primary, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  nowPillText: { color: colors.white, fontSize: 10, fontWeight: '800' },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
-  metaText: { fontSize: 13, color: colors.textMuted },
-  avatar: { width: 18, height: 18, borderRadius: 9, justifyContent: 'center', alignItems: 'center' },
-  avatarText: { fontSize: 9, fontWeight: '800', color: colors.white },
-  hint: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, paddingHorizontal: 4 },
-  hintText: { fontSize: 12, color: '#666' },
-  fab: {
-    position: 'absolute',
-    right: 24,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: colors.primaryDark,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 6,
-  },
+  addText: { fontSize: 17, fontWeight: '700', color: valley.tinta },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { MAX_SCALE_CONTROL, Text } from '../../../../components/ui/Text';
 
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 6); // 06 to 22
@@ -28,7 +28,7 @@ export const TimeField: React.FC<TimeFieldProps> = ({ label, value, open, onTogg
       accessibilityState={{ expanded: open }}
       activeOpacity={0.8}>
       <Text style={styles.value}>{value}</Text>
-      <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={22} color={colors.primary} />
+      <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={22} color={valley.selva} />
     </TouchableOpacity>
   </View>
 );
@@ -66,26 +66,27 @@ export const TimeGrid: React.FC<{ value: string; onChange: (value: string) => vo
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  label: { fontSize: 13, fontWeight: '600', color: '#555', marginTop: 12, marginBottom: 6 },
+  label: { fontSize: 15, fontWeight: '600', color: colors.text, marginBottom: 8 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 48,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#E3E6E4',
-    borderRadius: 12,
-    backgroundColor: '#FAFBFA',
+    minHeight: 60,
+    paddingHorizontal: 16,
+    borderRadius: 4,
+    borderTopRightRadius: 24,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: colors.white,
   },
-  fieldOpen: { borderColor: colors.primary, borderWidth: 1.5 },
-  value: { fontSize: 17, fontWeight: '600', color: colors.primaryDark },
-  panel: { marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: '#F1F5F3' },
-  panelLabel: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, marginBottom: 6 },
+  fieldOpen: { borderColor: valley.selva },
+  value: { fontSize: 26, fontWeight: '800', color: valley.tinta, letterSpacing: -0.5 },
+  panel: { marginTop: 10, padding: 12, borderRadius: 4, backgroundColor: colors.white },
+  panelLabel: { fontSize: 14, fontWeight: '700', color: '#4C5A53', marginBottom: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
   // Six per row.
-  cell: { width: '16.66%', height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  cellSelected: { backgroundColor: colors.primary },
-  cellText: { fontSize: 16, color: colors.primaryDark },
+  cell: { width: '16.66%', height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 4, borderTopRightRadius: 16 },
+  cellSelected: { backgroundColor: valley.selva },
+  cellText: { fontSize: 17, fontWeight: '500', color: valley.tinta },
   cellTextSelected: { color: colors.white, fontWeight: '700' },
 });

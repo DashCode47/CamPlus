@@ -7,14 +7,14 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   Alert,
   Keyboard,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { valley } from '../../../../config/colors';
 import {
   CLASS_COLORS,
+  CLASS_COLOR_NAMES,
   ClassSession,
   ClassSessionInput,
   DAY_LABELS,
@@ -23,7 +23,13 @@ import {
 } from '../../domain/entities/class-session.entity';
 import { endAfterMove, overlaps, toMinutes } from '../../utils/schedule.utils';
 import { TimeField, TimeGrid } from './TimeField';
-import { Text, TextInput } from '../../../../components/ui/Text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from '../../../../components/ui/Button';
+import { Chip } from '../../../../components/ui/Chip';
+import { FormField } from '../../../../components/ui/FormField';
+import { Text } from '../../../../components/ui/Text';
+import { TextField } from '../../../../components/ui/TextField';
+import { inkOn } from '../../utils/day-plots';
 
 const DAYS: DayOfWeek[] = [1, 2, 3, 4, 5, 6];
 
@@ -46,6 +52,7 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
   onSave,
   onDelete,
 }) => {
+  const insets = useSafeAreaInsets();
   const [subject, setSubject] = useState('');
   // A new class can be on several days at once; an existing one is one day.
   const [days, setDays] = useState<DayOfWeek[]>([defaultDay]);
@@ -135,105 +142,85 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
     ]);
   };
 
+  // A class saved with an older color can keep it.
+  const palette = initial && !CLASS_COLORS.includes(initial.color) ? [initial.color, ...CLASS_COLORS] : CLASS_COLORS;
+
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
         <View style={styles.sheet}>
-          <View style={styles.handle} />
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{initial ? 'Editar clase' : 'Nueva clase'}</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar">
-              <MaterialCommunityIcons name="close" size={24} color="#666" />
+            <Text style={styles.sheetTitle} accessibilityRole="header">{initial ? 'Editar clase' : 'Nueva clase'}</Text>
+            <TouchableOpacity style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar">
+              <MaterialCommunityIcons name="close" size={24} color={valley.tinta} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Text style={styles.label}>Materia</Text>
-            <TextInput
-              style={styles.input}
-              value={subject}
-              onChangeText={setSubject}
-              placeholder="Ej. Cálculo Diferencial"
-              placeholderTextColor={colors.textMuted}
-              maxLength={80}
-            />
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
+            <FormField label="Materia">
+              <TextField value={subject} onChangeText={setSubject} placeholder="Ej. Cálculo Diferencial" accessibilityLabel="Materia" maxLength={80} />
+            </FormField>
 
-            <Text style={styles.label}>{initial ? 'Día' : 'Días (puedes elegir varios)'}</Text>
-            <View style={styles.chips}>
-              {DAYS.map(day => (
-                <TouchableOpacity
-                  key={day}
-                  style={[styles.chip, days.includes(day) && styles.chipActive]}
-                  onPress={() => toggleDay(day)}
-                  accessibilityRole={initial ? 'radio' : 'checkbox'}
-                  accessibilityState={{ checked: days.includes(day) }}
-                  accessibilityLabel={DAY_LABELS[day]}>
-                  <Text style={[styles.chipText, days.includes(day) && styles.chipTextActive]}>
-                    {DAY_SHORT_LABELS[day]}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <FormField label={initial ? 'Día' : 'Días (puedes elegir varios)'}>
+              <View style={styles.chips}>
+                {DAYS.map(day => (
+                  <Chip key={day} label={DAY_SHORT_LABELS[day]} selected={days.includes(day)} onPress={() => toggleDay(day)} />
+                ))}
+              </View>
+            </FormField>
 
-            <View style={styles.timeRow}>
-              <TimeField
-                label="Inicio"
-                value={startTime}
-                open={openTime === 'start'}
-                onToggle={() => { Keyboard.dismiss(); setOpenTime(openTime === 'start' ? null : 'start'); }}
-              />
-              <TimeField
-                label="Fin"
-                value={endTime}
-                open={openTime === 'end'}
-                onToggle={() => { Keyboard.dismiss(); setOpenTime(openTime === 'end' ? null : 'end'); }}
-              />
-            </View>
-            {openTime === 'start' ? <TimeGrid value={startTime} onChange={changeStart} /> : null}
-            {openTime === 'end' ? <TimeGrid value={endTime} onChange={setEndTime} /> : null}
-
-            <Text style={styles.label}>Aula (opcional)</Text>
-            <TextInput
-              style={styles.input}
-              value={classroom}
-              onChangeText={setClassroom}
-              placeholder="Ej. B-203"
-              placeholderTextColor={colors.textMuted}
-              maxLength={40}
-            />
-
-            <Text style={styles.label}>Docente (opcional)</Text>
-            <TextInput
-              style={styles.input}
-              value={teacher}
-              onChangeText={setTeacher}
-              placeholder="Ej. Ing. Pérez"
-              placeholderTextColor={colors.textMuted}
-              maxLength={60}
-            />
-
-            <Text style={styles.label}>Color</Text>
-            <View style={styles.colors}>
-              {CLASS_COLORS.map(c => (
-                <TouchableOpacity
-                  key={c}
-                  style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorDotActive]}
-                  onPress={() => setColor(c)}
-                  accessibilityLabel={`Color ${c}`}
+            <View style={styles.times}>
+              <View style={styles.timeRow}>
+                <TimeField
+                  label="Inicio"
+                  value={startTime}
+                  open={openTime === 'start'}
+                  onToggle={() => { Keyboard.dismiss(); setOpenTime(openTime === 'start' ? null : 'start'); }}
                 />
-              ))}
+                <TimeField
+                  label="Fin"
+                  value={endTime}
+                  open={openTime === 'end'}
+                  onToggle={() => { Keyboard.dismiss(); setOpenTime(openTime === 'end' ? null : 'end'); }}
+                />
+              </View>
+              {openTime === 'start' ? <TimeGrid value={startTime} onChange={changeStart} /> : null}
+              {openTime === 'end' ? <TimeGrid value={endTime} onChange={setEndTime} /> : null}
             </View>
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <FormField label="Aula (opcional)">
+              <TextField value={classroom} onChangeText={setClassroom} placeholder="Ej. B-203" accessibilityLabel="Aula" maxLength={40} />
+            </FormField>
+            <FormField label="Docente (opcional)">
+              <TextField value={teacher} onChangeText={setTeacher} placeholder="Ej. Ing. Pérez" accessibilityLabel="Docente" maxLength={60} />
+            </FormField>
 
-            <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={saving}>
-              {saving ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveText}>{days.length > 1 ? `Guardar en ${days.length} días` : 'Guardar'}</Text>}
-            </TouchableOpacity>
+            <FormField label="Color">
+              <View style={styles.colors}>
+                {palette.map(c => (
+                  <TouchableOpacity
+                    key={c}
+                    style={[styles.color, { backgroundColor: c }]}
+                    onPress={() => setColor(c)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: color === c }}
+                    accessibilityLabel={`Color ${CLASS_COLOR_NAMES[c] ?? 'actual'}`}>
+                    {color === c ? <MaterialCommunityIcons name="check-bold" size={22} color={inkOn(c)} /> : null}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </FormField>
 
+            {error ? <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">{error}</Text> : null}
+
+            <Button label={days.length > 1 ? `Guardar en ${days.length} días` : 'Guardar'} onPress={handleSave} loading={saving} />
             {initial ? (
-              <TouchableOpacity style={styles.deleteButton} onPress={handleDelete} disabled={saving}>
-                <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.error} />
+              <TouchableOpacity style={styles.delete} onPress={handleDelete} disabled={saving} accessibilityRole="button" accessibilityLabel="Eliminar clase">
+                <MaterialCommunityIcons name="trash-can-outline" size={20} color="#B42318" />
                 <Text style={styles.deleteText}>Eliminar clase</Text>
               </TouchableOpacity>
             ) : null}
@@ -245,60 +232,23 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(4,19,12,0.5)' },
   sheet: {
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingBottom: 32,
     maxHeight: '90%',
+    paddingHorizontal: 20,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 48,
+    backgroundColor: valley.papel,
   },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#ddd', marginTop: 8 },
-  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14 },
-  sheetTitle: { fontSize: 20, fontWeight: '700', color: colors.primaryDark },
-  label: { fontSize: 13, fontWeight: '600', color: '#555', marginTop: 12, marginBottom: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E3E6E4',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: colors.primaryDark,
-    backgroundColor: '#FAFBFA',
-  },
+  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 18, paddingBottom: 12 },
+  sheetTitle: { fontSize: 28, fontWeight: '800', color: valley.tinta, letterSpacing: -0.3 },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  chipActive: { backgroundColor: colors.primary },
-  chipText: { color: colors.primary, fontWeight: '600' },
-  chipTextActive: { color: colors.white },
+  times: { marginBottom: 18 },
   timeRow: { flexDirection: 'row', gap: 12 },
   colors: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  colorDot: { width: 30, height: 30, borderRadius: 15 },
-  colorDotActive: { borderWidth: 3, borderColor: colors.primaryDark },
-  error: { color: colors.error, marginTop: 14, fontSize: 13 },
-  saveButton: {
-    marginTop: 20,
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  saveText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  deleteButton: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 14,
-    paddingVertical: 8,
-  },
-  deleteText: { color: colors.error, fontWeight: '600' },
+  color: { width: 44, height: 44, borderRadius: 4, borderTopRightRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  error: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: '#B42318', marginBottom: 14 },
+  delete: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, minHeight: 48, marginTop: 6 },
+  deleteText: { fontSize: 15, fontWeight: '700', color: '#B42318' },
 });

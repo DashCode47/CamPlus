@@ -5,17 +5,19 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   TouchableOpacity,
-  Modal,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CareerPicker } from '../components/CareerPicker';
 import { useAuthStore } from '../store/auth.store';
 import { AuthStackParamList } from '../../../../navigation/types';
-import { colors } from '../../../../config/colors';
-import { CAREER_LIST } from '../../../../types/career.types';
+import { colors, valley } from '../../../../config/colors';
+import { ValleyBand } from '../../../home/valley/ValleyBand';
+import { stepHour, stepStops } from '../../../home/valley/valley-scene';
 import { remoteConfig } from '../../../../services/remote-config';
 import { productAnalytics } from '../../../../services/product-analytics';
 import { describeDomains, isEmailInDomains } from '../../../../core/utils/email-domain';
@@ -26,14 +28,17 @@ import { FormField } from '../../../../components/ui/FormField';
 import { Text } from '../../../../components/ui/Text';
 import { TextField } from '../../../../components/ui/TextField';
 
+const STOPS = stepStops(5);
+/** Before the first field is ready, the sun is about to come up. */
+const SUNRISE = 6.3;
+
 type Navigation = NativeStackNavigationProp<AuthStackParamList, 'Register'>;
 type Errors = Partial<Record<'name' | 'email' | 'password' | 'career' | 'terms' | 'form', string>>;
 
-const plain = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
 /**
  * Only what an account needs: name, email, password and career. Interests are
- * asked in the setup that follows, and gender lives in the profile.
+ * asked in the setup that follows, and gender lives in the profile. Every field
+ * that is ready moves the sun one stop.
  */
 export const RegisterScreen = () => {
   const insets = useSafeAreaInsets();
@@ -48,7 +53,6 @@ export const RegisterScreen = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [careerOpen, setCareerOpen] = useState(false);
-  const [careerSearch, setCareerSearch] = useState('');
   // The account exists but its email has to be confirmed before entering.
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -129,11 +133,10 @@ export const RegisterScreen = () => {
   if (confirming) {
     return (
       <View style={styles.container}>
+        <StatusBar barStyle="dark-content" />
         <ScreenHeader title="Confirma tu correo" onBack={() => { setConfirming(false); setNotice(null); }} />
+        <ValleyBand top={192} bottom={366} hour={stepHour(4, 5)} stops={STOPS} />
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-          <View style={styles.bigIcon}>
-            <MaterialCommunityIcons name="email-check-outline" size={40} color={colors.primary} />
-          </View>
           <Text style={styles.title}>Tu cuenta está casi lista</Text>
           <Text style={styles.text}>
             Abre el enlace que enviamos a {email.trim()} y vuelve aquí para entrar. Si no lo ves, mira en correo no deseado.
@@ -146,16 +149,19 @@ export const RegisterScreen = () => {
     );
   }
 
-  const careers = CAREER_LIST.filter(c => plain(c).includes(plain(careerSearch.trim())));
-  const closeCareers = () => { setCareerOpen(false); setCareerSearch(''); };
+  const ready = [!!name.trim(), !emailProblem(), !passwordProblem(), !!career, acceptTerms].filter(Boolean).length;
+  const hour = ready ? stepHour(ready - 1, STOPS.length) : SUNRISE;
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
       <ScreenHeader title="Crea tu cuenta" onBack={() => navigation.navigate('Login')} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
           keyboardShouldPersistTaps="handled">
+          <ValleyBand top={192} bottom={366} hour={hour} stops={STOPS} />
+          <View style={styles.content}>
           <FormField label="Nombre completo" error={errors.name}>
             <TextField
               icon="account-outline"
@@ -241,7 +247,7 @@ export const RegisterScreen = () => {
               <MaterialCommunityIcons
                 name={acceptTerms ? 'checkbox-marked' : 'checkbox-blank-outline'}
                 size={26}
-                color={errors.terms ? '#B42318' : colors.primary}
+                color={errors.terms ? '#B42318' : valley.selva}
               />
             </TouchableOpacity>
             <Text style={styles.termsText}>
@@ -268,50 +274,19 @@ export const RegisterScreen = () => {
               ¿Ya tienes cuenta? <Text style={styles.link}>Inicia sesión</Text>
             </Text>
           </TouchableOpacity>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <Modal visible={careerOpen} transparent animationType="slide" onRequestClose={closeCareers}>
-        <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Elige tu carrera</Text>
-              <TouchableOpacity onPress={closeCareers} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar">
-                <MaterialCommunityIcons name="close" size={24} color={colors.text} />
-              </TouchableOpacity>
-            </View>
-            <TextField
-              icon="magnify"
-              placeholder="Buscar carrera"
-              value={careerSearch}
-              onChangeText={setCareerSearch}
-              autoCorrect={false}
-            />
-            <ScrollView keyboardShouldPersistTaps="handled" style={styles.careers}>
-              {careers.map(option => (
-                <TouchableOpacity
-                  key={option}
-                  style={styles.option}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: option === career }}
-                  onPress={() => { setCareer(option); clear('career'); closeCareers(); }}>
-                  <Text style={[styles.optionText, option === career && styles.optionSelected]}>{option}</Text>
-                  {option === career ? <MaterialCommunityIcons name="check" size={22} color={colors.primary} /> : null}
-                </TouchableOpacity>
-              ))}
-              {careers.length === 0 ? <Text style={styles.noCareers}>No encontramos esa carrera</Text> : null}
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <CareerPicker visible={careerOpen} value={career} onPick={option => { setCareer(option); clear('career'); }} onClose={() => setCareerOpen(false)} />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F8F7' },
+  container: { flex: 1, backgroundColor: valley.papel },
   flex: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingTop: 12 },
+  content: { paddingHorizontal: 20, paddingTop: 22 },
   select: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -329,48 +304,14 @@ const styles = StyleSheet.create({
   placeholder: { color: colors.textMuted },
   terms: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
   termsText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text },
-  link: { color: colors.primary, fontWeight: '700' },
+  link: { color: valley.selva, fontWeight: '700' },
   error: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#B42318', marginTop: 8 },
   submit: { marginTop: 22 },
   loginRow: { alignItems: 'center', paddingVertical: 18 },
   loginText: { fontSize: 14, color: colors.text },
 
-  bigIcon: {
-    width: 76,
-    height: 76,
-    borderRadius: 24,
-    backgroundColor: `${colors.primary}14`,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-    marginBottom: 20,
-  },
-  title: { fontSize: 24, fontWeight: '700', color: colors.primaryDark },
+  title: { fontSize: 28, lineHeight: 30, fontWeight: '800', color: valley.tinta },
   text: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginTop: 8, marginBottom: 24 },
   notice: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.text, marginBottom: 16 },
   second: { marginTop: 12 },
-
-  overlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' },
-  sheet: {
-    height: '80%',
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-  },
-  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  sheetTitle: { fontSize: 20, fontWeight: '700', color: colors.primaryDark },
-  careers: { marginTop: 8 },
-  option: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: 52,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEF1EF',
-  },
-  optionText: { flex: 1, fontSize: 16, color: colors.text },
-  optionSelected: { color: colors.primary, fontWeight: '700' },
-  noCareers: { fontSize: 14, color: colors.textMuted, textAlign: 'center', padding: 24 },
 });

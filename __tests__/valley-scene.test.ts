@@ -10,6 +10,8 @@ import {
   inkAt,
   pointAt,
   skyBehindText,
+  stepHour,
+  stepStops,
   valleyCopy,
 } from '../src/features/home/valley/valley-scene';
 import { ClassSession } from '../src/features/schedule/domain/entities/class-session.entity';
@@ -59,4 +61,17 @@ test('says the most useful thing', () => {
   expect(valleyCopy(day, at(12), ok)).toMatchObject({ detail: 'Mañana 7:00, Materia b, B-203', resting: true, action: 'plans' });
   expect(valleyCopy([], at(12), ok).actionLabel).toBe('Agregar mis clases');
   expect(valleyCopy([], at(12), { ...ok, failed: true }).action).toBe('retry');
+});
+
+test('each step of a form is a later stop on the path, always in daylight', () => {
+  for (const total of [3, 4, 5]) {
+    const stops = stepStops(total);
+    expect(stops).toHaveLength(total);
+    stops.forEach((s, i) => {
+      expect(s.hour).toBe(stepHour(i, total));
+      expect(s.hour).toBeGreaterThan(6);
+      expect(s.hour).toBeLessThan(18.5);
+      if (i) {expect(s.x).toBeGreaterThan(stops[i - 1].x);}
+    });
+  }
 });

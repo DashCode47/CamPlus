@@ -64,13 +64,15 @@ interface Props {
   shownHour: number;
   target: number | null;
   ink: string;
+  /** Fades the path and its stops (e.g. while another slide comes in). */
+  stopsOpacity?: SharedValue<number>;
 }
 
 const useHourColor = (hour: SharedValue<number>, colors: string[]) =>
   useDerivedValue(() => interpolateColors(Math.min(23, Math.max(5, hour.value)), HOURS, colors));
 
 export const ValleyScene: React.FC<Props> = React.memo(
-  ({ width, offsetTop, hour, scrollY, stops, range, shownHour, target, ink }) => {
+  ({ width, offsetTop, hour, scrollY, stops, range, shownHour, target, ink, stopsOpacity }) => {
     const scale = width / SCENE_WIDTH;
     const height = SCENE_HEIGHT * scale + offsetTop;
     const { start, end } = range;
@@ -101,7 +103,7 @@ export const ValleyScene: React.FC<Props> = React.memo(
       return [{ translateX: p.x }, { translateY: p.y }];
     });
     const pathOpacity = useDerivedValue(() =>
-      interpolate(hour.value, [4.5, 5.2, end + 0.1, end + 0.6], [0, 1, 1, 0], Extrapolation.CLAMP));
+      interpolate(hour.value, [4.5, 5.2, end + 0.1, end + 0.6], [0, 1, 1, 0], Extrapolation.CLAMP) * (stopsOpacity ? stopsOpacity.value : 1));
 
     // Distant layers move less than the page, which gives the valley depth.
     const farShift = useDerivedValue(() => [{ translateY: Math.max(0, scrollY.value) * 0.3 }]);

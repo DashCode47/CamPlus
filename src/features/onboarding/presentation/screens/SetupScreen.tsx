@@ -11,7 +11,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { AVAILABLE_INTERESTS, MAX_INTERESTS } from '../../../../config/interests';
 import { useAuthStore } from '../../../../store';
 import { useEventStore } from '../../../events/presentation/store/event.store';
@@ -25,7 +25,11 @@ import { requestNotificationPermission } from '../../../../services/notification
 import { benefitsForYou, eventsForYou, formatEventDate } from '../../utils/personalize';
 import { markSetupDone } from '../../utils/setup-storage';
 import { productAnalytics } from '../../../../services/product-analytics';
-import { Text } from '../../../../components/ui/Text';
+import { ChoiceChip } from '../../../../components/ui/ChoiceChip';
+import { Button } from '../../../../components/ui/Button';
+import { MAX_SCALE_CONTROL, Text } from '../../../../components/ui/Text';
+import { ValleyBand } from '../../../home/valley/ValleyBand';
+import { INK_LIGHT, inkAt, stepHour, stepStops } from '../../../home/valley/valley-scene';
 
 type Step = 'interests' | 'forYou' | 'schedule' | 'notify';
 
@@ -54,6 +58,7 @@ export const SetupScreen: React.FC = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const stops = useMemo(() => stepStops(steps.length), [steps.length]);
   const step = steps[index];
   const firstName = (user?.name || '').split(' ')[0];
   const today = isoDay(new Date());
@@ -117,7 +122,7 @@ export const SetupScreen: React.FC = () => {
     await finish('completed', true);
   };
 
-  const toggleInterest = (interest: string) =>
+  const toggleInterest = (interest: string) => {
     setInterests(prev =>
       prev.includes(interest)
         ? prev.filter(i => i !== interest)
@@ -125,33 +130,22 @@ export const SetupScreen: React.FC = () => {
           ? [...prev, interest]
           : prev,
     );
+  };
 
   const renderInterests = () => (
     <>
-      <Text style={styles.kicker}>PASO {index + 1} DE {steps.length}</Text>
-      <Text style={styles.title}>¿Qué te gusta, {firstName || 'crack'}?</Text>
+      <Text style={styles.title}>¿Qué te gusta{firstName ? `, ${firstName}` : ''}?</Text>
       <Text style={styles.subtitle}>Elige hasta {MAX_INTERESTS}. Con esto te mostramos planes y beneficios para ti.</Text>
       <View style={styles.chips}>
-        {AVAILABLE_INTERESTS.map(interest => {
-          const selected = interests.includes(interest);
-          return (
-            <TouchableOpacity
-              key={interest}
-              style={[styles.chip, selected && styles.chipSelected]}
-              onPress={() => toggleInterest(interest)}
-              activeOpacity={0.8}>
-              {selected ? <MaterialCommunityIcons name="check" size={14} color={colors.white} /> : null}
-              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{interest}</Text>
-            </TouchableOpacity>
-          );
-        })}
+        {AVAILABLE_INTERESTS.map(interest => (
+          <ChoiceChip key={interest} label={interest} selected={interests.includes(interest)} onPress={() => toggleInterest(interest)} />
+        ))}
       </View>
     </>
   );
 
   const renderForYou = () => (
     <>
-      <Text style={styles.kicker}>PASO {index + 1} DE {steps.length}</Text>
       <Text style={styles.title}>Esto es para ti{firstName ? `, ${firstName}` : ''}</Text>
       <Text style={styles.subtitle}>
         {interests.length
@@ -160,7 +154,7 @@ export const SetupScreen: React.FC = () => {
       </Text>
 
       {loadingContent ? (
-        <ActivityIndicator color={colors.primary} style={styles.loader} />
+        <ActivityIndicator color={valley.selva} style={styles.loader} />
       ) : (
         <>
           <Text style={styles.groupTitle}>Planes que se vienen</Text>
@@ -170,12 +164,12 @@ export const SetupScreen: React.FC = () => {
                 {event.imageUrl ? (
                   <Image source={{ uri: event.imageUrl }} style={styles.itemImage} />
                 ) : (
-                  <View style={[styles.itemImage, styles.itemPlaceholder]}>
-                    <MaterialCommunityIcons name="party-popper" size={22} color={colors.primary} />
+                  <View style={[styles.itemImage, { backgroundColor: valley.buganvilla }, styles.itemPlaceholder]}>
+                    <MaterialCommunityIcons name="party-popper" size={26} color={colors.white} />
                   </View>
                 )}
                 <View style={styles.flex}>
-                  <Text style={styles.itemTitle} numberOfLines={1}>{event.title}</Text>
+                  <Text style={styles.itemTitle} numberOfLines={2}>{event.title}</Text>
                   <Text style={styles.itemMeta} numberOfLines={1}>{formatEventDate(event.startTime)}</Text>
                 </View>
                 {matches ? <Text style={styles.matchTag}>Para ti</Text> : null}
@@ -192,12 +186,12 @@ export const SetupScreen: React.FC = () => {
                 {establishment.imageUrl ? (
                   <Image source={{ uri: establishment.imageUrl }} style={styles.itemImage} />
                 ) : (
-                  <View style={[styles.itemImage, styles.itemPlaceholder]}>
-                    <MaterialCommunityIcons name="store" size={22} color={colors.primary} />
+                  <View style={[styles.itemImage, { backgroundColor: valley.cielo }, styles.itemPlaceholder]}>
+                    <MaterialCommunityIcons name="store" size={26} color={valley.noche} />
                   </View>
                 )}
                 <View style={styles.flex}>
-                  <Text style={styles.itemTitle} numberOfLines={1}>{promotion?.title || establishment.name}</Text>
+                  <Text style={styles.itemTitle} numberOfLines={2}>{promotion?.title || establishment.name}</Text>
                   <Text style={styles.itemMeta} numberOfLines={1}>
                     {promotion ? establishment.name : establishment.description || 'Negocio aliado'}
                   </Text>
@@ -207,7 +201,7 @@ export const SetupScreen: React.FC = () => {
                 ) : matches ? (
                   <Text style={styles.matchTag}>Para ti</Text>
                 ) : establishment.isFeatured ? (
-                  <Text style={styles.discountTag}>★</Text>
+                  <Text style={styles.discountTag}>Destacado</Text>
                 ) : null}
               </View>
             ))
@@ -221,10 +215,6 @@ export const SetupScreen: React.FC = () => {
 
   const renderSchedule = () => (
     <>
-      <Text style={styles.kicker}>PASO {index + 1} DE {steps.length}</Text>
-      <View style={styles.bigIcon}>
-        <MaterialCommunityIcons name="calendar-clock" size={40} color={colors.primary} />
-      </View>
       <Text style={styles.title}>Tu día, de un vistazo</Text>
       <Text style={styles.subtitle}>
         Agrega tus clases y en el inicio verás cuál sigue, en qué aula y cuánto falta. Te avisamos 15 min antes.
@@ -232,39 +222,32 @@ export const SetupScreen: React.FC = () => {
 
       {classes.length ? (
         <View style={styles.addedBox}>
-          <MaterialCommunityIcons name="check-circle" size={22} color={colors.success} />
+          <MaterialCommunityIcons name="check-circle" size={22} color={valley.selva} />
           <Text style={styles.addedText}>
             {classes.length === 1 ? '1 clase agregada' : `${classes.length} clases agregadas`}
           </Text>
-          <TouchableOpacity onPress={() => setFormOpen(true)} hitSlop={8}>
+          <TouchableOpacity onPress={() => setFormOpen(true)} hitSlop={12} accessibilityRole="button">
             <Text style={styles.linkText}>Agregar otra</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <TouchableOpacity style={styles.outlineButton} onPress={() => setFormOpen(true)} activeOpacity={0.85}>
-          <MaterialCommunityIcons name="plus" size={20} color={colors.primary} />
-          <Text style={styles.outlineButtonText}>Agregar mi primera clase</Text>
-        </TouchableOpacity>
+        <Button label="Agregar mi primera clase" icon="plus" variant="secondary" onPress={() => setFormOpen(true)} style={styles.addClass} />
       )}
     </>
   );
 
   const renderNotify = () => (
     <>
-      <Text style={styles.kicker}>PASO {index + 1} DE {steps.length}</Text>
-      <View style={styles.bigIcon}>
-        <MaterialCommunityIcons name="bell-ring-outline" size={40} color={colors.primary} />
-      </View>
       <Text style={styles.title}>Solo avisos que sirven</Text>
       <Text style={styles.subtitle}>Nada de spam. Te escribimos cuando de verdad te conviene:</Text>
       {[
-        { icon: 'clock-outline', text: 'Tu clase empieza en 15 min, aula B-203' },
-        { icon: 'ticket-percent-outline', text: 'Nuevo beneficio cerca del campus' },
-        { icon: 'party-popper', text: 'Un plan que te gusta es este viernes' },
+        { icon: 'clock-outline', color: valley.cielo, text: 'Tu clase empieza en 15 min, aula B-203' },
+        { icon: 'ticket-percent-outline', color: valley.achiote, text: 'Nuevo beneficio cerca del campus' },
+        { icon: 'party-popper', color: valley.maiz, text: 'Un plan que te gusta es este viernes' },
       ].map(example => (
         <View key={example.text} style={styles.exampleRow}>
-          <View style={styles.exampleIcon}>
-            <MaterialCommunityIcons name={example.icon} size={18} color={colors.primary} />
+          <View style={[styles.exampleIcon, { backgroundColor: example.color }]}>
+            <MaterialCommunityIcons name={example.icon} size={24} color={valley.noche} />
           </View>
           <Text style={styles.exampleText}>{example.text}</Text>
         </View>
@@ -276,55 +259,50 @@ export const SetupScreen: React.FC = () => {
     step === 'interests'
       ? interests.length ? 'Continuar' : 'Elige al menos uno'
       : step === 'forYou'
-        ? '¡Me gusta, sigamos!'
+        ? 'Continuar'
         : step === 'schedule'
           ? classes.length ? 'Continuar' : 'Lo haré luego'
           : 'Activar avisos';
 
   const primaryDisabled = busy || (step === 'interests' && !interests.length);
 
+  const hour = stepHour(index, steps.length);
+  const ink = inkAt(hour);
+  const later = step === 'schedule' && !classes.length;
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
-      <StatusBar barStyle="dark-content" />
+    <View style={styles.container}>
+      <StatusBar barStyle={ink === INK_LIGHT ? 'light-content' : 'dark-content'} />
 
-      <View style={styles.topBar}>
-        <View style={styles.progress}>
-          {steps.map((s, i) => (
-            <View key={s} style={[styles.progressSegment, i <= index && styles.progressSegmentActive]} />
-          ))}
+      {/* Each step moves the sun one stop. */}
+      <ValleyBand top={142} bottom={366} hour={hour} stops={stops}>
+        <View style={[styles.topBar, { paddingTop: insets.top + 2 }]}>
+          <Text style={[styles.topText, { color: ink }]} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>
+            Paso {index + 1} de {steps.length}
+          </Text>
+          <TouchableOpacity style={styles.skip} onPress={() => finish('skipped')} hitSlop={10} accessibilityRole="button">
+            <Text style={[styles.topText, { color: ink }]} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>Saltar</Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity onPress={() => finish('skipped')} hitSlop={10}>
-          <Text style={styles.skip}>Saltar</Text>
-        </TouchableOpacity>
-      </View>
+      </ValleyBand>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView key={step} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {step === 'interests' && renderInterests()}
         {step === 'forYou' && renderForYou()}
         {step === 'schedule' && renderSchedule()}
         {step === 'notify' && renderNotify()}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-        <TouchableOpacity
-          style={[
-            styles.primaryButton,
-            step === 'schedule' && !classes.length && styles.secondaryButton,
-            primaryDisabled && styles.buttonDisabled,
-          ]}
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+        <Button
+          label={primaryLabel}
+          variant={later ? 'secondary' : 'primary'}
           onPress={step === 'notify' ? enableNotifications : next}
           disabled={primaryDisabled}
-          activeOpacity={0.85}>
-          {busy ? (
-            <ActivityIndicator color={colors.white} />
-          ) : (
-            <Text style={[styles.primaryText, step === 'schedule' && !classes.length && styles.secondaryText]}>
-              {primaryLabel}
-            </Text>
-          )}
-        </TouchableOpacity>
+          loading={busy}
+        />
         {step === 'notify' ? (
-          <TouchableOpacity onPress={() => finish('completed', false)} hitSlop={8} style={styles.laterButton}>
+          <TouchableOpacity onPress={() => finish('completed', false)} style={styles.laterButton} accessibilityRole="button">
             <Text style={styles.laterText}>Ahora no</Text>
           </TouchableOpacity>
         ) : null}
@@ -344,138 +322,85 @@ export const SetupScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F8F7' },
-  flex: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 24, marginBottom: 8 },
-  progress: { flex: 1, flexDirection: 'row', gap: 6 },
-  progressSegment: { flex: 1, height: 5, borderRadius: 3, backgroundColor: '#DDE3DF' },
-  progressSegmentActive: { backgroundColor: colors.primary },
-  skip: { fontSize: 14, fontWeight: '600', color: '#6B6F6C' },
+  container: { flex: 1, backgroundColor: valley.papel },
+  flex: { flex: 1, minWidth: 0 },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22 },
+  topText: { fontSize: 16, fontWeight: '700' },
+  skip: { minHeight: 44, justifyContent: 'center' },
 
-  content: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24 },
-  kicker: { fontSize: 12, fontWeight: '800', color: colors.primary, letterSpacing: 0.8, marginBottom: 8 },
-  title: { fontSize: 28, fontWeight: '800', color: colors.primaryDark, lineHeight: 34 },
-  subtitle: { fontSize: 15, color: '#5F6461', marginTop: 8, lineHeight: 21 },
+  content: { paddingHorizontal: 22, paddingTop: 24, paddingBottom: 24 },
+  title: { fontSize: 32, lineHeight: 34, fontWeight: '800', color: valley.tinta, letterSpacing: -0.5 },
+  subtitle: { fontSize: 16, lineHeight: 23, color: '#33413A', marginTop: 8 },
 
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 24 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: '#E1E6E3',
-  },
-  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 14, fontWeight: '600', color: colors.primaryDark },
-  chipTextSelected: { color: colors.white },
-
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 22 },
   loader: { marginTop: 40 },
-  groupTitle: { fontSize: 16, fontWeight: '800', color: colors.primaryDark, marginTop: 24, marginBottom: 10 },
+  groupTitle: { fontSize: 22, fontWeight: '800', color: valley.tinta, marginTop: 26, marginBottom: 12 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
+    paddingRight: 14,
+    marginBottom: 10,
+    borderRadius: 4,
+    borderBottomRightRadius: 28,
     backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 10,
-    marginBottom: 8,
+    overflow: 'hidden',
   },
-  itemImage: { width: 52, height: 52, borderRadius: 12, backgroundColor: '#EEF2EF' },
+  itemImage: { width: 76, minHeight: 76, alignSelf: 'stretch', backgroundColor: '#DCE6E0' },
   itemPlaceholder: { justifyContent: 'center', alignItems: 'center' },
-  itemTitle: { fontSize: 15, fontWeight: '700', color: colors.primaryDark },
-  itemMeta: { fontSize: 13, color: '#6B6F6C', marginTop: 2 },
+  itemTitle: { fontSize: 16, lineHeight: 20, fontWeight: '700', color: valley.tinta },
+  itemMeta: { fontSize: 14, color: '#4C5A53', marginTop: 2 },
   matchTag: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.primary,
-    backgroundColor: `${colors.primary}14`,
+    fontSize: 13,
+    fontWeight: '700',
+    color: valley.selva,
+    backgroundColor: '#DCEBE3',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
     overflow: 'hidden',
   },
   discountTag: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
-    color: colors.primaryDark,
-    backgroundColor: colors.accent,
+    color: valley.tinta,
+    backgroundColor: valley.maiz,
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
     overflow: 'hidden',
   },
-  emptyText: { fontSize: 14, color: colors.textMuted },
+  emptyText: { fontSize: 15, lineHeight: 21, color: '#4C5A53' },
 
-  bigIcon: {
-    width: 76,
-    height: 76,
-    borderRadius: 24,
-    backgroundColor: `${colors.primary}14`,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-    marginTop: 12,
-  },
-  outlineButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 28,
-    paddingVertical: 16,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.primary,
-    backgroundColor: `${colors.primary}08`,
-  },
-  outlineButtonText: { fontSize: 16, fontWeight: '700', color: colors.primary },
+  addClass: { marginTop: 26 },
   addedBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 28,
+    marginTop: 26,
     padding: 16,
-    borderRadius: 16,
+    borderRadius: 4,
+    borderTopRightRadius: 28,
     backgroundColor: colors.white,
   },
-  addedText: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.primaryDark },
-  linkText: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  addedText: { flex: 1, fontSize: 16, fontWeight: '700', color: valley.tinta },
+  linkText: { fontSize: 15, fontWeight: '700', color: valley.selva },
 
   exampleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
+    marginTop: 12,
+    paddingRight: 14,
+    borderRadius: 4,
+    borderBottomRightRadius: 28,
     backgroundColor: colors.white,
-    borderRadius: 14,
-    padding: 12,
-    marginTop: 10,
+    overflow: 'hidden',
   },
-  exampleIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: `${colors.primary}14`,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  exampleText: { flex: 1, fontSize: 14, color: colors.primaryDark },
+  exampleIcon: { width: 58, minHeight: 62, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
+  exampleText: { flex: 1, fontSize: 16, lineHeight: 21, fontWeight: '600', color: valley.tinta, paddingVertical: 10 },
 
-  footer: { paddingHorizontal: 24, paddingTop: 12 },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    borderRadius: 16,
-    paddingVertical: 16,
-    alignItems: 'center',
-  },
-  secondaryButton: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#D5DCD8' },
-  buttonDisabled: { opacity: 0.5 },
-  primaryText: { fontSize: 16, fontWeight: '700', color: colors.white },
-  secondaryText: { color: colors.primaryDark },
-  laterButton: { alignItems: 'center', paddingTop: 14 },
-  laterText: { fontSize: 14, fontWeight: '600', color: '#6B6F6C' },
+  footer: { paddingHorizontal: 22, paddingTop: 12 },
+  laterButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  laterText: { fontSize: 15, fontWeight: '700', color: valley.selva },
 });

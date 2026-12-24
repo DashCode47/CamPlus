@@ -1,77 +1,53 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
 import { Text } from '../../../../components/ui/Text';
+import { valley } from '../../../../config/colors';
+import { PlanRow } from '../../../events/presentation/components/PlanRow';
+import { Plan, PlanCategory } from '../../../events/domain/entities/plan.entity';
 import { OnboardingStep } from '../../domain/entities/onboarding_step.entity';
 
-const Row: React.FC<{ color: string; title: string; meta: string; tag?: string; emoji?: string }> = ({
-  color, title, meta, tag, emoji,
-}) => (
-  <View style={styles.row}>
-    {emoji ? (
-      <View style={[styles.emojiBox, { backgroundColor: color }]}><Text style={styles.emoji}>{emoji}</Text></View>
-    ) : (
-      <View style={[styles.bar, { backgroundColor: color }]} />
-    )}
-    <View style={styles.flex}>
-      <Text style={styles.title} numberOfLines={1}>{title}</Text>
-      <Text style={styles.meta} numberOfLines={1}>{meta}</Text>
-    </View>
-    {tag ? <Text style={styles.tag}>{tag}</Text> : null}
-  </View>
-);
+const samplePlan = (plan: Partial<Plan>) => ({ participants: [], ...plan }) as Plan;
+const PLANS = [
+  samplePlan({ id: 'a', title: 'Partido de fútbol', category: PlanCategory.DEPORTE, startTime: '17:00', locationName: 'Canchas de la ESPE', maxParticipants: 10, participantsCount: 7 }),
+  samplePlan({ id: 'b', title: 'Repaso de Física', category: PlanCategory.ESTUDIO, startTime: '18:30', locationName: 'Biblioteca', maxParticipants: 5, participantsCount: 2 }),
+];
+const nothing = () => {};
 
-/** Small samples of what the app looks like inside, with made-up content. Hidden from screen readers. */
-export const OnboardingPreview: React.FC<{ kind: OnboardingStep['preview'] }> = ({ kind }) => (
-  <View style={styles.stack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+/** What the app looks like inside, with made-up content. Hidden from screen readers and not touchable. */
+export const OnboardingPreview: React.FC<{ kind: OnboardingStep['preview']; compact?: boolean }> = ({ kind, compact }) => (
+  <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     {kind === 'schedule' ? (
-      <>
-        <Row color={colors.accent} title="Cálculo Diferencial" meta="07:00 – 09:00 · Aula B-203" tag="en 20 min" />
-        <Row color="#2F6FDE" title="Física I" meta="09:15 – 11:15 · Laboratorio 2" />
-        <Row color="#8E44AD" title="Programación" meta="13:30 – 15:30 · Aula A-104" />
-      </>
+      <View style={styles.next}>
+        <Text style={styles.nextTitle}>Cálculo Diferencial</Text>
+        <Text style={styles.nextText}>En 1 h 15 min, aula B-203</Text>
+      </View>
     ) : kind === 'plans' ? (
-      <>
-        <Row color="#D1FAE5" emoji="⚽" title="Partido de fútbol" meta="Hoy 17:00 · faltan 3" tag="Unirme" />
-        <Row color="#DBEAFE" emoji="📚" title="Repaso de Física" meta="Mañana 10:00 · Biblioteca" tag="Unirme" />
-        <Row color="#FEF3C7" emoji="☕" title="Café entre clases" meta="Jueves 11:30 · Cafetería" tag="Unirme" />
-      </>
+      (compact ? PLANS.slice(0, 1) : PLANS).map(plan => <PlanRow key={plan.id} plan={plan} onPress={nothing} onJoin={nothing} />)
     ) : (
-      <View style={styles.confession}>
-        <View style={styles.confessionTop}>
-          <MaterialCommunityIcons name="incognito" size={24} color={colors.primary} />
-          <Text style={styles.title}>Anónimo</Text>
-        </View>
-        <Text style={styles.confessionText}>
-          Llevo todo el semestre sentándome al lado de alguien y todavía no me animo a saludar 🙈
+      <View style={styles.window}>
+        <Text style={styles.confession}>
+          Llevo todo el semestre sentándome al lado de alguien y todavía no me animo a saludar
         </Text>
-        <Text style={styles.meta}>😂 24   ❤️ 18   💬 9</Text>
+        <Text style={styles.likes}>A 24 personas les gusta</Text>
       </View>
     )}
   </View>
 );
 
 const styles = StyleSheet.create({
-  stack: { gap: 10 },
-  flex: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.white },
-  bar: { width: 5, height: 40, borderRadius: 3 },
-  emojiBox: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  emoji: { fontSize: 17 },
-  title: { fontSize: 15, fontWeight: '700', color: colors.primaryDark },
-  meta: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-  tag: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    backgroundColor: colors.accent,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    overflow: 'hidden',
+  next: { padding: 18, borderRadius: 6, borderTopRightRadius: 34, backgroundColor: '#FFFFFF' },
+  nextTitle: { fontSize: 22, lineHeight: 24, fontWeight: '800', color: valley.tinta },
+  nextText: { fontSize: 15, fontWeight: '600', color: valley.selva, marginTop: 4 },
+  window: {
+    padding: 20,
+    gap: 16,
+    borderRadius: 4,
+    backgroundColor: valley.maiz,
+    shadowColor: valley.maiz,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 18,
   },
-  confession: { padding: 18, borderRadius: 18, backgroundColor: colors.white, gap: 12 },
-  confessionTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  confessionText: { fontSize: 17, lineHeight: 24, color: colors.text },
+  confession: { fontSize: 25, lineHeight: 27, fontWeight: '700', color: valley.noche, letterSpacing: -0.2 },
+  likes: { fontSize: 15, fontWeight: '700', color: valley.noche },
 });
