@@ -86,8 +86,8 @@ export function SegmentedControl<K extends string>({ segments, value, onChange, 
               {segment.label}
             </Text>
             {segment.count !== undefined ? (
-              <View style={[styles.count, active && styles.countActive]}>
-                <Text style={[styles.countText, active && styles.countTextActive]} maxFontSizeMultiplier={1}>{segment.count}</Text>
+              <View style={[styles.count, (active || dark) && styles.countActive]}>
+                <Text style={[styles.countText, (active || dark) && styles.countTextActive]} maxFontSizeMultiplier={1}>{segment.count}</Text>
               </View>
             ) : null}
           </TouchableOpacity>

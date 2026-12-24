@@ -1,18 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  Switch,
-  ScrollView,
-  Linking,
-} from 'react-native';
+import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import notifee, { AuthorizationStatus } from '@notifee/react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { valley } from '../../../../config/colors';
+import { globalStyles } from '../../../../config/globalStyles';
 import {
   DEFAULT_NOTIFICATION_PREFS,
+  DigestKind,
   MAX_DIGESTS_PER_WEEK,
   NotificationPrefs,
   PlannedNotification,
@@ -27,23 +23,31 @@ import { useAuthStore } from '../../../auth/presentation/store/auth.store';
 import { requestNotificationPermission } from '../../../../services/notificationService';
 import { productAnalytics } from '../../../../services/product-analytics';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Button } from '../../../../components/ui/Button';
 import { Text } from '../../../../components/ui/Text';
 
-const OPTIONS: Array<{ key: keyof NotificationPrefs; icon: string; title: string; detail: string }> = [
-  { key: 'classes', icon: 'calendar-clock', title: 'Mis clases', detail: '15 minutos antes de cada clase' },
-  { key: 'weeklyPreview', icon: 'calendar-week', title: 'Resumen de la semana', detail: 'Domingo 19:00 · si tienes horario' },
-  { key: 'weekendEvents', icon: 'party-popper', title: 'Planes del fin de semana', detail: 'Jueves 18:00 · solo si hay eventos' },
-  { key: 'benefits', icon: 'ticket-percent-outline', title: 'Beneficios para ti', detail: 'Martes 12:30 · según tus intereses' },
+interface Look { color: string; ink: string; icon: string }
+
+const LOOKS: Record<DigestKind | 'classes', Look> = {
+  classes: { color: valley.selva, ink: '#FFFFFF', icon: 'calendar-clock' },
+  weekly_preview: { color: valley.cielo, ink: valley.noche, icon: 'calendar-week' },
+  weekend_events: { color: valley.buganvilla, ink: valley.noche, icon: 'party-popper' },
+  benefit: { color: valley.maiz, ink: valley.noche, icon: 'ticket-percent-outline' },
+};
+
+const OPTIONS: Array<{ key: keyof NotificationPrefs; look: Look; title: string; detail: string }> = [
+  { key: 'classes', look: LOOKS.classes, title: 'Mis clases', detail: '15 minutos antes de cada clase' },
+  { key: 'weeklyPreview', look: LOOKS.weekly_preview, title: 'Resumen de la semana', detail: 'Domingo 19:00, si tienes horario' },
+  { key: 'weekendEvents', look: LOOKS.weekend_events, title: 'Planes del fin de semana', detail: 'Jueves 18:00, solo si hay eventos' },
+  { key: 'benefits', look: LOOKS.benefit, title: 'Beneficios para ti', detail: 'Martes 12:30, según tus intereses' },
 ];
 
-const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const when = (timestamp: number) => {
-  const d = new Date(timestamp);
-  return `${DAYS[d.getDay()]} ${d.getDate()} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
+const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const clock = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 export const NotificationSettingsScreen: React.FC = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [upcoming, setUpcoming] = useState<PlannedNotification[]>([]);
@@ -88,94 +92,101 @@ export const NotificationSettingsScreen: React.FC = () => {
     <View style={styles.container}>
       <ScreenHeader title="Notificaciones" caption="Solo lo útil, nunca spam" onBack={() => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: globalStyles.getBottomSafeArea(insets) + 16 }]}
+        showsVerticalScrollIndicator={false}>
         {allowed === false && (
-          <TouchableOpacity style={styles.permissionCard} onPress={enable} activeOpacity={0.85}>
-            <MaterialCommunityIcons name="bell-off-outline" size={22} color="#B54708" />
-            <View style={styles.flex}>
-              <Text style={styles.permissionTitle}>Las notificaciones están apagadas</Text>
-              <Text style={styles.permissionText}>Toca para activarlas y no perderte tus clases.</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={22} color="#B54708" />
-          </TouchableOpacity>
+          <View style={styles.off}>
+            <MaterialCommunityIcons name="bell-off" size={120} color={valley.noche} style={styles.offIcon} />
+            <Text style={styles.offTitle}>Las notificaciones están apagadas</Text>
+            <Text style={styles.offText}>Actívalas para no perderte tus clases.</Text>
+            <Button label="Activar" icon="bell-ring-outline" onPress={enable} style={styles.offButton} />
+          </View>
         )}
 
-        <View style={styles.card}>
-          {OPTIONS.map((option, index) => (
-            <View key={option.key} style={[styles.row, index > 0 && styles.rowBorder]}>
-              <View style={styles.rowIcon}>
-                <MaterialCommunityIcons name={option.icon} size={20} color={colors.primary} />
-              </View>
+        <View style={styles.options}>
+          {OPTIONS.map(({ key, look, title, detail }, i) => (
+            <View key={key} style={[styles.option, i > 0 && styles.divider]}>
+              <LookTile look={prefs[key] ? look : offLook(look)} />
               <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{option.title}</Text>
-                <Text style={styles.rowDetail}>{option.detail}</Text>
+                <Text style={styles.optionTitle}>{title}</Text>
+                <Text style={styles.optionDetail}>{detail}</Text>
               </View>
               <Switch
-                value={prefs[option.key]}
-                onValueChange={value => toggle(option.key, value)}
-                trackColor={{ true: colors.primary, false: '#D5D9D7' }}
-                accessibilityLabel={option.title}
+                value={prefs[key]}
+                onValueChange={value => toggle(key, value)}
+                trackColor={{ true: valley.selva, false: '#C9D3CE' }}
+                accessibilityLabel={title}
               />
             </View>
           ))}
         </View>
+        <Text style={styles.promise}>
+          Máximo {MAX_DIGESTS_PER_WEEK} avisos por semana, entre las {QUIET_END_HOUR}:00 y las {QUIET_START_HOUR}:00.
+          Los recordatorios de clase no cuentan: los pediste tú.
+        </Text>
 
-        <View style={styles.promise}>
-          <MaterialCommunityIcons name="shield-check-outline" size={18} color={colors.primary} />
-          <Text style={styles.promiseText}>
-            Máximo {MAX_DIGESTS_PER_WEEK} avisos por semana, entre las {QUIET_END_HOUR}:00 y las {QUIET_START_HOUR}:00.
-            Los recordatorios de clase no cuentan: los pediste tú.
-          </Text>
-        </View>
-
-        <Text style={styles.sectionTitle}>Próximos avisos</Text>
-        {upcoming.length === 0 ? (
+        <Text style={styles.sectionTitle} accessibilityRole="header">Próximos avisos</Text>
+        {upcoming.length === 0 || allowed === false ? (
           <Text style={styles.empty}>
             {allowed === false ? 'Activa las notificaciones para recibirlos.' : 'Esta semana no hay nada que valga la pena avisarte.'}
           </Text>
         ) : (
-          upcoming.map(item => (
-            <View key={item.id} style={styles.upcoming}>
-              <Text style={styles.upcomingWhen}>{when(item.timestamp)}</Text>
-              <Text style={styles.upcomingTitle}>{item.title}</Text>
-              <Text style={styles.upcomingBody}>{item.body}</Text>
-            </View>
-          ))
+          upcoming.map(item => {
+            const date = new Date(item.timestamp);
+            const look = LOOKS[item.kind];
+            return (
+              <View key={item.id} style={styles.notice}>
+                <View style={[styles.date, { backgroundColor: look.color }]}>
+                  <Text style={[styles.dateDay, { color: look.ink }]}>{date.getDate()}</Text>
+                  <Text style={[styles.dateText, { color: look.ink }]}>{DAYS[date.getDay()]}</Text>
+                  <Text style={[styles.dateText, { color: look.ink }]}>{clock(date)}</Text>
+                </View>
+                <View style={styles.noticeText}>
+                  <Text style={styles.noticeTitle}>{item.title}</Text>
+                  <Text style={styles.noticeBody}>{item.body}</Text>
+                </View>
+              </View>
+            );
+          })
         )}
       </ScrollView>
     </View>
   );
 };
 
+/** Switched off, the tile loses its color. */
+const offLook = (look: Look): Look => ({ ...look, color: '#E1E9E6', ink: '#4C5A53' });
+
+const LookTile: React.FC<{ look: Look }> = ({ look }) => (
+  <View style={[styles.tile, { backgroundColor: look.color }]}>
+    <MaterialCommunityIcons name={look.icon} size={24} color={look.ink} />
+  </View>
+);
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7F6' },
+  container: { flex: 1, backgroundColor: valley.papel },
   flex: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 140 },
-
-  permissionCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16,
-    backgroundColor: '#FFF4E5', marginBottom: 14,
-  },
-  permissionTitle: { fontSize: 14, fontWeight: '700', color: '#B54708' },
-  permissionText: { fontSize: 12, color: '#B54708', marginTop: 2 },
-
-  card: { backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E3E6E4' },
-  rowIcon: {
-    width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: `${colors.primary}14`,
-  },
-  rowTitle: { fontSize: 15, fontWeight: '600', color: colors.primaryDark },
-  rowDetail: { fontSize: 12, color: '#6B6F6C', marginTop: 2 },
-
-  promise: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, marginTop: 14, marginBottom: 26 },
-  promiseText: { flex: 1, fontSize: 12, lineHeight: 17, color: '#4F5551' },
-
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.primaryDark, marginBottom: 10 },
-  empty: { fontSize: 13, color: '#6B6F6C' },
-  upcoming: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, marginBottom: 10 },
-  upcomingWhen: { fontSize: 11, fontWeight: '700', color: colors.primary, letterSpacing: 0.4, textTransform: 'uppercase' },
-  upcomingTitle: { fontSize: 14, fontWeight: '700', color: colors.primaryDark, marginTop: 4 },
-  upcomingBody: { fontSize: 13, color: '#4F5551', marginTop: 2 },
+  content: { paddingHorizontal: 20 },
+  off: { backgroundColor: valley.maiz, borderRadius: 4, borderTopRightRadius: 48, padding: 18, marginBottom: 16, overflow: 'hidden' },
+  offIcon: { position: 'absolute', right: -14, bottom: -22, opacity: 0.14 },
+  offTitle: { fontSize: 23, lineHeight: 25, fontWeight: '800', color: valley.noche, letterSpacing: -0.3, paddingRight: 24 },
+  offText: { fontSize: 16, color: valley.noche, marginTop: 6 },
+  offButton: { alignSelf: 'flex-start', marginTop: 14 },
+  options: { backgroundColor: '#FFFFFF', borderRadius: 4, borderTopRightRadius: 36, paddingHorizontal: 14, paddingVertical: 4 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingRight: 14 },
+  divider: { borderTopWidth: 1, borderTopColor: '#E1E9E6' },
+  tile: { width: 46, height: 46, borderRadius: 4, borderTopRightRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  optionTitle: { fontSize: 16, fontWeight: '700', color: valley.tinta },
+  optionDetail: { fontSize: 14, lineHeight: 18, color: '#4C5A53', marginTop: 2 },
+  promise: { fontSize: 14, lineHeight: 20, color: '#33413A', marginTop: 14 },
+  sectionTitle: { fontSize: 23, fontWeight: '800', color: valley.tinta, letterSpacing: -0.2, marginTop: 28, marginBottom: 12 },
+  empty: { fontSize: 16, lineHeight: 22, color: '#4C5A53' },
+  notice: { flexDirection: 'row', backgroundColor: '#FFFFFF', borderRadius: 4, borderBottomRightRadius: 28, overflow: 'hidden', marginBottom: 12 },
+  date: { width: 76, alignItems: 'center', justifyContent: 'center', paddingVertical: 12 },
+  dateDay: { fontSize: 32, lineHeight: 34, fontWeight: '800', letterSpacing: -1 },
+  dateText: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  noticeText: { flex: 1, padding: 14 },
+  noticeTitle: { fontSize: 16, lineHeight: 20, fontWeight: '700', color: valley.tinta },
+  noticeBody: { fontSize: 14, lineHeight: 19, color: '#33413A', marginTop: 4 },
 });

@@ -45,8 +45,11 @@ export const useModerationStore = create<ModerationState>((set, get) => ({
 
   fetchQueue: async status => {
     const next = status ?? get().status;
-    set({ status: next, isLoading: true, error: null });
+    // The other tab's confessions must not show under this one while it loads.
+    set({ status: next, isLoading: true, error: null, ...(next === get().status ? {} : { items: [] }) });
     const result = await repository.getQueue(next);
+    // They switched tabs meanwhile: this answer belongs to the other one.
+    if (get().status !== next) {return;}
     result.fold(
       failure => set({ isLoading: false, error: failure.message }),
       items =>
