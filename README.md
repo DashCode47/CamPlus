@@ -61,6 +61,14 @@ yarn ios
 - Axios
 - League Spartan (Typography)
 
+## Documentation
+
+In Spanish, under `docs/`:
+
+- [Project context](./docs/CONTEXTO_PROYECTO.md): what the app does and its map of screens
+- [Style guide](./docs/diseno/GUIA_DE_ESTILO.md): how to build a screen that matches the rest
+- [Visual direction](./docs/diseno/DIRECCION_VISUAL.md): the idea behind the design
+
 ## Fonts Setup
 
 This application uses **League Spartan** as the primary font family. To set up the fonts:

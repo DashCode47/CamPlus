@@ -1,6 +1,6 @@
 # Dirección visual: el valle vivo
 
-Propuesta del 24 de diciembre de 2026. Prototipo: [prototipo-valle.html](prototipo-valle.html). Todavía no está en la app.
+La identidad de CamPlus desde el 24 de diciembre de 2026, ya en toda la app. Para hacer una pantalla con este estilo, ve la [guía de estilo](GUIA_DE_ESTILO.md). El [prototipo](prototipo-valle.html) quedó como referencia de la propuesta inicial.
 
 ## La idea
 CamPlus es para estudiantes de Sangolquí, así que la app **es el valle**. Al abrirla ves el cielo a la hora real y tu día dibujado como el camino del sol. Cada sección es un lugar con su propia escena, hecha con las mismas piezas.
@@ -18,7 +18,7 @@ La razón para volver es que siempre se ve distinta: cambia con la hora, con tus
 | Mercado | Una feria: toldo por categoría, casas en arriendo y volantes de empleo | Precio, quién vende y cómo contactar |
 | Planes | Bloques de color con un círculo por cupo | Hora y puestos libres |
 | Horario | El camino del sol con las clases del día como paradas; debajo, cada clase es una parcela tan alta como dura | Hoy, el sol a la hora real |
-| Perfil | Tu foto sobre el valle a la hora real; datos, intereses y ajustes | |
+| Perfil | Tu foto sobre el valle a la hora real; datos, intereses y ajustes | Quién eres en CamPlus |
 
 ## Sistema
 - **Formas:** cuarto de círculo, triángulo y círculo sobre una cuadrícula. De ahí salen carteles, íconos, campos y colibrí.
@@ -37,7 +37,8 @@ Versiones revisadas en npm el 24 de diciembre de 2026.
 
 | Herramienta | Uso | Decisión |
 |---|---|---|
-| Skia 2.7.0 | Cielo, valle, carteles, brillo de ventanas | Sí. Pide React Native 0.78 y Reanimated 3.19 o más; tenemos 0.79 y 4.1. La 2.11 y posteriores piden worklets 0.7 (tenemos 0.6.1). Suma unos 6 MB en iOS y 4 MB en Android según su documentación |
+| Skia 2.7.0 | El valle y el colibrí | Sí. Pide React Native 0.78 y Reanimated 3.19 o más; tenemos 0.79 y 4.1. La 2.11 y posteriores piden worklets 0.7 (tenemos 0.6.1). Suma unos 6 MB en iOS y 4 MB en Android según su documentación |
+| react-native-svg | Carteles, casas, rutas e íconos | Ya instalada. Es la opción por defecto para dibujar |
 | Reanimated 4 y Gesture Handler | Gestos y transiciones | Ya instaladas |
 | react-native-haptic-feedback | Vibración al cortar un boleto o abrir una ventana | Sí |
 | Rive | Colibrí con reacciones | Después: el archivo se anima en su editor |
@@ -46,22 +47,18 @@ Versiones revisadas en npm el 24 de diciembre de 2026.
 ## Riesgos
 - Probar rendimiento en un Android de gama baja antes de extenderlo.
 - Contraste del texto sobre el cielo a todas las horas.
-- Confesiones necesita también una vista de lista, para lector de pantalla y para leer muchas seguidas.
-- En Android falta registrar bien League Spartan.
+- En Android falta registrar League Spartan: los títulos salen con la letra del sistema.
 
 ## Estado
 
-- **Inicio:** hecho en la rama `feature/valle-vivo` (24 dic 2026). Falta medirlo en un Android de gama baja.
-- **Comunidad:** hecha en la misma rama (24 dic 2026): carteles, planes con asientos y edificio de confesiones.
-- **Mercado:** hecho en la misma rama (24 dic 2026): puesto con toldo, calle de casas y volantes con tiras.
-- **Beneficios:** hecho en la misma rama (24 dic 2026): boletos que se cortan y calle de tiendas con rótulo.
-- **Viajes:** hecho en la misma rama (24 dic 2026): la ruta vista desde arriba, con la luz de la hora de salida, y los puestos dibujados.
-- **Primera impresión:** hecha en la misma rama (24 dic 2026): el sol avanza contigo. Amanece en el Splash, la Bienvenida va de la mañana a la noche y cada paso de Registro y de la configuración inicial mueve el sol una parada.
-- **Hechos también:** Mi horario y Mi perfil, con sus formularios, y los planes: detalle, crear, editar, Mis planes, participantes y comentarios. Cada plan es un cartel del color de su tipo.
-- **Crear y editar evento:** hecho (24 dic 2026). Se llena sobre su propio cartel, que es el mismo que saldrá en Comunidad.
-- **Crear y editar anuncio:** hecho (24 dic 2026). Se llena sobre su puesto, con el toldo del color de la categoría, o sobre su casa si es un arriendo.
-- **Avisos y confirmaciones:** con `showDialog` (`components/Dialog.tsx`), nunca `Alert.alert`. Se llama igual. Un `<Modal>` nuevo que lo use necesita dentro `<DialogHost active={visible} />`.
-- **Campos y hojas:** campos con radio 6; las hojas que suben, con una sola esquina grande.
-- **Destacados en Inicio:** hechos (24 dic 2026). Carteles pegados con cinta en un muro; el patrocinador va en una franja debajo y nunca tapa el arte.
-- **Secundarias:** hechas (24 dic 2026). Notificaciones con la fecha de cada aviso, Legales con índice, Eliminar cuenta con el sol que se pone al escribir la palabra, y Moderación con ventanas encendidas (visibles) y apagadas (ocultas).
-- **Siguiente:** probar todo en un Android de gama baja, en un iPhone real y con VoiceOver.
+Todo está en `main` desde el 24 de diciembre de 2026, probado solo en el simulador de iOS.
+
+- **Inicio:** el valle, confesiones, carteles de Destacados en un muro (el patrocinador va en una franja debajo y nunca tapa el arte) y beneficios. Un botón fijo abre Mi horario.
+- **Comunidad:** carteles, planes con asientos y edificio de confesiones. Cada plan es un cartel del color de su tipo.
+- **Mercado:** puesto con toldo, calle de casas y volantes con tiras.
+- **Beneficios:** boletos que se cortan y calle de tiendas con rótulo.
+- **Viajes:** la ruta vista desde arriba, con la luz de la hora de salida, y los puestos dibujados.
+- **Primera impresión:** el sol avanza contigo. Amanece en el Splash, la Bienvenida va de la mañana a la noche y cada paso del registro y de la configuración inicial mueve el sol.
+- **Formularios:** el evento se llena sobre su cartel, el plan sobre el suyo y el anuncio sobre su puesto o su casa.
+- **Secundarias:** Notificaciones con la fecha de cada aviso, Legales con índice, Eliminar cuenta con el sol que se pone al escribir la palabra, y Moderación con ventanas encendidas (visibles) y apagadas (ocultas).
+- **Falta:** probar en un Android de gama baja y en un iPhone real.

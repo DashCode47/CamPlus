@@ -37,39 +37,39 @@ La idea que ordena el producto es: *lo diario retiene, lo social engancha y lo o
 
 ```
 Splash
-├── Bienvenida (3 láminas) → Iniciar sesión ⇄ Registro
+├── Bienvenida (3 láminas) → Iniciar sesión ⇄ Registro · Recuperar contraseña
 └── App (barra inferior de 5 pestañas)
     ├── Inicio
-    │   ├── Mi perfil → Notificaciones
+    │   ├── Mi perfil → Editar (hoja) · Mis publicaciones · Notificaciones (ajustes, no una bandeja)
+    │   │                · Términos · Privacidad · Eliminar cuenta
     │   ├── Mi horario
-    │   ├── Notificaciones (ajustes, no una bandeja)
     │   └── Configuración inicial (una vez, tras el primer ingreso)
     ├── Comunidad:  Eventos · Planes · Confesiones
-    │   ├── Detalle de evento · Crear evento
+    │   ├── Detalle de evento · Crear o editar evento · Mis eventos
     │   ├── Detalle del plan (hoja) · Nuevo plan (hoja) · Comentarios del plan
     │   ├── Mis planes → Crear, editar, participantes
     │   └── Moderación (solo moderadores)
     ├── Mercado:  Productos · Arriendos · Empleos  (+ Guardados en el encabezado)
-    │   └── Detalle · Crear publicación
+    │   └── Detalle · Crear o editar publicación · Mis publicaciones
     ├── Beneficios:  Descuentos · Lugares
     │   └── Detalle del beneficio · Ficha del negocio (hoja)
     └── Viajes:  Busco viaje · Ofrezco viaje
         └── Detalle · Crear · Editar · Solicitudes · Mis viajes · Calificar conductor
 ```
 
-Son **30 pantallas**, más hojas y ventanas emergentes. Regla de organización vigente: cada función vive en un solo lugar.
+Son **33 pantallas**, más hojas y ventanas emergentes. Regla de organización vigente: cada función vive en un solo lugar.
 
 Los nombres internos no coinciden con los visibles: la pestaña Beneficios es `posts`, Comunidad es `events`, Mercado es `marketplace` y Viajes es `rides`.
 
 ## 4. Funciones por módulo
 
 ### Acceso y primera vez
-- **Bienvenida:** tres láminas (beneficios, compra y venta, viajes). No menciona el horario, los planes ni las confesiones.
+- **Bienvenida:** tres láminas: tu día, planes y confesiones.
 - **Registro:** nombre, correo, contraseña, carrera, género, de 1 a 5 intereses y aceptar términos. Los dominios de correo permitidos se controlan desde Firebase. Al terminar, vuelve a Iniciar sesión.
 - **Configuración inicial:** intereses (si faltan) → planes y negocios "para ti" → primera clase del horario → permiso de notificaciones. Se puede saltar.
 
 ### Inicio
-En este orden: saludo con resumen del día, **Mi día** (clase actual o siguiente), **Confesiones** más gustadas, **Destacados** (banners pagados) y **Beneficios para ti**.
+En este orden: saludo con resumen del día, **Mi día** (clase actual o siguiente, dibujado en el valle), **Confesiones** más gustadas, **Destacados** (banners pagados) y **Beneficios para ti**.
 
 ### Mi horario
 Clases por día, con materia, hora, aula, docente y color. Detecta choques y avisa 15 minutos antes. El estudiante carga todo a mano; no hay conexión con la universidad.
@@ -88,11 +88,11 @@ Clases por día, con materia, hora, aula, docente y color. Detecta choques y avi
 - **Lugares:** directorio de negocios con WhatsApp, web, Instagram y TikTok.
 
 ### Viajes
-El conductor publica origen, destino, hora, cupos y precio; el pasajero busca y reserva; el conductor acepta o rechaza. El contacto es por WhatsApp y el pago, por fuera.
+El conductor publica origen, destino, hora, cupos y precio; el pasajero busca y reserva; el conductor acepta o rechaza. Puede editar o cancelar hasta la salida, y los pasajeros aceptados reciben un aviso si cambia la ruta, la hora o el precio. Después del viaje, el pasajero puede calificarlo. El contacto es por WhatsApp y el pago, por fuera.
 
 ### Notificaciones
 - **Programadas en el teléfono:** clases, resumen del domingo, fin de semana (jueves) y un beneficio (martes). Máximo 3 por semana sin contar las clases. Cada tipo se apaga por separado.
-- **Desde el servidor:** actividad en planes, reportes para moderadores y un aviso semanal a inactivos.
+- **Desde el servidor:** actividad en planes y viajes, reportes para moderadores y un aviso semanal a inactivos.
 
 ### Fuera de la app
 - **Panel web (`admin/`):** usuarios, moderación, aprobación de eventos, negocios, banners, empleos y métricas.
@@ -115,45 +115,12 @@ Son los que conviene evaluar primero, porque sostienen la retención o los ingre
 
 ## 6. Sistema visual actual
 
-> **Desde el 24 dic 2026** hay componentes compartidos en `src/components/ui/`, una regla de tipografía y una escala de grises (ver "Etapa 2" en [AVANCES_Y_PENDIENTES.md](AVANCES_Y_PENDIENTES.md)). Lo que sigue describe la app antes de ese cambio.
+Desde el 24 de diciembre de 2026 toda la app usa el diseño "El valle vivo":
 
-### Lo definido
-| Elemento | Valor |
-|---|---|
-| Color principal | Verde `#105A39` |
-| Acento | Amarillo `#F7B634` (destacados, descuentos) |
-| Texto principal | `#131413` |
-| Fondos | `#F6F8F7` en la mayoría de las pestañas; `#F5F5F5` también es frecuente |
-| Éxito / error | `#16965D` / `#E63E2F` |
-| Tipografía | League Spartan |
-| Radios | 8, 12, 16 y 24 |
-| Íconos | Material Community Icons, más emojis en Planes |
+- [GUIA_DE_ESTILO.md](diseno/GUIA_DE_ESTILO.md): colores, letra, formas, componentes, avisos y pasos para una pantalla nueva.
+- [DIRECCION_VISUAL.md](diseno/DIRECCION_VISUAL.md): la idea y la escena de cada sección.
 
-Se define en `src/config/` (`colors.ts`, `fonts.ts`, `globalStyles.ts`, `theme.ts`). No hay modo oscuro.
-
-### Componentes compartidos
-- `ScreenHeader`: encabezado común, usado en 19 pantallas.
-- `SegmentedControl`: selector de secciones de las pestañas.
-- `AnimatedNavigator`: barra inferior flotante con nombres.
-- `SuccessModal`, `ErrorModal`, `ConfirmationModal`, `FormInput`, `FormTextArea`, `CategoryPickerModal`, `FormattedText`.
-
-**No existen** como componentes compartidos: botón, tarjeta, chip de filtro, estado vacío, estado de carga ni selector de fecha y hora. Cada pantalla los resuelve por su cuenta.
-
-### Lo que hay en el código
-Medido en los 84 archivos `.tsx` de `features`, `components` y `navigation`:
-
-| Qué | Medida |
-|---|---|
-| Colores hexadecimales distintos escritos a mano | 135 (892 usos, frente a 993 usos de `colors`) |
-| Tamaños de letra distintos | 19, de 9 a 44 |
-| Radios de borde distintos | 41 |
-| Archivos con estilos de texto que usan League Spartan | 20 de 70; el resto cae en la fuente del sistema |
-| Etiquetas de accesibilidad | 32 menciones, para 342 elementos que se pueden tocar |
-| Avisos al usuario | Conviven la alerta del sistema (13 archivos) y las ventanas propias (10 pantallas o secciones) |
-
-Los conteos son búsquedas de texto: sirven para dimensionar, no como cifra exacta.
-
-[UI_UX_GUIDE.md](UI_UX_GUIDE.md) sirve como referencia de colores y tipografía, pero su sección sobre el Inicio es antigua. [LISTA_PANTALLAS.md](LISTA_PANTALLAS.md) describe una versión anterior de la app, con pantallas que ya no existen.
+Las medidas del diseño anterior, tomadas para la auditoría, están en el historial de git de este documento.
 
 ## 7. Puntos ya detectados
 
@@ -161,10 +128,10 @@ Aparecieron al preparar este documento y están confirmados en el código. Son e
 
 ### La app muestra algo que no es cierto
 - **Perfil:** "Miembro desde Enero 2024" es un texto fijo, igual para todos. ✅ *Corregido el 24 dic 2026.*
-- **Perfil:** la etiqueta "Correo institucional" aparece con cualquier correo, también uno de Hotmail.
+- **Perfil:** la etiqueta "Correo institucional" aparece con cualquier correo, también uno de Hotmail. ✅ *Corregido.*
 - **Solicitudes de viaje:** todos los pasajeros salen como "Universidad de Ejemplo". ✅ *Corregido el 24 dic 2026.*
 - **Detalle de viaje:** el botón "Verificado" aparece en todos los conductores sin que se verifique nada. Es delicado, porque es una señal de seguridad. ✅ *Corregido el 24 dic 2026.*
-- **Detalle del beneficio:** las condiciones ("No acumulable con otras promociones") son un texto fijo.
+- **Detalle del beneficio:** las condiciones ("No acumulable con otras promociones") son un texto fijo. ✅ *Corregido.*
 
 ### Pide datos que no guarda
 - **Crear viaje:** modelo, color y placa del auto se descartan. El detalle muestra solo la palabra "Vehículo". ✅ *Corregido el 24 dic 2026.*
@@ -173,16 +140,16 @@ Aparecieron al preparar este documento y están confirmados en el código. Son e
 ### Botones que no hacen nada o no conservan el cambio
 - **Iniciar sesión:** "¿Olvidaste la contraseña?" y "Guardar contraseña". Hoy no hay forma de recuperar una cuenta desde la app. ✅ *Corregido el 24 dic 2026.*
 - **Registro:** "términos y condiciones" no abre ningún texto, aunque es obligatorio aceptarlos. ✅ *Corregido el 24 dic 2026.*
-- **Detalle del beneficio:** Compartir no hace nada y el corazón de favorito se pierde al salir.
-- **Solicitudes de viaje:** "Compartir viaje".
+- **Detalle del beneficio:** Compartir no hace nada y el corazón de favorito se pierde al salir. ✅ *Se quitaron los dos.*
+- **Solicitudes de viaje:** "Compartir viaje". ✅ *Corregido.*
 
 ### Funciones incompletas o sin acceso
 - **Calificar conductor** existe, pero ninguna pantalla lleva a ella. ✅ *Corregido el 24 dic 2026.*
 - **Entradas de eventos:** el enlace de compra se guarda en la base, pero ninguna pantalla lo muestra.
-- **Publicaciones y eventos propios:** la app no ofrece editarlos ni borrarlos.
-- **Reportar** solo existe en Confesiones; no en productos, planes, viajes ni usuarios.
+- **Publicaciones y eventos propios:** la app no ofrece editarlos ni borrarlos. ✅ *Corregido.*
+- **Reportar** solo existe en Confesiones; no en productos, planes, viajes ni usuarios. ✅ *Ya está en productos, eventos, planes y viajes; en usuarios, no.*
 - **Eliminar la cuenta** no está disponible. Apple lo exige a las apps que permiten crear cuentas, así que puede frenar la publicación. ✅ *Corregido el 24 dic 2026.*
-- **Crear un plan** tiene dos formularios distintos: la hoja rápida de Planes y la pantalla larga de Mis planes.
+- **Crear un plan** tiene dos formularios distintos: la hoja rápida de Planes y la pantalla larga de Mis planes. ✅ *Corregido: uno solo.*
 
 ### Visto en el recorrido
 - El encabezado cambia de altura entre secciones de una misma pestaña (Comunidad y Mercado) según tenga o no botón a la derecha, y el selector salta unos puntos.
