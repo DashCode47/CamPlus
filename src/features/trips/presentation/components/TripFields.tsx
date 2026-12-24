@@ -41,27 +41,32 @@ const Stepper: React.FC<{ label: string; value: string; onChange: (step: 1 | -1)
   );
 };
 
-/** Day and time. Each opens its sheet; nothing changes until "Listo". */
-export const DepartureFields: React.FC<{ value: Date; onChange: (date: Date) => void; verb?: string }> = ({ value, onChange, verb = 'sales' }) => {
+/**
+ * Day and time. Each opens its sheet; nothing changes until "Listo".
+ * Without a value it asks to choose, starting from `suggested`.
+ */
+export const DepartureFields: React.FC<{ value: Date | null; suggested?: Date; onChange: (date: Date) => void; verb?: string }> = ({ value, suggested, onChange, verb = 'sales' }) => {
   const [open, setOpen] = useState<'day' | 'time' | null>(null);
   // Outlives `open`, so the sheet does not go blank while it slides out.
   const [kind, setKind] = useState<'day' | 'time'>('day');
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useState(() => value ?? suggested ?? new Date());
   const edit = (next: 'day' | 'time') => {
-    setDraft(value);
+    setDraft(value ?? suggested ?? new Date());
     setKind(next);
     setOpen(next);
   };
+  const day = value ? formatDay(value) : 'Elegir';
+  const time = value ? formatTime(value) : 'Elegir';
   return (
     <>
       <View style={styles.pair}>
-        <TouchableOpacity style={styles.field} onPress={() => edit('day')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Día: ${formatDay(value)}`}>
+        <TouchableOpacity style={styles.field} onPress={() => edit('day')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Día en que ${verb}: ${day}`}>
           <Text style={styles.label}>Día</Text>
-          <Text style={styles.fieldValue} numberOfLines={1} adjustsFontSizeToFit>{formatDay(value)}</Text>
+          <Text style={styles.fieldValue} numberOfLines={1} adjustsFontSizeToFit>{day}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.field} onPress={() => edit('time')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Hora: ${formatTime(value)}`}>
+        <TouchableOpacity style={styles.field} onPress={() => edit('time')} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Hora en que ${verb}: ${time}`}>
           <Text style={styles.label}>Hora</Text>
-          <Text style={styles.fieldValue} numberOfLines={1} adjustsFontSizeToFit>{formatTime(value)}</Text>
+          <Text style={styles.fieldValue} numberOfLines={1} adjustsFontSizeToFit>{time}</Text>
         </TouchableOpacity>
       </View>
 

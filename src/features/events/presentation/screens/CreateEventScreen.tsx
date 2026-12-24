@@ -1,97 +1,96 @@
-import React, { useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-  ScrollView,
-  Modal,
-  Alert,
-} from 'react-native';
-import { SuccessModal } from '../../../../components/modals/SuccessModal';
-import { ErrorModal } from '../../../../components/modals/ErrorModal';
-import { Button } from 'react-native-paper';
+import React, { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { EventStackParamList } from '../../../../navigation/types';
-import { useEventStore } from '../store/event.store';
-import { EventCategory } from '../../domain/entities/event.entity';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import * as ImagePicker from 'react-native-image-picker';
-import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useHideNavbar } from '../../../../hooks/useHideNavbar';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { ErrorModal } from '../../../../components/modals/ErrorModal';
+import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
-import { useReturnToTab } from '../../../../hooks/useReturnToTab';
-import { cleanPriceInput, parsePrice, priceToInput } from '../../../../core/utils/price';
+import { Button } from '../../../../components/ui/Button';
+import { Chip } from '../../../../components/ui/Chip';
+import { FormField } from '../../../../components/ui/FormField';
 import { Text } from '../../../../components/ui/Text';
-import { Button as SubmitButton } from '../../../../components/ui/Button';
 import { TextField } from '../../../../components/ui/TextField';
+import { valley } from '../../../../config/colors';
+import { cleanPriceInput, parsePrice, priceToInput } from '../../../../core/utils/price';
+import { uuid } from '../../../../core/utils/uuid';
+import { useHideNavbar } from '../../../../hooks/useHideNavbar';
+import { useReturnToTab } from '../../../../hooks/useReturnToTab';
+import { EventStackParamList } from '../../../../navigation/types';
+import { DepartureFields } from '../../../trips/presentation/components/TripFields';
+import { formatTime } from '../../../trips/utils/trip-format';
+import { Event, EventCategory } from '../../domain/entities/event.entity';
+import { EventPoster } from '../posters/EventPoster';
+import { useEventStore } from '../store/event.store';
+import { EventDraft, eventProblems, moveStart, suggestedEnd, suggestedStart } from '../utils/event-draft';
 
-type CreateEventScreenNavigationProp = NativeStackNavigationProp<EventStackParamList, 'CreateEvent'>;
+/** Drawn at its size in Comunidad, where the date fits its corner, and shrunk whole. */
+const POSTER_WIDTH = 296;
+const POSTER_SCALE = 0.8;
 
-const timeOf = (date: Date | null) => (date ? { hours: date.getHours(), minutes: date.getMinutes() } : null);
+const CATEGORIES = [
+  { key: EventCategory.ACADEMIC, label: 'Académico' },
+  { key: EventCategory.SPORTS, label: 'Deportivo' },
+  { key: EventCategory.SOCIAL, label: 'Social' },
+  { key: EventCategory.PRIVATE, label: 'Privado' },
+  { key: EventCategory.OTHER, label: 'Otro' },
+];
 
+type Photo = { uri: string; base64?: string; type?: string; fileName?: string };
+
+const PICKER: ImagePicker.CameraOptions = { mediaType: 'photo', quality: 0.8, includeBase64: true };
+
+const pickerProblem = (code: ImagePicker.ErrorCode) =>
+  code === 'camera_unavailable'
+    ? 'La cámara no está disponible en este dispositivo.'
+    : code === 'permission'
+      ? 'CamPlus no tiene permiso para usar la cámara o la galería. Puedes activarlo en Ajustes.'
+      : 'No pudimos abrir la imagen. Intenta de nuevo.';
+
+/** Creates or edits an event on top of its own poster, which changes as it is filled in. */
 export const CreateEventScreen = () => {
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation<CreateEventScreenNavigationProp>();
+  const navigation = useNavigation<NativeStackNavigationProp<EventStackParamList, 'CreateEvent'>>();
   const { event: editing, returnTab } = useRoute<RouteProp<EventStackParamList, 'CreateEvent'>>().params ?? {};
   useReturnToTab(returnTab);
-  const [title, setTitle] = useState(editing?.title ?? '');
-  const [description, setDescription] = useState(editing?.description ?? '');
-  const [category, setCategory] = useState<EventCategory>(editing?.category ?? EventCategory.ACADEMIC);
-  const [startTime, setStartTime] = useState<Date | null>(editing ? new Date(editing.startTime) : null);
-  const [endTime, setEndTime] = useState<Date | null>(editing?.endTime ? new Date(editing.endTime) : null);
-  const [location, setLocation] = useState(editing?.location ?? '');
-  const [price, setPrice] = useState(editing && editing.price > 0 ? priceToInput(editing.price) : '');
-  const [image, setImage] = useState<{ uri: string; base64?: string; type?: string; fileName?: string } | null>(
-    editing?.imageUrl ? { uri: editing.imageUrl } : null,
-  );
-
-  const { createEvent, updateEvent } = useEventStore();
-  const [loading, setLoading] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [showErrorModal, setShowErrorModal] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [showTimePicker, setShowTimePicker] = useState(false);
-  const [showEndDatePicker, setShowEndDatePicker] = useState(false);
-  const [showEndTimePicker, setShowEndTimePicker] = useState(false);
-  const [showCategoryModal, setShowCategoryModal] = useState(false);
-  const [tempDate, setTempDate] = useState(new Date());
-  const [tempTime, setTempTime] = useState(() => timeOf(startTime) ?? { hours: 9, minutes: 0 });
-  const [tempEndDate, setTempEndDate] = useState(new Date());
-  const [tempEndTime, setTempEndTime] = useState(() => timeOf(endTime) ?? { hours: 18, minutes: 0 });
-
-  // Ocultar el navbar en esta pantalla
   useHideNavbar(true);
+  const { createEvent, updateEvent } = useEventStore();
+  const scroll = useRef<ScrollView>(null);
 
-  const categories = [
-    { key: EventCategory.ACADEMIC, label: 'Académico' },
-    { key: EventCategory.SPORTS, label: 'Deportivo' },
-    { key: EventCategory.SOCIAL, label: 'Social' },
-    { key: EventCategory.PRIVATE, label: 'Privado' },
-    { key: EventCategory.OTHER, label: 'Otro' },
-  ];
+  const [id] = useState(() => editing?.id ?? uuid());
+  const [suggested] = useState(() => suggestedStart(new Date()));
+  const [draft, setDraft] = useState<EventDraft>(() => ({
+    title: editing?.title ?? '',
+    description: editing?.description ?? '',
+    location: editing?.location ?? '',
+    start: editing ? new Date(editing.startTime) : null,
+    end: editing?.endTime ? new Date(editing.endTime) : null,
+  }));
+  const [category, setCategory] = useState<EventCategory>(editing?.category ?? EventCategory.ACADEMIC);
+  const [price, setPrice] = useState(editing && editing.price > 0 ? priceToInput(editing.price) : '');
+  const [photo, setPhoto] = useState<Photo | null>(editing?.imageUrl ? { uri: editing.imageUrl } : null);
+  // Nothing is marked as missing before trying to send it.
+  const [tried, setTried] = useState(false);
+  const [posterHeight, setPosterHeight] = useState(408);
+  const [saving, setSaving] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
-  const showError = (msg: string) => {
-    setErrorMessage(msg);
-    setShowErrorModal(true);
-  };
+  const set = (change: Partial<EventDraft>) => setDraft(prev => ({ ...prev, ...change }));
+  const problemsNow = () => eventProblems(draft, editing ? new Date(editing.startTime) : null, new Date());
+  const problems = tried ? problemsNow() : {};
 
-  const handlePickerResult = (result: ImagePicker.ImagePickerResponse) => {
-    if (result.didCancel) return;
+  const applyPicked = (result: ImagePicker.ImagePickerResponse) => {
+    if (result.didCancel) {return;}
     if (result.errorCode) {
-      showError(result.errorCode === 'camera_unavailable'
-        ? 'La cámara no está disponible en este dispositivo.'
-        : result.errorCode === 'permission'
-          ? 'CamPlus no tiene permiso para usar la cámara o la galería. Puedes activarlo en Ajustes.'
-          : 'No se pudo abrir la imagen. Intenta de nuevo.');
+      setFailure(pickerProblem(result.errorCode));
       return;
     }
     const asset = result.assets?.[0];
-    if (!asset?.uri) return;
-    setImage({
+    if (!asset?.uri) {return;}
+    setPhoto({
       uri: asset.uri,
       base64: asset.base64 ?? undefined,
       type: asset.type ?? 'image/jpeg',
@@ -99,247 +98,44 @@ export const CreateEventScreen = () => {
     });
   };
 
-  const handleImagePick = async () => {
-    Alert.alert(
-      'Seleccionar imagen',
-      '¿Desde dónde deseas seleccionar la imagen?',
-      [
-        {
-          text: 'Galería',
-          onPress: async () => {
-            handlePickerResult(await ImagePicker.launchImageLibrary({
-              mediaType: 'photo',
-              quality: 0.8,
-              includeBase64: true,
-            }));
-          },
-        },
-        {
-          text: 'Cámara',
-          onPress: async () => {
-            handlePickerResult(await ImagePicker.launchCamera({
-              mediaType: 'photo',
-              quality: 0.8,
-              includeBase64: true,
-            }));
-          },
-        },
-        { text: 'Cancelar', style: 'cancel' },
-      ]
-    );
-  };
-
-  const openDatePicker = () => {
-    setTempDate(startTime || new Date());
-    setShowDatePicker(true);
-  };
-
-  const openTimePicker = () => {
-    if (startTime) {
-      setTempTime({
-        hours: startTime.getHours(),
-        minutes: startTime.getMinutes(),
-      });
+  const save = async () => {
+    setTried(true);
+    const found = problemsNow();
+    if (Object.keys(found).length > 0 || !draft.start) {
+      // Everything but the place and the description is at the top.
+      if (found.title || found.start || found.end) {scroll.current?.scrollTo({ y: 330, animated: true });}
+      return;
     }
-    setShowTimePicker(true);
-  };
-
-  const openEndDatePicker = () => {
-    setTempEndDate(endTime || new Date());
-    setShowEndDatePicker(true);
-  };
-
-  const openEndTimePicker = () => {
-    if (endTime) {
-      setTempEndTime({
-        hours: endTime.getHours(),
-        minutes: endTime.getMinutes(),
-      });
-    }
-    setShowEndTimePicker(true);
-  };
-
-  const confirmDate = () => {
-    const newDate = new Date(tempDate);
-    newDate.setHours(tempTime.hours);
-    newDate.setMinutes(tempTime.minutes);
-    newDate.setSeconds(0);
-    newDate.setMilliseconds(0);
-    setStartTime(newDate);
-    setShowDatePicker(false);
-  };
-
-  const confirmTime = () => {
-    if (startTime) {
-      const newDate = new Date(startTime);
-      newDate.setHours(tempTime.hours);
-      newDate.setMinutes(tempTime.minutes);
-      newDate.setSeconds(0);
-      newDate.setMilliseconds(0);
-      setStartTime(newDate);
+    const data = {
+      title: draft.title.trim(),
+      description: draft.description.trim(),
+      category,
+      startTime: draft.start.toISOString(),
+      endTime: draft.end?.toISOString() ?? null,
+      location: draft.location.trim(),
+      price: parsePrice(price) ?? 0,
+      image: photo,
+    };
+    setSaving(true);
+    const saved = editing ? await updateEvent(editing.id, data) : await createEvent({ id, ...data });
+    setSaving(false);
+    if (!saved) {
+      setFailure(useEventStore.getState().error === 'No se pudo subir la foto.'
+        ? 'No pudimos subir la foto. Intenta de nuevo o quítala.'
+        : editing ? 'No guardamos los cambios. Revisa tu conexión e intenta de nuevo.' : 'No pudimos enviar el evento. Revisa tu conexión e intenta de nuevo.');
+    } else if (editing) {
+      navigation.goBack();
     } else {
-      const newDate = new Date();
-      newDate.setHours(tempTime.hours);
-      newDate.setMinutes(tempTime.minutes);
-      newDate.setSeconds(0);
-      newDate.setMilliseconds(0);
-      setStartTime(newDate);
-    }
-    setShowTimePicker(false);
-  };
-
-  const confirmEndDate = () => {
-    const newDate = new Date(tempEndDate);
-    newDate.setHours(tempEndTime.hours);
-    newDate.setMinutes(tempEndTime.minutes);
-    newDate.setSeconds(0);
-    newDate.setMilliseconds(0);
-    setEndTime(newDate);
-    setShowEndDatePicker(false);
-  };
-
-  const confirmEndTime = () => {
-    if (endTime) {
-      const newDate = new Date(endTime);
-      newDate.setHours(tempEndTime.hours);
-      newDate.setMinutes(tempEndTime.minutes);
-      newDate.setSeconds(0);
-      newDate.setMilliseconds(0);
-      setEndTime(newDate);
-    } else {
-      const newDate = new Date();
-      newDate.setHours(tempEndTime.hours);
-      newDate.setMinutes(tempEndTime.minutes);
-      newDate.setSeconds(0);
-      newDate.setMilliseconds(0);
-      setEndTime(newDate);
-    }
-    setShowEndTimePicker(false);
-  };
-
-  const adjustDate = (days: number) => {
-    const newDate = new Date(tempDate);
-    newDate.setDate(newDate.getDate() + days);
-    if (newDate >= new Date()) {
-      setTempDate(newDate);
-    }
-  };
-
-  const adjustMonth = (months: number) => {
-    const newDate = new Date(tempDate);
-    newDate.setMonth(newDate.getMonth() + months);
-    if (newDate >= new Date()) {
-      setTempDate(newDate);
-    }
-  };
-
-  const adjustHour = (hours: number) => {
-    setTempTime((prev) => {
-      let newHours = prev.hours + hours;
-      if (newHours < 0) newHours = 23;
-      if (newHours > 23) newHours = 0;
-      return { ...prev, hours: newHours };
-    });
-  };
-
-  const adjustMinute = (minutes: number) => {
-    setTempTime((prev) => {
-      let newMinutes = prev.minutes + minutes;
-      if (newMinutes < 0) {
-        newMinutes = 59;
-        adjustHour(-1);
-      }
-      if (newMinutes > 59) {
-        newMinutes = 0;
-        adjustHour(1);
-      }
-      return { ...prev, minutes: newMinutes };
-    });
-  };
-
-  const formatDateDisplay = (date: Date | null) => {
-    if (!date) return '';
-    return date.toLocaleDateString('es-ES', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
-
-  const formatTimeDisplay = (date: Date | null) => {
-    if (!date) return '';
-    return date.toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const handleSubmit = async () => {
-    if (!title.trim()) {
-      showError('El nombre del evento es requerido');
-      return;
-    }
-    if (!description.trim()) {
-      showError('La descripción es requerida');
-      return;
-    }
-    if (!startTime) {
-      showError('La fecha de inicio es requerida');
-      return;
-    }
-    // Editing an event that already started must still be possible.
-    const startChanged = startTime.getTime() !== (editing ? new Date(editing.startTime).getTime() : null);
-    if (startChanged && startTime <= new Date()) {
-      showError('La fecha y hora de inicio ya pasaron. Elige un momento futuro.');
-      return;
-    }
-    if (!location.trim()) {
-      showError('La ubicación es requerida');
-      return;
-    }
-    if (endTime && endTime <= startTime) {
-      showError('La fecha de fin debe ser posterior a la fecha de inicio');
-      return;
-    }
-
-    try {
-      setLoading(true);
-
-      const data = {
-        title: title.trim(),
-        description: description.trim(),
-        category: category,
-        startTime: startTime.toISOString(),
-        endTime: endTime?.toISOString() || null,
-        location: location.trim(),
-        price: parsePrice(price) ?? 0,
-        image: image,
-      };
-
-      if (editing) {
-        if (await updateEvent(editing.id, data)) {
-          navigation.goBack();
-        } else {
-          showError('No se guardaron los cambios. Revisa tu conexión e intenta de nuevo.');
-        }
-      } else if (await createEvent(data)) {
-        setShowSuccessModal(true);
-      } else {
-        showError('No se pudo crear el evento. Intenta nuevamente.');
-      }
-    } catch (error: any) {
-      showError('Ocurrió un error inesperado.');
-    } finally {
-      setLoading(false);
+      setSent(true);
     }
   };
 
   // Same rule as the database (protect_event_review_columns).
   const backToReview = !!editing && (
-    title.trim() !== editing.title
-    || description.trim() !== editing.description
+    draft.title.trim() !== editing.title
+    || draft.description.trim() !== editing.description
     || category !== editing.category
-    || (image?.uri ?? null) !== editing.imageUrl
+    || (photo?.uri ?? null) !== editing.imageUrl
   );
   const reviewNote = !editing
     ? 'Lo revisamos antes de publicarlo para todos.'
@@ -349,807 +145,164 @@ export const CreateEventScreen = () => {
         ? 'Lo revisaremos otra vez. Mientras tanto, solo tú lo verás.'
         : 'Los cambios de fecha, hora, lugar o precio se ven al instante.';
 
+  const label = CATEGORIES.find(c => c.key === category)?.label;
+  const poster = {
+    id,
+    title: draft.title.trim() || 'Tu evento',
+    startTime: draft.start?.toISOString() ?? '',
+    imageUrl: photo?.uri ?? null,
+    isAccepted: true,
+    isFeatured: false,
+  } as Event;
+
   return (
-    <View style={styles.container}>
-      {/* Header */}
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title={editing ? 'Editar evento' : 'Crear evento'} onBack={() => navigation.goBack()} />
 
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: insets.bottom + 100 },
-        ]}
-        showsVerticalScrollIndicator={false}>
-        {/* Image Uploader */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Imagen o banner</Text>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <View style={styles.preview} accessible accessibilityRole="image" accessibilityLabel="Así se verá el cartel de tu evento">
+          <View
+            style={[styles.tilt, { marginBottom: -posterHeight * (1 - POSTER_SCALE) }]}
+            onLayout={e => setPosterHeight(e.nativeEvent.layout.height)}>
+            <EventPoster
+              event={poster}
+              width={POSTER_WIDTH}
+              details={[label, draft.start && formatTime(draft.start), draft.location.trim()].filter(Boolean).join(', ')}
+            />
+          </View>
+        </View>
+        <View style={styles.photoRow}>
+          <PhotoButton icon="image-outline" label="Galería" onPress={async () => applyPicked(await ImagePicker.launchImageLibrary(PICKER))} />
+          <PhotoButton icon="camera-outline" label="Cámara" onPress={async () => applyPicked(await ImagePicker.launchCamera(PICKER))} />
+          {photo ? <PhotoButton icon="close" label="Quitar foto" onPress={() => setPhoto(null)} /> : null}
+        </View>
+        <Text style={styles.photoHint}>{photo ? 'Tu foto va en el cartel.' : 'Sin foto, el cartel lleva este dibujo.'}</Text>
+
+        <FormField label="Nombre del evento" error={problems.title}>
+          <TextField placeholder="Ej. Conferencia de IA" accessibilityLabel="Nombre del evento" value={draft.title} onChangeText={title => set({ title })} invalid={!!problems.title} />
+        </FormField>
+
+        <FormField label="Tipo">
+          <View style={styles.chips}>
+            {CATEGORIES.map(c => <Chip key={c.key} label={c.label} selected={category === c.key} onPress={() => setCategory(c.key)} />)}
+          </View>
+        </FormField>
+
+        <FormField label="Empieza" error={problems.start}>
+          <DepartureFields value={draft.start} suggested={suggested} onChange={start => setDraft(prev => moveStart(prev, start))} verb="empieza" />
+        </FormField>
+
+        {draft.end ? (
+          <FormField label="Termina" error={problems.end}>
+            <DepartureFields value={draft.end} onChange={end => set({ end })} verb="termina" />
+            <TouchableOpacity style={styles.link} onPress={() => set({ end: null })} accessibilityRole="button">
+              <Text style={styles.linkText}>Quitar la hora de fin</Text>
+            </TouchableOpacity>
+          </FormField>
+        ) : (
           <TouchableOpacity
-            style={styles.imageUploadContainer}
-            onPress={handleImagePick}
-            accessible={!image}
+            style={[styles.link, styles.addEnd]}
+            onPress={() => set({ end: suggestedEnd(draft.start ?? suggested) })}
             accessibilityRole="button"
-            activeOpacity={0.8}>
-            {image ? (
-              <View style={styles.imagePreviewContainer}>
-                <Image source={{ uri: image.uri }} style={styles.previewImage} />
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Quitar imagen"
-                  hitSlop={8}
-                  style={styles.removeImageButton}
-                  onPress={() => setImage(null)}>
-                  <MaterialCommunityIcons name="close" size={20} color={colors.white} />
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View style={styles.imagePlaceholder}>
-                <MaterialCommunityIcons
-                  name="image-plus"
-                  size={48}
-                  color={colors.textMuted}
-                />
-                <Text style={styles.placeholderText}>Toca para subir una imagen</Text>
-              </View>
-            )}
+            accessibilityLabel="Agregar hora de fin">
+            <MaterialCommunityIcons name="plus" size={20} color={valley.selva} />
+            <Text style={styles.linkText}>Agregar hora de fin</Text>
           </TouchableOpacity>
-        </View>
+        )}
 
-        {/* Title */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Nombre del evento</Text>
+        <FormField label="Dónde" error={problems.location}>
+          <TextField icon="map-marker-outline" placeholder="Ej. Auditorio principal" accessibilityLabel="Dónde" value={draft.location} onChangeText={location => set({ location })} invalid={!!problems.location} />
+        </FormField>
+
+        <FormField label="Precio de la entrada" hint="Déjalo vacío si es gratis.">
           <TextField
-            placeholder="Ej: Conferencia de IA"
-            value={title}
-            onChangeText={setTitle}
-          />
-        </View>
-
-        {/* Category */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Categoría</Text>
-          <TouchableOpacity
-            style={styles.selectContainer}
-            onPress={() => setShowCategoryModal(true)}>
-            <Text
-              style={[
-                styles.selectText,
-                !category && styles.selectPlaceholder,
-              ]}>
-              {categories.find((c) => c.key === category)?.label || 'Seleccionar categoría...'}
-            </Text>
-            <MaterialCommunityIcons name="chevron-down" size={24} color="#666" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Date & Time - Start */}
-        <View style={styles.rowContainer}>
-          <View style={[styles.section, styles.halfWidth]}>
-            <Text style={styles.label}>Fecha de inicio</Text>
-            <TouchableOpacity style={styles.dateTimeInput} onPress={openDatePicker}>
-              <MaterialCommunityIcons name="calendar-month" size={24} color="#666" />
-              <Text style={[styles.dateTimeText, !startTime && styles.placeholderText]}>
-                {startTime ? formatDateDisplay(startTime) : 'DD/MM/AAAA'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={[styles.section, styles.halfWidth]}>
-            <Text style={styles.label}>Hora de inicio</Text>
-            <TouchableOpacity style={styles.dateTimeInput} onPress={openTimePicker}>
-              <MaterialCommunityIcons name="clock-outline" size={24} color="#666" />
-              <Text style={[styles.dateTimeText, !startTime && styles.placeholderText]}>
-                {startTime ? formatTimeDisplay(startTime) : 'HH:MM'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Date & Time - End (Optional) */}
-        <View style={styles.rowContainer}>
-          <View style={[styles.section, styles.halfWidth]}>
-            <Text style={styles.label}>Fecha de fin (opcional)</Text>
-            <TouchableOpacity style={styles.dateTimeInput} onPress={openEndDatePicker}>
-              <MaterialCommunityIcons name="calendar-month" size={24} color="#666" />
-              <Text style={[styles.dateTimeText, !endTime && styles.placeholderText]}>
-                {endTime ? formatDateDisplay(endTime) : 'DD/MM/AAAA'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={[styles.section, styles.halfWidth]}>
-            <Text style={styles.label}>Hora de fin (opcional)</Text>
-            <TouchableOpacity style={styles.dateTimeInput} onPress={openEndTimePicker}>
-              <MaterialCommunityIcons name="clock-outline" size={24} color="#666" />
-              <Text style={[styles.dateTimeText, !endTime && styles.placeholderText]}>
-                {endTime ? formatTimeDisplay(endTime) : 'HH:MM'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Location */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Ubicación</Text>
-          <TextField
-            icon="map-marker"
-            placeholder="Ej: Auditorio Principal"
-            value={location}
-            onChangeText={setLocation}
-          />
-        </View>
-
-        {/* Price */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Precio (opcional)</Text>
-          <TextField
+            icon="currency-usd"
             placeholder="0.00"
+            accessibilityLabel="Precio de la entrada"
+            keyboardType="decimal-pad"
             value={price}
             onChangeText={text => {
               const cleaned = cleanPriceInput(text);
               if (cleaned !== null) {setPrice(cleaned);}
             }}
-            keyboardType="decimal-pad"
-            icon="currency-usd"
           />
-        </View>
+        </FormField>
 
-        {/* Description */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Descripción detallada</Text>
+        <FormField label="De qué se trata" error={problems.description}>
           <TextField
-            placeholder="Añade todos los detalles importantes sobre el evento aquí..."
-            value={description}
-            onChangeText={setDescription}
+            placeholder="Quién participa, qué llevar, cómo inscribirse"
+            accessibilityLabel="De qué se trata"
+            value={draft.description}
+            onChangeText={description => set({ description })}
+            invalid={!!problems.description}
             multiline
-            numberOfLines={6}
           />
-        </View>
+        </FormField>
       </ScrollView>
 
-      {/* Bottom CTA Button */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-        <Text style={styles.reviewNote}>{reviewNote}</Text>
-        <SubmitButton label={!editing ? 'Enviar a revisión' : editing.isAccepted && backToReview ? 'Guardar y enviar a revisión' : 'Guardar'} onPress={handleSubmit} loading={loading} />
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 10 }]}>
+        {Object.keys(problems).length > 0
+          ? <Text style={styles.missing} accessibilityRole="alert">Revisa lo marcado en rojo.</Text>
+          : <Text style={styles.note}>{reviewNote}</Text>}
+        <Button
+          label={!editing ? 'Enviar a revisión' : editing.isAccepted && backToReview ? 'Guardar y enviar a revisión' : 'Guardar'}
+          onPress={save}
+          loading={saving}
+        />
       </View>
 
-      {/* Date Picker Modal */}
-      <Modal
-        visible={showDatePicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowDatePicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar fecha</Text>
-              <TouchableOpacity
-                onPress={() => setShowDatePicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.pickerContainer}>
-              <View style={styles.pickerRow}>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Día</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustDate(1)} accessibilityRole="button" accessibilityLabel="Aumentar día">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>{tempDate.getDate()}</Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustDate(-1)} accessibilityRole="button" accessibilityLabel="Disminuir día">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Mes</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustMonth(1)} accessibilityRole="button" accessibilityLabel="Aumentar mes">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempDate.toLocaleDateString('es-ES', { month: 'short' })}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustMonth(-1)} accessibilityRole="button" accessibilityLabel="Disminuir mes">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Año</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustMonth(12)} accessibilityRole="button" accessibilityLabel="Aumentar año">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>{tempDate.getFullYear()}</Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustMonth(-12)} accessibilityRole="button" accessibilityLabel="Disminuir año">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.selectedDatePreview}>
-                <Text style={styles.selectedDateText}>
-                  {tempDate.toLocaleDateString('es-ES', {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
-                </Text>
-              </View>
-              <Button mode="contained" onPress={confirmDate} style={styles.confirmButton}>
-                Confirmar fecha
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Time Picker Modal */}
-      <Modal
-        visible={showTimePicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowTimePicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar hora</Text>
-              <TouchableOpacity
-                onPress={() => setShowTimePicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.pickerContainer}>
-              <View style={styles.pickerRow}>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Hora</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustHour(1)} accessibilityRole="button" accessibilityLabel="Aumentar hora">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempTime.hours.toString().padStart(2, '0')}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustHour(-1)} accessibilityRole="button" accessibilityLabel="Disminuir hora">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Minutos</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustMinute(15)} accessibilityRole="button" accessibilityLabel="Aumentar minutos">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempTime.minutes.toString().padStart(2, '0')}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => adjustMinute(-15)} accessibilityRole="button" accessibilityLabel="Disminuir minutos">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.selectedDatePreview}>
-                <Text style={styles.selectedDateText}>
-                  {tempTime.hours.toString().padStart(2, '0')}:
-                  {tempTime.minutes.toString().padStart(2, '0')}
-                </Text>
-              </View>
-              <Button mode="contained" onPress={confirmTime} style={styles.confirmButton}>
-                Confirmar hora
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* End Date Picker Modal */}
-      <Modal
-        visible={showEndDatePicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowEndDatePicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar fecha de fin</Text>
-              <TouchableOpacity
-                onPress={() => setShowEndDatePicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.pickerContainer}>
-              <View style={styles.pickerRow}>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Día</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempEndDate);
-                        newDate.setDate(newDate.getDate() - 1);
-                        if (newDate >= new Date()) {
-                          setTempEndDate(newDate);
-                        }
-                      }} accessibilityRole="button" accessibilityLabel="Aumentar día">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>{tempEndDate.getDate()}</Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempEndDate);
-                        newDate.setDate(newDate.getDate() + 1);
-                        setTempEndDate(newDate);
-                      }} accessibilityRole="button" accessibilityLabel="Disminuir día">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Mes</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempEndDate);
-                        newDate.setMonth(newDate.getMonth() - 1);
-                        if (newDate >= new Date()) {
-                          setTempEndDate(newDate);
-                        }
-                      }} accessibilityRole="button" accessibilityLabel="Aumentar mes">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempEndDate.toLocaleDateString('es-ES', { month: 'short' })}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempEndDate);
-                        newDate.setMonth(newDate.getMonth() + 1);
-                        setTempEndDate(newDate);
-                      }} accessibilityRole="button" accessibilityLabel="Disminuir mes">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Año</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempEndDate);
-                        newDate.setMonth(newDate.getMonth() - 12);
-                        if (newDate >= new Date()) {
-                          setTempEndDate(newDate);
-                        }
-                      }} accessibilityRole="button" accessibilityLabel="Aumentar mes">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>{tempEndDate.getFullYear()}</Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        const newDate = new Date(tempEndDate);
-                        newDate.setMonth(newDate.getMonth() + 12);
-                        setTempEndDate(newDate);
-                      }} accessibilityRole="button" accessibilityLabel="Disminuir mes">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.selectedDatePreview}>
-                <Text style={styles.selectedDateText}>
-                  {tempEndDate.toLocaleDateString('es-ES', {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
-                </Text>
-              </View>
-              <Button mode="contained" onPress={confirmEndDate} style={styles.confirmButton}>
-                Confirmar fecha
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* End Time Picker Modal */}
-      <Modal
-        visible={showEndTimePicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowEndTimePicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar hora de fin</Text>
-              <TouchableOpacity
-                onPress={() => setShowEndTimePicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.pickerContainer}>
-              <View style={styles.pickerRow}>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Hora</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        setTempEndTime((prev) => {
-                          let newHours = prev.hours + 1;
-                          if (newHours > 23) newHours = 0;
-                          return { ...prev, hours: newHours };
-                        });
-                      }} accessibilityRole="button" accessibilityLabel="Aumentar hora">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempEndTime.hours.toString().padStart(2, '0')}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        setTempEndTime((prev) => {
-                          let newHours = prev.hours - 1;
-                          if (newHours < 0) newHours = 23;
-                          return { ...prev, hours: newHours };
-                        });
-                      }} accessibilityRole="button" accessibilityLabel="Disminuir hora">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                <View style={styles.pickerColumn}>
-                  <Text style={styles.pickerLabel}>Minutos</Text>
-                  <View style={styles.pickerControls}>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        setTempEndTime((prev) => {
-                          let newMinutes = prev.minutes + 15;
-                          if (newMinutes > 59) {
-                            newMinutes = 0;
-                            setTempEndTime((prev) => ({ ...prev, hours: (prev.hours + 1) % 24 }));
-                          }
-                          return { ...prev, minutes: newMinutes };
-                        });
-                      }} accessibilityRole="button" accessibilityLabel="Aumentar minutos">
-                      <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                    <Text style={styles.pickerValue}>
-                      {tempEndTime.minutes.toString().padStart(2, '0')}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.pickerButton}
-                      onPress={() => {
-                        setTempEndTime((prev) => {
-                          let newMinutes = prev.minutes - 15;
-                          if (newMinutes < 0) {
-                            newMinutes = 45;
-                            setTempEndTime((prev) => ({ ...prev, hours: prev.hours === 0 ? 23 : prev.hours - 1 }));
-                          }
-                          return { ...prev, minutes: newMinutes };
-                        });
-                      }} accessibilityRole="button" accessibilityLabel="Disminuir minutos">
-                      <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.selectedDatePreview}>
-                <Text style={styles.selectedDateText}>
-                  {tempEndTime.hours.toString().padStart(2, '0')}:
-                  {tempEndTime.minutes.toString().padStart(2, '0')}
-                </Text>
-              </View>
-              <Button mode="contained" onPress={confirmEndTime} style={styles.confirmButton}>
-                Confirmar hora
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Category Modal */}
-      <Modal
-        visible={showCategoryModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowCategoryModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { paddingBottom: insets.bottom + 20 }]}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar categoría</Text>
-              <TouchableOpacity onPress={() => setShowCategoryModal(false)} accessibilityRole="button" accessibilityLabel="Cerrar">
-                <MaterialCommunityIcons name="close" size={24} color={colors.primaryDark} />
-              </TouchableOpacity>
-            </View>
-            {categories.map((cat) => (
-              <TouchableOpacity
-                key={cat.key}
-                style={styles.modalOption}
-                onPress={() => {
-                  setCategory(cat.key);
-                  setShowCategoryModal(false);
-                }}>
-                <Text style={styles.modalOptionText}>{cat.label}</Text>
-                {category === cat.key && (
-                  <MaterialCommunityIcons name="check" size={24} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-      </Modal>
-
       <SuccessModal
-        visible={showSuccessModal}
+        visible={sent}
         title="¡Evento enviado!"
-        message="Lo verán todos cuando sea aprobado. Mientras tanto, solo tú lo ves en la lista."
+        message="Lo verán todos cuando lo aprobemos. Mientras tanto, solo tú lo ves en la lista."
         buttonText="Ver eventos"
         onClose={() => {
-          setShowSuccessModal(false);
+          setSent(false);
           navigation.goBack();
         }}
       />
-
-      <ErrorModal
-        visible={showErrorModal}
-        title="Error"
-        message={errorMessage}
-        onClose={() => setShowErrorModal(false)}
-      />
-    </View>
+      <ErrorModal visible={!!failure} message={failure ?? ''} onClose={() => setFailure(null)} />
+    </KeyboardAvoidingView>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F5F5',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: colors.black,
-    marginBottom: 8,
-  },
-  imageUploadContainer: {
-    borderRadius: 12,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#E0E0E0',
-    backgroundColor: '#FFFFFF',
-    overflow: 'hidden',
-    minHeight: 160,
-  },
-  imagePlaceholder: {
-    padding: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  placeholderText: {
-    fontSize: 14,
-    color: colors.textMuted,
-  },
-  imagePreviewContainer: {
-    position: 'relative',
-    width: '100%',
-    aspectRatio: 16 / 9,
-  },
-  previewImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  removeImageButton: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  selectContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    height: 56,
-    paddingHorizontal: 16,
-  },
-  selectText: {
-    fontSize: 16,
-    color: colors.black,
-    flex: 1,
-  },
-  selectPlaceholder: {
-    color: colors.textMuted,
-  },
-  rowContainer: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  halfWidth: {
-    flex: 1,
-  },
-  dateTimeInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    height: 56,
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  dateTimeText: {
-    fontSize: 16,
-    color: colors.black,
-    flex: 1,
-  },
-  reviewNote: { fontSize: 13, color: '#5F6461', textAlign: 'center', marginBottom: 10 },
-  footer: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopWidth: 1,
-    borderTopColor: '#E0E0E0',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: 20,
-    maxHeight: '50%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E0E0E0',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.black,
-  },
-  modalCloseButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-  },
-  modalCancelText: {
-    fontSize: 16,
-    color: '#666',
-    fontWeight: '500',
-  },
-  modalOption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F5F5F5',
-  },
-  modalOptionText: {
-    fontSize: 16,
-    fontWeight: '400',
-    color: colors.primaryDark,
-  },
-  pickerContainer: {
-    padding: 20,
-  },
-  pickerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: 24,
-  },
-  pickerColumn: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  pickerLabel: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 12,
-    fontWeight: '500',
-    textTransform: 'uppercase',
-  },
-  pickerControls: {
-    alignItems: 'center',
-  },
-  pickerButton: {
-    padding: 8,
-    minWidth: 48,
-    alignItems: 'center',
-  },
-  pickerValue: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: colors.black,
-    marginVertical: 8,
-    minHeight: 48,
-    textAlign: 'center',
-    lineHeight: 48,
-  },
-  selectedDatePreview: {
-    backgroundColor: '#F5F5F5',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 20,
-    alignItems: 'center',
-  },
-  selectedDateText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: colors.black,
-    textTransform: 'capitalize',
-  },
-  confirmButton: {
-    backgroundColor: colors.primary,
-    paddingVertical: 4,
-  },
-});
+const PhotoButton: React.FC<{ icon: string; label: string; onPress: () => void }> = ({ icon, label, onPress }) => (
+  <TouchableOpacity style={styles.photoButton} onPress={onPress} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={label}>
+    <MaterialCommunityIcons name={icon} size={20} color={valley.tinta} />
+    <Text style={styles.photoText}>{label}</Text>
+  </TouchableOpacity>
+);
 
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: valley.papel },
+  content: { paddingHorizontal: 20, paddingBottom: 8 },
+  preview: { alignItems: 'center', paddingTop: 14, paddingBottom: 20 },
+  tilt: {
+    transform: [{ scale: POSTER_SCALE }, { rotate: '-2deg' }],
+    transformOrigin: 'top',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 14,
+  },
+  photoRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  photoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 46,
+    paddingHorizontal: 14,
+    borderRadius: 4,
+    borderTopRightRadius: 22,
+    backgroundColor: valley.maiz,
+  },
+  photoText: { fontSize: 16, fontWeight: '700', color: valley.tinta },
+  photoHint: { fontSize: 14, color: '#4C5A53', textAlign: 'center', marginTop: 8, marginBottom: 22 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  link: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44 },
+  linkText: { fontSize: 16, fontWeight: '700', color: valley.selva },
+  addEnd: { marginTop: -8, marginBottom: 14 },
+  footer: { paddingHorizontal: 20, paddingTop: 10 },
+  note: { fontSize: 14, lineHeight: 19, color: '#33413A', marginBottom: 8 },
+  missing: { fontSize: 15, lineHeight: 19, fontWeight: '600', color: '#B42318', marginBottom: 8 },
+});

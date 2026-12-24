@@ -150,16 +150,16 @@ export class EventRepositoryImpl implements IEventRepository {
           const { error: uploadError } = await supabase.storage
             .from('events')
             .upload(path, bytes, { contentType, upsert: true });
-          if (!uploadError) {
-            const { data: urlData } = supabase.storage.from('events').getPublicUrl(path);
-            imagen = urlData.publicUrl;
-          }
+          // Publishing it without the photo they chose would surprise them.
+          if (uploadError) return left(new ServerFailure('No se pudo subir la foto.'));
+          imagen = supabase.storage.from('events').getPublicUrl(path).data.publicUrl;
         } catch (_) {
-          // ignore image upload failure
+          return left(new ServerFailure('No se pudo subir la foto.'));
         }
       }
 
       const row = {
+        ...(data.id ? { id: data.id } : null),
         nombre: data.title.trim(),
         descripcion: data.description.trim(),
         categoria: data.category,

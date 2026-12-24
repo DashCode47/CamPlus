@@ -14,6 +14,8 @@ export interface GetEventsParams {
 }
 
 export interface CreateEventData {
+  /** Chosen by the app when creating: the poster is drawn from it, so the preview is the real one. */
+  id?: string;
   title: string;
   description: string;
   category: EventCategory;

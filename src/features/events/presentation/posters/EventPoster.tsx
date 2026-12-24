@@ -32,6 +32,8 @@ interface Props {
 export const EventPoster: React.FC<Props> = ({ event, details, width }) => {
   const { background, ink } = paletteFor(event.id);
   const date = new Date(event.startTime);
+  // A poster being made may have no date yet.
+  const dated = !Number.isNaN(date.getTime());
   const tag = !event.isAccepted ? 'En revisión' : event.isFeatured ? 'Destacado' : null;
   return (
     <View style={[styles.poster, { width, backgroundColor: background }]}>
@@ -39,9 +41,9 @@ export const EventPoster: React.FC<Props> = ({ event, details, width }) => {
         <PosterArt id={event.id} imageUrl={event.imageUrl} />
         {/* The generated art already leaves this corner free. */}
         <View style={[styles.date, event.imageUrl ? { backgroundColor: background } : null]}>
-          <Text style={[styles.day, { color: ink }]} allowFontScaling={false}>{date.getDate()}</Text>
+          <Text style={[styles.day, { color: ink }]} allowFontScaling={false}>{dated ? date.getDate() : '?'}</Text>
           <Text style={[styles.month, { color: ink }]} allowFontScaling={false}>
-            {date.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')}
+            {dated ? date.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '') : ''}
           </Text>
         </View>
         {tag ? (
