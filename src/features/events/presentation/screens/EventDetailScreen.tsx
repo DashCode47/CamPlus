@@ -17,7 +17,10 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReportLink } from '../../../reports/presentation/components/ReportLink';
 import { useAuthStore } from '../../../auth/presentation/store/auth.store';
-import { colors } from '../../../../config/colors';
+import { PosterArt } from '../posters/EventPoster';
+import { paletteFor } from '../posters/poster-art';
+import { thud } from '../../../../core/utils/haptics';
+import { colors, valley } from '../../../../config/colors';
 import { useEventStore } from '../store/event.store';
 import { EventCategory, Event } from '../../domain/entities/event.entity';
 import { EventStackParamList } from '../../../../navigation/types';
@@ -154,7 +157,7 @@ export const EventDetailScreen = () => {
     return (
       <View style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={valley.selva} />
         </View>
       </View>
     );
@@ -182,6 +185,8 @@ export const EventDetailScreen = () => {
       : `${new Date(event.endTime).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}, ${formatTime(event.endTime)}`
     : null;
 
+  const palette = paletteFor(event.id);
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
@@ -199,80 +204,47 @@ export const EventDetailScreen = () => {
               style={styles.heroImage}
               resizeMode="cover">
               <LinearGradient
-                colors={['rgba(0,0,0,0.3)', 'transparent', 'rgba(0,0,0,0.15)']}
+                colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent']}
                 style={StyleSheet.absoluteFillObject}
               />
             </ImageBackground>
           ) : (
-            <View style={[styles.heroImage, styles.heroPlaceholder]}>
-              <MaterialCommunityIcons name="calendar-star" size={80} color="rgba(255,255,255,0.4)" />
+            <View style={styles.heroImage}>
+              <PosterArt id={event.id} imageUrl={null} />
             </View>
           )}
-
-          {/* Floating Back & Share Buttons */}
-          <View style={[styles.heroButtonsRow, { top: insets.top + 12 }]}>
-            <TouchableOpacity
-              style={styles.heroButton}
-              onPress={() => navigation.goBack()}
-              accessibilityRole="button"
-              accessibilityLabel="Volver">
-              <MaterialCommunityIcons name="arrow-left" size={22} color={colors.white} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.heroButton}
-              onPress={handleShare}
-              accessibilityRole="button"
-              accessibilityLabel="Compartir">
-              <MaterialCommunityIcons name="share-variant" size={20} color={colors.white} />
-            </TouchableOpacity>
-          </View>
         </View>
 
-        {/* Content Card (overlapping hero) */}
-        <View style={styles.contentCard}>
-          {/* Category Badge */}
-          <View style={styles.categoryBadge}>
-            <Text style={styles.categoryBadgeText}>
-              {getCategoryLabel(event.category)}
-            </Text>
+        {/* The poster's band, unfolded: same colors as in the pile it came from. */}
+        <View style={[styles.band, { backgroundColor: palette.background }]}>
+          <View style={styles.dateRow}>
+            <Text style={[styles.day, { color: palette.ink }]}>{new Date(event.startTime).getDate()}</Text>
+            <View style={styles.flex}>
+              <Text style={[styles.month, { color: palette.ink }]}>
+                {new Date(event.startTime).toLocaleDateString('es-ES', { month: 'long' })}
+              </Text>
+              <Text style={[styles.time, { color: palette.ink }]}>
+                {formatTime(event.startTime)}{endsAt ? ` a ${endsAt}` : ''}
+              </Text>
+            </View>
           </View>
+          <Text style={[styles.eventTitle, { color: palette.ink }]} accessibilityRole="header">{event.title}</Text>
+          <Text style={[styles.bandText, { color: palette.ink }]}>
+            {[
+              getCategoryLabel(event.category),
+              event.attendeesCount > 0
+                ? `${event.attendeesCount} ${event.attendeesCount === 1 ? 'asistente confirmado' : 'asistentes confirmados'}`
+                : null,
+            ].filter(Boolean).join(', ')}
+          </Text>
+        </View>
 
-          {/* Event Title */}
-          <Text style={styles.eventTitle}>{event.title}</Text>
-
+        <View style={styles.contentCard}>
           {!event.isAccepted && (
             <View style={styles.pendingNotice}>
-              <MaterialCommunityIcons name="clock-outline" size={18} color="#B45309" />
+              <MaterialCommunityIcons name="clock-outline" size={20} color="#A3320F" />
               <Text style={styles.pendingNoticeText}>
                 En revisión. Solo tú lo ves hasta que lo aprueben; después aparecerá para todos.
-              </Text>
-            </View>
-          )}
-
-          {/* Date / Time / Location Row */}
-          <View style={styles.infoRow}>
-            <View style={styles.infoItem}>
-              <MaterialCommunityIcons name="calendar-month" size={18} color={colors.primary} />
-              <Text style={styles.infoText}>{formatDate(event.startTime)}</Text>
-            </View>
-            <View style={styles.infoItem}>
-              <MaterialCommunityIcons name="clock-outline" size={18} color={colors.primary} />
-              <Text style={styles.infoText}>
-                {formatTime(event.startTime)}{endsAt ? ` – ${endsAt}` : ''}
-              </Text>
-            </View>
-            <View style={styles.infoItem}>
-              <MaterialCommunityIcons name="map-marker-outline" size={18} color={colors.primary} />
-              <Text style={styles.infoText}>{event.location}</Text>
-            </View>
-          </View>
-
-          {/* Attendees count */}
-          {event.attendeesCount > 0 && (
-            <View style={styles.attendeesRow}>
-              <MaterialCommunityIcons name="account-group-outline" size={18} color={colors.textMuted} />
-              <Text style={styles.attendeesText}>
-                {event.attendeesCount} {event.attendeesCount === 1 ? 'asistente confirmado' : 'asistentes confirmados'}
               </Text>
             </View>
           )}
@@ -288,7 +260,7 @@ export const EventDetailScreen = () => {
           {/* Price info */}
           {event.price > 0 && (
             <View style={styles.priceRow}>
-              <MaterialCommunityIcons name="ticket-outline" size={20} color={colors.primary} />
+              <MaterialCommunityIcons name="ticket-outline" size={20} color={valley.selva} />
               <Text style={styles.priceLabel}>Entrada:</Text>
               <Text style={styles.priceValue}>${event.price.toFixed(2)}</Text>
             </View>
@@ -297,13 +269,18 @@ export const EventDetailScreen = () => {
           {/* Map Section */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Ubicación</Text>
-            <TouchableOpacity style={styles.mapPlaceholder} onPress={handleMapPress} activeOpacity={0.8}>
-              <View style={styles.mapContent}>
-                <View style={styles.mapPinContainer}>
-                  <MaterialCommunityIcons name="map-marker" size={32} color={colors.primary} />
-                </View>
-                <Text style={styles.mapLocationText} numberOfLines={2}>{event.location}</Text>
-                <Text style={styles.mapHint}>Toca para abrir en Maps</Text>
+            <TouchableOpacity
+              style={styles.place}
+              onPress={handleMapPress}
+              accessibilityRole="button"
+              accessibilityLabel={`${event.location}, abrir en Maps`}
+              activeOpacity={0.8}>
+              <View style={styles.pin}>
+                <MaterialCommunityIcons name="map-marker" size={28} color={valley.tinta} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.placeText}>{event.location}</Text>
+                <Text style={styles.organizerLabel}>Abrir en Maps</Text>
               </View>
             </TouchableOpacity>
           </View>
@@ -319,7 +296,7 @@ export const EventDetailScreen = () => {
                     style={styles.organizerAvatarImage}
                   />
                 ) : (
-                  <MaterialCommunityIcons name="account" size={28} color={colors.primary} />
+                  <MaterialCommunityIcons name="account" size={28} color={valley.selva} />
                 )}
               </View>
               <View style={styles.organizerInfo}>
@@ -346,15 +323,33 @@ export const EventDetailScreen = () => {
         </View>
       </ScrollView>
 
+      {/* Outside the scroll, so there is always a way back */}
+      <View style={[styles.heroButtonsRow, { top: insets.top + 12 }]} pointerEvents="box-none">
+        <TouchableOpacity
+          style={styles.heroButton}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Volver">
+          <MaterialCommunityIcons name="arrow-left" size={22} color={colors.white} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.heroButton}
+          onPress={handleShare}
+          accessibilityRole="button"
+          accessibilityLabel="Compartir">
+          <MaterialCommunityIcons name="share-variant" size={20} color={colors.white} />
+        </TouchableOpacity>
+      </View>
+
       {/* Fixed Bottom Bar */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 12 }]}>
         {event.isAttending ? (
           // The state and the way out are apart, so nobody cancels by touching the state.
           <View style={styles.attending}>
-            <MaterialCommunityIcons name="check-circle" size={24} color={colors.primary} />
+            <MaterialCommunityIcons name="check-circle" size={24} color={valley.selva} />
             <Text style={styles.attendingText}>Asistirás</Text>
             {attendingLoading ? (
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={valley.selva} />
             ) : (
               <TouchableOpacity style={styles.cancelLink} onPress={confirmCancel} accessibilityRole="button">
                 <Text style={styles.cancelLinkText}>Cancelar asistencia</Text>
@@ -364,15 +359,18 @@ export const EventDetailScreen = () => {
         ) : (
           <TouchableOpacity
             style={styles.attendButton}
-            onPress={changeAttendance}
+            onPress={() => {
+              thud();
+              changeAttendance();
+            }}
             disabled={attendingLoading}
             accessibilityRole="button"
             activeOpacity={0.85}>
             {attendingLoading ? (
-              <ActivityIndicator size="small" color={colors.primaryDark} />
+              <ActivityIndicator size="small" color={valley.tinta} />
             ) : (
               <>
-                <MaterialCommunityIcons name="ticket-confirmation-outline" size={22} color={colors.primaryDark} />
+                <MaterialCommunityIcons name="ticket-confirmation-outline" size={22} color={valley.tinta} />
                 <Text style={styles.attendButtonText}>Asistir</Text>
               </>
             )}
@@ -386,7 +384,7 @@ export const EventDetailScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f6f8f7',
+    backgroundColor: valley.papel,
   },
   scrollView: {
     flex: 1,
@@ -429,19 +427,12 @@ const styles = StyleSheet.create({
   heroContainer: {
     position: 'relative',
     width: '100%',
-    height: 360,
+    height: 380,
   },
   heroImage: {
     width: '100%',
     height: '100%',
-    borderBottomLeftRadius: 48,
-    borderBottomRightRadius: 48,
     overflow: 'hidden',
-  },
-  heroPlaceholder: {
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   heroButtonsRow: {
     position: 'absolute',
@@ -454,117 +445,50 @@ const styles = StyleSheet.create({
   heroButton: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(19,20,19,0.6)',
+    borderRadius: 6,
+    borderTopRightRadius: 22,
+    backgroundColor: valley.tinta,
     justifyContent: 'center',
     alignItems: 'center',
   },
 
-  // Content Card
-  contentCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 32,
-    marginTop: -40,
-    marginHorizontal: 16,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-
-  // Category Badge
-  categoryBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.accent,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    marginBottom: 12,
-  },
-  categoryBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-
-  // Title
+  flex: { flex: 1 },
+  band: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 26, borderBottomRightRadius: 64 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  day: { fontSize: 72, lineHeight: 72, fontWeight: '800', letterSpacing: -3 },
+  month: { fontSize: 24, lineHeight: 26, fontWeight: '700' },
+  time: { fontSize: 17, fontWeight: '600', marginTop: 2 },
+  eventTitle: { fontSize: 36, lineHeight: 36, fontWeight: '800', letterSpacing: -0.7, marginTop: 6, marginRight: 24 },
+  bandText: { fontSize: 15, fontWeight: '600', marginTop: 12, marginRight: 24 },
+  contentCard: { paddingHorizontal: 22, paddingTop: 4, paddingBottom: 24 },
   pendingNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FEF3C7',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 16,
-  },
-  pendingNoticeText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#92400E',
-  },
-  eventTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: colors.primary,
-    marginBottom: 16,
-    letterSpacing: -0.5,
-  },
-
-  // Info Row (date / time / location)
-  infoRow: {
     gap: 10,
-    backgroundColor: '#f6f8f7',
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    backgroundColor: '#FFE3D6',
+    borderRadius: 6,
+    padding: 14,
+    marginTop: 20,
   },
-  infoItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  infoText: {
-    fontSize: 15,
-    color: '#555',
-    fontWeight: '500',
-    flexShrink: 1,
-  },
-
-  // Attendees
-  attendeesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 20,
-  },
-  attendeesText: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
+  pendingNoticeText: { flex: 1, fontSize: 14, lineHeight: 19, fontWeight: '500', color: '#7A2508' },
 
   // Sections
   section: {
     marginTop: 24,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    marginBottom: 12,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    color: valley.tinta,
+    marginBottom: 10,
   },
 
   // Description
   descriptionText: {
-    fontSize: 15,
+    fontSize: 16,
     lineHeight: 24,
-    color: '#555',
+    color: '#33413A',
   },
 
   // Price
@@ -588,38 +512,9 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
 
-  // Map
-  mapPlaceholder: {
-    backgroundColor: '#eaf4ef',
-    borderRadius: 20,
-    overflow: 'hidden',
-    height: 140,
-  },
-  mapContent: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-  },
-  mapPinContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: `${colors.primary}15`,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  mapLocationText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.primaryDark,
-    textAlign: 'center',
-    paddingHorizontal: 20,
-  },
-  mapHint: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.white, borderRadius: 6, borderTopRightRadius: 34, overflow: 'hidden', paddingRight: 22 },
+  pin: { width: 72, minHeight: 72, alignSelf: 'stretch', backgroundColor: valley.maiz, alignItems: 'center', justifyContent: 'center' },
+  placeText: { fontSize: 16, fontWeight: '600', color: valley.tinta },
 
   // Organizer
   report: { marginTop: 16 },
@@ -627,8 +522,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: '#f6f8f7',
-    borderRadius: 16,
+    backgroundColor: colors.white,
+    borderRadius: 6,
     padding: 14,
   },
   organizerAvatar: {
@@ -655,7 +550,7 @@ const styles = StyleSheet.create({
   },
   organizerLabel: {
     fontSize: 13,
-    color: colors.textMuted,
+    color: '#4C5A53',
     marginTop: 2,
   },
 
@@ -665,7 +560,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(255,255,255,0.97)',
+    backgroundColor: colors.white,
     paddingHorizontal: 20,
     paddingTop: 14,
     borderTopWidth: 1,
@@ -676,14 +571,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: colors.accent,
-    borderRadius: 20,
+    backgroundColor: valley.maiz,
+    borderRadius: 6,
+    borderTopRightRadius: 28,
     paddingVertical: 16,
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
   },
   attendButtonText: {
     fontSize: 17,

@@ -10,6 +10,7 @@ import {
   Alert,
   Share,
   ActivityIndicator,
+  StatusBar,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,7 +20,7 @@ import { Product } from '../../../marketplace/domain/entities/product.entity';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReportLink } from '../../../reports/presentation/components/ReportLink';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import Carousel, { ICarouselInstance } from 'react-native-reanimated-carousel';
 import { formatListingPrice, openWhatsApp, isPhoneNumber } from '../../../../core/utils/monetization';
@@ -27,6 +28,9 @@ import { analytics } from '../../../../services/analytics.service';
 import { useAuthStore, useMarketplaceStore } from '../../../../store';
 import { FormattedText } from '../../../../components/FormattedText';
 import { stripChatFormatting } from '../../../../core/utils/chat-format';
+import { categoryLook } from '../../../marketplace/utils/category-look';
+import { PriceTag } from '../../../marketplace/presentation/components/PriceTag';
+import { tick } from '../../../../core/utils/haptics';
 import { shareLink } from '../../../../services/deep-links';
 import { Button } from '../../../../components/ui/Button';
 import { Text } from '../../../../components/ui/Text';
@@ -36,21 +40,7 @@ type PostDetailsScreenRouteProp = RouteProp<PostStackParamList, 'PostDetails'>;
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-// Helper to format price
-
-// Helper to get category label
-const getCategoryLabel = (category: string) => {
-  const categoryMap: { [key: string]: string } = {
-    'BOOKS': 'Libros',
-    'UNIFORMS': 'Uniformes',
-    'TECHNOLOGY': 'Tecnología',
-    'HOME': 'Hogar',
-    'HOUSING': 'Arriendo',
-    'SERVICES': 'Servicios',
-    'OTHER': 'Otros',
-  };
-  return categoryMap[category] || category;
-};
+const HERO_HEIGHT = 400;
 
 /**
  * Opens with the product itself (from a list) or with only its id (shared
@@ -133,7 +123,7 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
       return {
         title: productData.title,
         price: formatListingPrice(productData.price, productData.category === 'HOUSING'),
-        category: getCategoryLabel(productData.category),
+        category: categoryLook(productData.category).label,
         description: productData.description,
         imageUrl: productData.imageUrl,
         imageUrls: productData.imageUrls?.length ? productData.imageUrls : (productData.imageUrl ? [productData.imageUrl] : []),
@@ -184,6 +174,7 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
   if (!displayData) return null;
 
   const images = displayData.imageUrls ?? [];
+  const look = categoryLook(productData?.category ?? displayData.category);
 
   const handleSnapToItem = (index: number) => {
     setActiveIndex(index);
@@ -239,147 +230,79 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel="Volver">
-          <MaterialCommunityIcons name="arrow-left" size={22} color={colors.black} />
-        </TouchableOpacity>
-        <View style={styles.headerRight}>
-          <TouchableOpacity
-            style={styles.notificationButton}
-            onPress={handleShare}
-            accessibilityLabel="Compartir">
-            <MaterialCommunityIcons name="share-variant" size={20} color={colors.white} />
-          </TouchableOpacity>
-          {isProduct && <TouchableOpacity
-            style={styles.bookmarkButton}
-            onPress={handleToggleSave}
-            accessibilityLabel={isBookmarked ? 'Quitar de guardados' : 'Guardar'}>
-            <MaterialCommunityIcons
-              name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-              size={20}
-              color={colors.white}
-            />
-          </TouchableOpacity>}
-        </View>
-      </View>
-
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
       <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
-        showsVerticalScrollIndicator={false}>
-
-        {/* Image Section */}
-        <View style={styles.imageSection}>
+        contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
+        showsVerticalScrollIndicator={false}
+        bounces={false}>
+        <View style={[styles.hero, { backgroundColor: look.color }]}>
           {images.length > 0 ? (
             <Carousel
               ref={carouselRef}
               loop={false}
               width={SCREEN_WIDTH}
-              height={320}
+              height={HERO_HEIGHT}
               data={images}
               renderItem={({ item }) => (
-                <Image source={{ uri: item }} style={styles.productImage} resizeMode="cover" />
+                <Image source={{ uri: item }} style={styles.photo} resizeMode="cover" />
               )}
               onSnapToItem={handleSnapToItem}
               enabled={images.length > 1}
               defaultIndex={0}
             />
           ) : (
-            <View style={styles.imagePlaceholder}>
-              <MaterialCommunityIcons name="image-off" size={64} color={colors.textMuted} />
-            </View>
+            <MaterialCommunityIcons name={look.icon} size={340} color={look.ink} style={styles.heroIcon} />
           )}
           {images.length > 1 && (
-            <View style={styles.dotsContainer}>
+            <View style={styles.dots} accessible accessibilityLabel={`Foto ${activeIndex + 1} de ${images.length}`}>
               {images.map((_, i) => (
-                <View
-                  key={i}
-                  style={[styles.dot, i === activeIndex && styles.dotActive]}
-                />
+                <View key={i} style={[styles.dot, i === activeIndex && styles.dotActive]} />
               ))}
             </View>
           )}
         </View>
 
-        {/* Product Info */}
-        <View style={styles.contentSection}>
-          {/* Category Badge */}
-          <View style={styles.categoryBadge}>
-            <Text style={styles.categoryBadgeText}>{displayData.category}</Text>
+        {/* The price hangs between the picture and the band, as on the stall. */}
+        <View style={[styles.band, { backgroundColor: look.color }]}>
+          {displayData.price ? <PriceTag price={displayData.price} size="large" style={styles.price} /> : null}
+          <Text style={[styles.title, { color: look.ink }]} accessibilityRole="header">{displayData.title}</Text>
+          <Text style={[styles.bandText, { color: look.ink }]}>
+            {[displayData.category, displayData.createdAt ? `publicado el ${formatDate(displayData.createdAt)}` : null]
+              .filter(Boolean)
+              .join(', ')}
+          </Text>
+        </View>
+
+        <View style={styles.content}>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Descripción</Text>
+            <FormattedText style={styles.description}>{displayData.description ?? ''}</FormattedText>
           </View>
 
-          {/* Title */}
-          <View style={styles.titleSection}>
-            <Text style={styles.productTitle}>{displayData.title}</Text>
-          </View>
-
-          {/* Price */}
-          {displayData.price && (
-            <View style={styles.priceSection}>
-              <Text style={styles.priceText}>{displayData.price}</Text>
+          {displayData.contact ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Contacto</Text>
+              <Text style={styles.contactText} selectable>{displayData.contact}</Text>
             </View>
-          )}
+          ) : null}
 
-          {/* Published Date */}
-          {displayData.createdAt && (
-            <View style={styles.dateSection}>
-              <MaterialCommunityIcons name="calendar" size={16} color="#666" />
-              <Text style={styles.dateText}>Publicado el {formatDate(displayData.createdAt)}</Text>
-            </View>
-          )}
-
-          {/* Divider */}
-          <View style={styles.divider} />
-
-          {/* Description */}
-          <View style={styles.descriptionSection}>
-            <Text style={styles.descriptionTitle}>Descripción</Text>
-            <FormattedText style={styles.descriptionText}>{displayData.description ?? ''}</FormattedText>
-          </View>
-
-          {/* Contact Info */}
-          {displayData.contact && (
-            <>
-              <View style={styles.divider} />
-              <View style={styles.contactInfoSection}>
-                <Text style={styles.contactInfoTitle}>Información de contacto</Text>
-                <View style={styles.contactInfoRow}>
-                  <MaterialCommunityIcons name="phone" size={20} color={colors.primary} />
-                  <Text style={styles.contactInfoText}>{displayData.contact}</Text>
-                </View>
-              </View>
-            </>
-          )}
-
-          {/* Divider */}
-          <View style={styles.divider} />
-
-          {/* Seller Info: the product's author, from their profile. */}
+          {/* The product's author, from their profile. */}
           {seller && (
-            <View style={styles.sellerSection}>
-              <Text style={styles.sellerSectionTitle}>Información del vendedor</Text>
-              <View style={styles.sellerCard}>
-                <View style={styles.sellerLeft}>
-                  {seller.avatarUrl ? (
-                    <Image source={{ uri: seller.avatarUrl }} style={styles.sellerAvatar} />
-                  ) : (
-                    <View style={styles.sellerAvatarPlaceholder}>
-                      <Text style={styles.sellerInitial}>
-                        {(seller.name || '?').trim().charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                  <View style={styles.sellerInfo}>
-                    <Text style={styles.sellerName}>
-                      {isOwnProduct ? `${seller.name || 'Tú'} (tú)` : seller.name || 'Estudiante'}
-                    </Text>
-                    <Text style={styles.sellerCareer}>{seller.career || 'Estudiante'}</Text>
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Quién vende</Text>
+              <View style={styles.seller}>
+                {seller.avatarUrl ? (
+                  <Image source={{ uri: seller.avatarUrl }} style={styles.sellerPhoto} />
+                ) : (
+                  <View style={[styles.sellerPhoto, styles.sellerEmpty]}>
+                    <Text style={styles.sellerInitial}>{(seller.name || '?').trim().charAt(0).toUpperCase()}</Text>
                   </View>
+                )}
+                <View style={styles.sellerInfo}>
+                  <Text style={styles.sellerName}>
+                    {isOwnProduct ? `${seller.name || 'Tú'} (tú)` : seller.name || 'Estudiante'}
+                  </Text>
+                  <Text style={styles.sellerCareer}>{seller.career || 'Estudiante'}</Text>
                 </View>
               </View>
             </View>
@@ -387,6 +310,35 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
           {productData && !isOwnProduct && <ReportLink target="PRODUCT" id={productData.id} />}
         </View>
       </ScrollView>
+
+      {/* Outside the scroll, so there is always a way back. */}
+      <View style={[styles.topRow, { top: insets.top + 12 }]} pointerEvents="box-none">
+        <TouchableOpacity
+          style={styles.topButton}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Volver">
+          <MaterialCommunityIcons name="arrow-left" size={22} color={colors.white} />
+        </TouchableOpacity>
+        <View style={styles.topRight}>
+          <TouchableOpacity style={styles.topButton} onPress={handleShare} accessibilityRole="button" accessibilityLabel="Compartir">
+            <MaterialCommunityIcons name="share-variant" size={20} color={colors.white} />
+          </TouchableOpacity>
+          {isProduct ? (
+            <TouchableOpacity
+              style={[styles.topButton, isBookmarked && styles.topButtonSaved]}
+              onPress={() => { tick(); handleToggleSave(); }}
+              accessibilityRole="button"
+              accessibilityLabel={isBookmarked ? 'Quitar de guardados' : 'Guardar'}>
+              <MaterialCommunityIcons
+                name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                size={22}
+                color={isBookmarked ? valley.noche : colors.white}
+              />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
 
       {/* Footer with Contact Button */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
@@ -408,13 +360,11 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
             ) : null}
           </View>
         ) : (
-          <TouchableOpacity
-            style={styles.contactButton}
-            accessibilityRole="button"
-            onPress={handleContact}>
-            <MaterialCommunityIcons name="message-text" size={20} color={colors.white} style={{ marginRight: 8 }} />
-            <Text style={styles.contactButtonText}>Contactar vendedor</Text>
-          </TouchableOpacity>
+          <Button
+            label="Contactar vendedor"
+            icon={isPhoneNumber(displayData.contact) ? 'whatsapp' : 'message-text'}
+            onPress={handleContact}
+          />
         )}
       </View>
     </View>
@@ -424,7 +374,7 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.white,
+    backgroundColor: valley.papel,
   },
   errorContainer: {
     flex: 1,
@@ -446,241 +396,68 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontWeight: '600',
   },
-  header: {
+  hero: { height: HERO_HEIGHT, overflow: 'hidden' },
+  heroIcon: { position: 'absolute', right: -50, bottom: -30 },
+  photo: { width: '100%', height: '100%' },
+  dots: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 6,
     paddingHorizontal: 16,
     paddingVertical: 12,
+    borderTopLeftRadius: 20,
+    backgroundColor: valley.tinta,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.45)' },
+  dotActive: { width: 20, backgroundColor: valley.maiz },
+  topRow: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  topRight: { flexDirection: 'row', gap: 10 },
+  topButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 6,
+    borderTopRightRadius: 22,
+    backgroundColor: valley.tinta,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topButtonSaved: { backgroundColor: valley.maiz },
+  band: { paddingHorizontal: 22, paddingBottom: 26, borderBottomRightRadius: 64 },
+  price: { marginTop: -34, marginBottom: 16 },
+  title: { fontSize: 32, lineHeight: 33, fontWeight: '800', letterSpacing: -0.5, paddingTop: 4 },
+  bandText: { fontSize: 15, fontWeight: '600', marginTop: 10, marginRight: 24 },
+  content: { padding: 22, gap: 26 },
+  section: { gap: 10 },
+  sectionTitle: { fontSize: 22, fontWeight: '800', color: valley.tinta },
+  description: { fontSize: 16, lineHeight: 24, color: '#33413A' },
+  contactText: { fontSize: 18, fontWeight: '700', color: valley.selva },
+  seller: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingRight: 22,
     backgroundColor: colors.white,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
-    borderRadius: 20,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  notificationButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  bookmarkButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 100,
-  },
-  imageSection: {
-    position: 'relative',
-    height: 320,
-    width: '100%',
-  },
-  productImage: {
-    width: '100%',
-    height: '100%',
-  },
-  imagePlaceholder: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  dotsContainer: {
-    position: 'absolute',
-    bottom: 12,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dot: {
-    width: 8,
-    height: 8,
     borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.5)',
+    borderTopRightRadius: 34,
+    overflow: 'hidden',
   },
-  dotActive: {
-    backgroundColor: colors.white,
-    width: 20,
-    borderRadius: 4,
-  },
-  contentSection: {
-    padding: 16,
-    gap: 16,
-  },
-  categoryBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primary,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  categoryBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.white,
-  },
-  titleSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  productTitle: {
-    flex: 1,
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#131413',
-    lineHeight: 28,
-  },
-  priceSection: {
-    marginTop: 4,
-  },
-  priceText: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  dateSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dateText: {
-    fontSize: 14,
-    color: '#666',
-  },
-  descriptionSection: {
-    gap: 8,
-  },
-  descriptionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#131413',
-  },
-  descriptionText: {
-    fontSize: 16,
-    color: '#666',
-    lineHeight: 24,
-  },
-  contactInfoSection: {
-    gap: 12,
-  },
-  contactInfoTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#131413',
-  },
-  contactInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  contactInfoText: {
-    fontSize: 16,
-    color: colors.primary,
-    fontWeight: '500',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#E0E0E0',
-    marginVertical: 8,
-  },
-  sellerSection: {
-    gap: 12,
-  },
-  sellerSectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#131413',
-  },
-  sellerCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sellerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  sellerAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-  },
-  sellerAvatarPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#D9D9D9',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sellerInitial: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  sellerInfo: {
-    flex: 1,
-  },
-  sellerName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#131413',
-    marginBottom: 4,
-  },
-  sellerCareer: {
-    fontSize: 14,
-    color: '#666',
-  },
+  sellerPhoto: { width: 76, height: 76 },
+  sellerEmpty: { backgroundColor: valley.maiz, alignItems: 'center', justifyContent: 'center' },
+  sellerInitial: { fontSize: 34, fontWeight: '800', color: valley.noche },
+  sellerInfo: { flex: 1, paddingVertical: 10 },
+  sellerName: { fontSize: 16, fontWeight: '700', color: valley.tinta },
+  sellerCareer: { fontSize: 14, color: '#4C5A53', marginTop: 2 },
   footer: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: 20,
+    paddingTop: 14,
     backgroundColor: colors.white,
-    borderTopWidth: 1,
-    borderTopColor: '#E0E0E0',
   },
   ownActions: { flexDirection: 'row', gap: 12 },
   ownAction: { flex: 1, paddingHorizontal: 10 },
-  contactButton: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  contactButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.white,
-  },
 });

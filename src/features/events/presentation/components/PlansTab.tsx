@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { View, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { LoadError } from '../../../../components/LoadError';
-import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { Plan, PlanCategory } from '../../domain/entities/plan.entity';
 import { usePlanStore } from '../store/plan.store';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 import { PlanRow } from './PlanRow';
 import { QuickCreatePlanSheet } from './QuickCreatePlanSheet';
 import {
@@ -29,6 +29,9 @@ interface PlansTabProps {
 /** Categories offered as one-tap starters in the composer. */
 const QUICK_CATEGORIES: PlanCategory[] = [PlanCategory.DEPORTE, PlanCategory.CAFE, PlanCategory.ESTUDIO, PlanCategory.FIESTA];
 
+/** Deporte is the same green as the composer behind it, so there it goes lighter. */
+const QUICK_COLORS: Partial<Record<PlanCategory, string>> = { [PlanCategory.DEPORTE]: '#1B7A55' };
+
 /**
  * Plans feed: create in one tap, see your next plans, then everything coming up
  * grouped by day with the join action on each row.
@@ -40,6 +43,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onMyPlansPress 
   const loadError = usePlanStore(s => s.error);
   const { fetchPlans, fetchMyPlans, subscribeToPlans, joinPlan } = usePlanStore.getState();
 
+  const { fontScale } = useWindowDimensions();
   const [category, setCategory] = useState<PlanCategory | 'ALL'>('ALL');
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -108,16 +112,21 @@ export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onMyPlansPress 
     }
   };
 
+  // Wider with bigger text, so long words are not cut in two.
+  const mineWidth = 184 * Math.min(1.35, Math.max(1, fontScale));
+
   const renderMine = (plan: Plan) => {
     const meta = categoryMeta(plan.category);
     return (
-      <TouchableOpacity key={plan.id} style={styles.mineCard} onPress={() => onPlanPress(plan.id)} activeOpacity={0.85}>
-        <View style={styles.mineTop}>
-          <Text style={styles.mineEmoji}>{meta.emoji}</Text>
-          <Text style={styles.mineWhen}>{dayShort(plan.date)} · {formatPlanTime(plan.startTime)}</Text>
-        </View>
-        <Text style={styles.mineTitle} numberOfLines={2}>{plan.title}</Text>
-        <Text style={styles.mineRole}>{plan.isCreator ? 'Organizas tú' : 'Vas a ir'}</Text>
+      <TouchableOpacity
+        key={plan.id}
+        style={[styles.mineCard, { width: mineWidth, backgroundColor: meta.color }]}
+        onPress={() => onPlanPress(plan.id)}
+        accessibilityRole="button"
+        activeOpacity={0.85}>
+        <Text style={[styles.mineWhen, { color: meta.ink }]}>{dayShort(plan.date)}, {formatPlanTime(plan.startTime)}</Text>
+        <Text style={[styles.mineTitle, { color: meta.ink }]} numberOfLines={3}>{plan.title}</Text>
+        <Text style={[styles.mineRole, { color: meta.ink }]}>{plan.isCreator ? 'Organizas tú' : 'Vas a ir'}</Text>
       </TouchableOpacity>
     );
   };
@@ -128,23 +137,25 @@ export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onMyPlansPress 
 
       {/* Composer: the fastest way to start a plan */}
       <View style={styles.composer}>
-        <TouchableOpacity style={styles.composerInput} onPress={() => openCreate()} activeOpacity={0.8}>
-          <MaterialCommunityIcons name="lightning-bolt" size={20} color={colors.accent} />
-          <Text style={styles.composerPlaceholder}>¿Qué plan armas hoy?</Text>
+        <TouchableOpacity style={styles.composerInput} onPress={() => openCreate()} accessibilityRole="button" activeOpacity={0.8}>
+          <Text style={styles.composerTitle}>¿Qué plan armas hoy?</Text>
           <View style={styles.composerPlus}>
-            <MaterialCommunityIcons name="plus" size={18} color={colors.white} />
+            <MaterialCommunityIcons name="plus" size={26} color={valley.tinta} />
           </View>
         </TouchableOpacity>
         <View style={styles.quickRow}>
           {QUICK_CATEGORIES.map(c => (
             <TouchableOpacity
               key={c}
-              style={[styles.quickChip, { backgroundColor: PLAN_CATEGORIES[c].tint }]}
+              style={[styles.quickChip, { backgroundColor: QUICK_COLORS[c] ?? PLAN_CATEGORIES[c].color }]}
               onPress={() => openCreate(c)}
+              accessibilityRole="button"
               accessibilityLabel={`Crear plan de ${PLAN_CATEGORIES[c].label}`}
               activeOpacity={0.8}>
-              <Text style={styles.quickEmoji}>{PLAN_CATEGORIES[c].emoji}</Text>
-              <Text style={styles.quickLabel}>{PLAN_CATEGORIES[c].label}</Text>
+              <MaterialCommunityIcons name={PLAN_CATEGORIES[c].icon} size={30} color={PLAN_CATEGORIES[c].ink} />
+              <Text style={[styles.quickLabel, { color: PLAN_CATEGORIES[c].ink }]} numberOfLines={1} maxFontSizeMultiplier={1}>
+                {PLAN_CATEGORIES[c].label}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -172,12 +183,14 @@ export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onMyPlansPress 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {[{ key: 'ALL' as const, count: upcoming.length }, ...availableCategories].map(c => {
             const selected = activeCategory === c.key;
-            const label = c.key === 'ALL' ? 'Todos' : `${PLAN_CATEGORIES[c.key].emoji} ${PLAN_CATEGORIES[c.key].label}`;
+            const label = c.key === 'ALL' ? 'Todos' : PLAN_CATEGORIES[c.key].label;
             return (
               <TouchableOpacity
                 key={c.key}
                 style={[styles.chip, selected && styles.chipActive]}
                 onPress={() => setCategory(c.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
                 activeOpacity={0.8}>
                 <Text style={[styles.chipText, selected && styles.chipTextActive]}>{label}</Text>
                 <Text style={[styles.chipCount, selected && styles.chipTextActive]}>{c.count}</Text>
@@ -190,22 +203,17 @@ export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onMyPlansPress 
       {/* Feed grouped by day */}
       {!loadedOnce && isLoading ? (
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={valley.selva} />
         </View>
       ) : loadError && plans.length === 0 ? (
         <LoadError what="los planes" onRetry={() => { fetchPlans(); fetchMyPlans(); }} retrying={isLoading} />
       ) : groups.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyEmoji}>🙌</Text>
-          <Text style={styles.emptyTitle}>Arma el primer plan</Text>
-          <Text style={styles.emptyText}>
-            No hay planes próximos todavía. Propón uno y otros estudiantes se pueden unir.
-          </Text>
-          <TouchableOpacity style={styles.emptyButton} onPress={() => openCreate()} activeOpacity={0.85}>
-            <MaterialCommunityIcons name="plus" size={18} color={colors.white} />
-            <Text style={styles.emptyButtonText}>Crear plan</Text>
-          </TouchableOpacity>
-        </View>
+        <EmptyState
+          icon="hand-wave-outline"
+          title="Arma el primer plan"
+          text="No hay planes próximos todavía. Propón uno y otros estudiantes se pueden unir."
+          action={{ label: 'Crear plan', icon: 'plus', onPress: () => openCreate() }}
+        />
       ) : (
         groups.map(group => (
           <View key={group.dateKey} style={styles.section}>
@@ -248,111 +256,61 @@ const styles = StyleSheet.create({
 
   composer: {
     marginHorizontal: 20,
-    marginBottom: 20,
-    padding: 12,
-    borderRadius: 22,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: '#E8EEEB',
-    gap: 10,
+    marginBottom: 28,
+    padding: 18,
+    borderRadius: 6,
+    borderTopRightRadius: 48,
+    backgroundColor: valley.selva,
+    gap: 16,
   },
-  composerInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingLeft: 6,
-  },
-  composerPlaceholder: {
-    flex: 1,
-    fontSize: 16,
-    fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#6B7280',
-  },
+  composerInput: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  composerTitle: { flex: 1, fontSize: 28, lineHeight: 28, fontWeight: '800', color: colors.white, letterSpacing: -0.4 },
   composerPlus: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.primary,
+    width: 52,
+    height: 52,
+    borderRadius: 6,
+    borderTopRightRadius: 26,
+    backgroundColor: valley.maiz,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickRow: { flexDirection: 'row', gap: 8 },
-  quickChip: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 14,
-    gap: 2,
-  },
-  quickEmoji: { fontSize: 20 },
-  quickLabel: { fontSize: 12, fontFamily: FONT_FAMILY.SEMI_BOLD, color: colors.primaryDark },
+  quickChip: { flex: 1, minHeight: 74, justifyContent: 'space-between', padding: 10, borderRadius: 4 },
+  quickLabel: { fontSize: 14, fontWeight: '700' },
 
-  section: { marginBottom: 12 },
+  section: { marginBottom: 20 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  sectionTitle: { fontSize: 20, fontFamily: FONT_FAMILY.BOLD, color: colors.primaryDark, letterSpacing: -0.3 },
-  sectionCount: { fontSize: 13, fontFamily: FONT_FAMILY.MEDIUM, color: colors.textMuted },
-  link: { fontSize: 14, fontFamily: FONT_FAMILY.BOLD, color: colors.primary },
+  sectionTitle: { fontSize: 26, fontWeight: '800', color: valley.tinta, letterSpacing: -0.3 },
+  sectionCount: { fontSize: 14, fontWeight: '500', color: '#4C5A53' },
+  link: { fontSize: 15, fontWeight: '700', color: valley.selva },
 
   mineList: { paddingHorizontal: 20, gap: 10 },
-  mineCard: {
-    width: 150,
-    padding: 12,
-    borderRadius: 18,
-    backgroundColor: colors.primary,
-    gap: 6,
-  },
-  mineTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  mineEmoji: { fontSize: 16 },
-  mineWhen: { fontSize: 12, fontFamily: FONT_FAMILY.BOLD, color: colors.accent },
-  mineTitle: { fontSize: 15, fontFamily: FONT_FAMILY.BOLD, color: colors.white, minHeight: 36 },
-  mineRole: { fontSize: 12, fontFamily: FONT_FAMILY.MEDIUM, color: 'rgba(255,255,255,0.7)' },
+  mineCard: { minHeight: 142, padding: 14, borderRadius: 6, borderTopRightRadius: 40 },
+  mineWhen: { fontSize: 14, fontWeight: '700', marginRight: 16 },
+  mineTitle: { flex: 1, fontSize: 20, lineHeight: 21, fontWeight: '800', marginTop: 8, marginBottom: 10 },
+  mineRole: { fontSize: 13, fontWeight: '600' },
 
-  chips: { paddingHorizontal: 20, gap: 8, marginBottom: 16 },
+  chips: { paddingHorizontal: 20, gap: 8, marginBottom: 22 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 18,
+    minHeight: 40,
+    borderRadius: 6,
     backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: '#E2E8E5',
   },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 14, fontFamily: FONT_FAMILY.SEMI_BOLD, color: colors.primaryDark },
-  chipCount: { fontSize: 12, fontFamily: FONT_FAMILY.BOLD, color: colors.textMuted },
+  chipActive: { backgroundColor: valley.selva, borderTopRightRadius: 20 },
+  chipText: { fontSize: 14, fontWeight: '600', color: valley.tinta },
+  chipCount: { fontSize: 13, fontWeight: '600', color: '#4C5A53' },
   chipTextActive: { color: colors.white },
 
   rows: { paddingHorizontal: 20 },
-
   loading: { paddingVertical: 60, alignItems: 'center' },
-  empty: { alignItems: 'center', paddingHorizontal: 40, paddingVertical: 32 },
-  emptyEmoji: { fontSize: 44 },
-  emptyTitle: { fontSize: 20, fontFamily: FONT_FAMILY.BOLD, color: colors.primaryDark, marginTop: 12 },
-  emptyText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.REGULAR,
-    color: '#6B7280',
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 20,
-  },
-  emptyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 18,
-    paddingHorizontal: 20,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.primary,
-  },
-  emptyButtonText: { fontSize: 15, fontFamily: FONT_FAMILY.BOLD, color: colors.white },
 });

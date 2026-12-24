@@ -11,11 +11,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { globalStyles } from '../../../../config/globalStyles';
 import { JobType, JOB_TYPE_LABELS } from '../../domain/entities/job.entity';
 import { useJobStore } from '../store/job.store';
+import { JOB_LOOKS } from '../../domain/job-look';
 import { JobCard } from './JobCard';
+import { EmptyState } from '../../../../components/ui/EmptyState';
+import { LoadError } from '../../../../components/LoadError';
 import { Text, TextInput } from '../../../../components/ui/Text';
 import { Chip } from '../../../../components/ui/Chip';
 
@@ -57,16 +60,15 @@ export const JobsBoard: React.FC = () => {
 
   const renderEmpty = () => {
     if (isLoading) return null;
-    return (
-      <View style={styles.empty}>
-        <MaterialCommunityIcons name="briefcase-search-outline" size={56} color="#ccc" />
-        <Text style={styles.emptyTitle}>
-          {error ? 'No se pudieron cargar las ofertas' : 'Aún no hay ofertas publicadas'}
-        </Text>
-        <Text style={styles.emptyText}>
-          {error ? 'Desliza hacia abajo para reintentar.' : 'Vuelve pronto: aquí aparecerán pasantías y empleos para estudiantes.'}
-        </Text>
-      </View>
+    if (error) {return <LoadError what="las ofertas" onRetry={load} />;}
+    return search.trim() || jobType ? (
+      <EmptyState icon="briefcase-search-outline" title="Ninguna oferta coincide" text="Prueba con otra palabra o mira todas las ofertas." />
+    ) : (
+      <EmptyState
+        icon="briefcase-search-outline"
+        title="Aún no hay ofertas publicadas"
+        text="Vuelve pronto: aquí aparecerán pasantías y empleos para estudiantes."
+      />
     );
   };
 
@@ -89,7 +91,7 @@ export const JobsBoard: React.FC = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}>
           {FILTERS.map(f => (
-            <Chip key={f.label} label={f.label} selected={f.value === jobType} onPress={() => setJobType(f.value)} />
+            <Chip key={f.label} label={f.label} selected={f.value === jobType} onPress={() => setJobType(f.value)} {...(f.value ? JOB_LOOKS[f.value] : null)} />
           ))}
         </ScrollView>
       </View>
@@ -112,13 +114,12 @@ export const JobsBoard: React.FC = () => {
             />
           }
           ListFooterComponent={
-            <TouchableOpacity style={styles.publishCard} onPress={handlePublish} activeOpacity={0.85}>
-              <MaterialCommunityIcons name="bullhorn-outline" size={22} color={colors.primary} />
+            <TouchableOpacity style={styles.publishCard} onPress={handlePublish} activeOpacity={0.85} accessibilityRole="button">
               <View style={styles.flex}>
                 <Text style={styles.publishTitle}>¿Tu empresa busca talento?</Text>
                 <Text style={styles.publishText}>Publica tu oferta y llega a estudiantes de la zona.</Text>
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={22} color="#bbb" />
+              <MaterialCommunityIcons name="arrow-right" size={24} color={colors.white} />
             </TouchableOpacity>
           }
         />
@@ -138,15 +139,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: colors.white,
-    borderRadius: 12,
+    borderRadius: 6,
     marginHorizontal: 20,
-    paddingHorizontal: 16,
-    height: 48,
+    paddingHorizontal: 14,
+    height: 46,
   },
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#131413',
+    alignSelf: 'stretch',
+    color: valley.tinta,
     paddingVertical: 0,
   },
   filters: {
@@ -157,47 +159,16 @@ const styles = StyleSheet.create({
   loader: {
     marginTop: 40,
   },
-  list: {
-    paddingHorizontal: 20,
-    flexGrow: 1,
-  },
-  empty: {
-    alignItems: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.primaryDark,
-    textAlign: 'center',
-  },
-  emptyText: {
-    fontSize: 13,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
+  list: { paddingHorizontal: 20, paddingTop: 4, flexGrow: 1, gap: 20 },
   publishCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 12,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.primary,
-    backgroundColor: '#F0F7F4',
+    padding: 20,
+    borderRadius: 4,
+    borderBottomRightRadius: 34,
+    backgroundColor: valley.noche,
   },
-  publishTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  publishText: {
-    fontSize: 12,
-    color: '#666',
-    marginTop: 2,
-  },
+  publishTitle: { fontSize: 20, lineHeight: 22, fontWeight: '800', color: colors.white },
+  publishText: { fontSize: 14, lineHeight: 19, color: '#D9D6F5', marginTop: 4 },
 });

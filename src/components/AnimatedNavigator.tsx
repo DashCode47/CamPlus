@@ -1,170 +1,90 @@
-import React, { useEffect, useRef } from 'react';
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  Animated,
-} from 'react-native';
-import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../config/colors';
+import React, { useEffect } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { valley } from '../config/colors';
+import { tick } from '../core/utils/haptics';
+import { GeoIcon, GeoIconName } from './ui/GeoIcon';
 import { MAX_SCALE_CONTROL, Text } from './ui/Text';
 
-interface NavigationItem {
-    key: string;
-    label: string;
-    icon: string;
-    iconActive: string;
-}
-
 interface AnimatedNavigatorProps {
-    currentRoute: string;
-    onNavigate: (route: string) => void;
+  currentRoute: string;
+  onNavigate: (route: string) => void;
 }
 
 // Each feature lives in exactly one tab; the labels match each tab's screen title.
 // Route keys are kept from before (e.g. 'posts' is Beneficios) so links and pushes keep working.
-const navigationItems: NavigationItem[] = [
-    { key: 'home', label: 'Inicio', icon: 'home-outline', iconActive: 'home' },
-    // Eventos · Planes · Confesiones
-    { key: 'events', label: 'Comunidad', icon: 'account-group-outline', iconActive: 'account-group' },
-    // Productos · Arriendos · Empleos
-    { key: 'marketplace', label: 'Mercado', icon: 'store-outline', iconActive: 'store' },
-    // Descuentos · Lugares
-    { key: 'posts', label: 'Beneficios', icon: 'ticket-percent-outline', iconActive: 'ticket-percent' },
-    { key: 'rides', label: 'Viajes', icon: 'car-outline', iconActive: 'car' },
-]
+const ITEMS: { key: GeoIconName; label: string; accent: string }[] = [
+  { key: 'home', label: 'Inicio', accent: valley.achiote },
+  // Eventos · Planes · Confesiones
+  { key: 'events', label: 'Comunidad', accent: valley.buganvilla },
+  // Productos · Arriendos · Empleos
+  { key: 'marketplace', label: 'Mercado', accent: valley.maiz },
+  // Descuentos · Lugares
+  { key: 'posts', label: 'Beneficios', accent: valley.achiote },
+  { key: 'rides', label: 'Viajes', accent: valley.maiz },
+];
+
+const Item: React.FC<{ item: (typeof ITEMS)[number]; active: boolean; onPress: () => void }> = ({ item, active, onPress }) => {
+  const reduced = useReducedMotion();
+  const lift = useSharedValue(0);
+  useEffect(() => {
+    if (active && !reduced) {
+      lift.value = withSequence(withTiming(1, { duration: 110 }), withSpring(0, { damping: 9, stiffness: 220 }));
+    }
+  }, [active, reduced, lift]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value * -7 }, { scale: 1 + lift.value * 0.1 }] }));
+  return (
+    <Pressable
+      style={styles.item}
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={item.label}>
+      <Animated.View style={style}>
+        <GeoIcon name={item.key} color={active ? valley.selva : '#8D9A93'} accent={active ? item.accent : '#BFC9C4'} />
+      </Animated.View>
+      <Text
+        style={[styles.label, active && styles.labelActive]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={MAX_SCALE_CONTROL}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}>
+        {item.label}
+      </Text>
+    </Pressable>
+  );
+};
 
 export const AnimatedNavigator = ({ currentRoute, onNavigate }: AnimatedNavigatorProps) => {
-    // Animation refs for each item
-    const scaleAnims = useRef(
-        navigationItems.map(() => new Animated.Value(1))
-    ).current;
-
-    useEffect(() => {
-        // Animate scale for active item
-        navigationItems.forEach((item, index) => {
-            const isActive = item.key === currentRoute;
-            Animated.spring(scaleAnims[index], {
-                toValue: isActive ? 1 : 1,
-                useNativeDriver: true,
-                tension: 100,
-                friction: 8,
-            }).start();
-        });
-    }, [currentRoute]);
-
-    const handlePress = (route: string, index: number) => {
-        // Quick scale animation on press
-        Animated.sequence([
-            Animated.timing(scaleAnims[index], {
-                toValue: 0.9,
-                duration: 50,
-                useNativeDriver: true,
-            }),
-            Animated.spring(scaleAnims[index], {
-                toValue: 1,
-                useNativeDriver: true,
-                tension: 200,
-                friction: 10,
-            }),
-        ]).start();
-
-        onNavigate(route);
-    };
-
-    return (
-        <View style={styles.wrapper}>
-            <View style={styles.navContainer}>
-                {navigationItems.map((item, index) => {
-                    const isActive = currentRoute === item.key;
-
-                    return (
-                        <Animated.View
-                            key={item.key}
-                            style={[
-                                { transform: [{ scale: scaleAnims[index] }] },
-                            ]}>
-                            <TouchableOpacity
-                                style={[
-                                    styles.navItem,
-                                    isActive && styles.navItemActive,
-                                ]}
-                                onPress={() => handlePress(item.key, index)}
-                                activeOpacity={0.7}
-                                accessibilityRole="tab"
-                                accessibilityState={{ selected: isActive }}
-                                accessibilityLabel={item.label}>
-                                <MaterialCommunityIcons
-                                    name={isActive ? item.iconActive : item.icon}
-                                    size={22}
-                                    color={isActive ? colors.white : '#C5CEC9'}
-                                />
-                                <Text
-                                    style={[styles.navLabel, isActive && styles.navLabelActive]}
-                                    numberOfLines={1}
-                                    maxFontSizeMultiplier={MAX_SCALE_CONTROL}
-                                    adjustsFontSizeToFit
-                                    minimumFontScale={0.85}>
-                                    {item.label}
-                                </Text>
-                            </TouchableOpacity>
-                        </Animated.View>
-                    );
-                })}
-            </View>
-        </View>
-    );
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom - 8, 8) }]} accessibilityRole="tablist">
+      {ITEMS.map(item => (
+        <Item
+          key={item.key}
+          item={item}
+          active={currentRoute === item.key}
+          onPress={() => {
+            if (currentRoute !== item.key) {tick();}
+            onNavigate(item.key);
+          }}
+        />
+      ))}
+    </View>
+  );
 };
 
 const styles = StyleSheet.create({
-    wrapper: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        alignItems: 'center',
-        justifyContent: 'center',
-        pointerEvents: 'box-none',
-    },
-    navContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 2,
-        backgroundColor: '#1E2A25',
-        borderRadius: 32,
-        paddingVertical: 6,
-        paddingHorizontal: 6,
-        shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.3,
-        shadowRadius: 24,
-        elevation: 16,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
-    },
-    navItem: {
-        width: 64,
-        height: 52,
-        borderRadius: 26,
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: 2,
-    },
-    navLabel: {
-        fontSize: 10,
-        fontWeight: '600',
-        color: '#C5CEC9',
-    },
-    navLabelActive: {
-        color: colors.white,
-        fontWeight: '700',
-    },
-    navItemActive: {
-        backgroundColor: colors.primary,
-        shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.4,
-        shadowRadius: 8,
-        elevation: 8,
-    },
+  bar: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    paddingTop: 8,
+    paddingHorizontal: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#D5DDE3',
+  },
+  item: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  label: { fontSize: 11, fontWeight: '600', color: '#56645D' },
+  labelActive: { color: valley.tinta, fontWeight: '700' },
 });

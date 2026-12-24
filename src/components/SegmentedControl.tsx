@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, LayoutChangeEvent, StyleSheet, TouchableOpacity, View, StyleProp, ViewStyle } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../config/colors';
+import { colors, valley } from '../config/colors';
 import { MAX_SCALE_CONTROL, Text } from './ui/Text';
 
 export interface Segment<K extends string> {
@@ -16,6 +16,8 @@ interface SegmentedControlProps<K extends string> {
   segments: Segment<K>[];
   value: K;
   onChange: (key: K) => void;
+  /** On a night background. */
+  dark?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -23,12 +25,12 @@ interface SegmentedControlProps<K extends string> {
  * Two to four options with a pill that slides to the selected one.
  * Built on the core Animated API (native driver), no extra dependencies.
  */
-export function SegmentedControl<K extends string>({ segments, value, onChange, style }: SegmentedControlProps<K>) {
+export function SegmentedControl<K extends string>({ segments, value, onChange, dark, style }: SegmentedControlProps<K>) {
   const [width, setWidth] = useState(0);
   const index = Math.max(0, segments.findIndex(s => s.key === value));
   const position = useRef(new Animated.Value(index)).current;
   const segmentWidth = width ? (width - PADDING * 2) / segments.length : 0;
-  // Three or more options: smaller text and icons so labels fit on narrow phones.
+  // Three or more options: no icons and smaller text, so labels fit on narrow phones.
   const compact = segments.length >= 3;
 
   useEffect(() => {
@@ -43,12 +45,13 @@ export function SegmentedControl<K extends string>({ segments, value, onChange, 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
   return (
-    <View style={[styles.track, style]} onLayout={onLayout} accessibilityRole="tablist">
+    <View style={[styles.track, dark && styles.trackDark, style]} onLayout={onLayout} accessibilityRole="tablist">
       {segmentWidth > 0 && (
         <Animated.View
           pointerEvents="none"
           style={[
             styles.pill,
+            dark && styles.pillDark,
             {
               width: segmentWidth,
               transform: [{ translateX: Animated.multiply(position, segmentWidth) }],
@@ -67,15 +70,15 @@ export function SegmentedControl<K extends string>({ segments, value, onChange, 
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={segment.label}>
-            {segment.icon ? (
+            {segment.icon && !compact ? (
               <MaterialCommunityIcons
                 name={segment.icon}
-                size={compact ? 16 : 18}
-                color={active ? colors.white : colors.primary}
+                size={18}
+                color={active ? colors.white : valley.selva}
               />
             ) : null}
             <Text
-              style={[styles.label, compact && styles.labelCompact, active && styles.labelActive]}
+              style={[styles.label, compact && styles.labelCompact, active && styles.labelActive, dark && (active ? styles.labelActiveDark : styles.labelDark)]}
               numberOfLines={1}
               maxFontSizeMultiplier={MAX_SCALE_CONTROL}
               adjustsFontSizeToFit
@@ -102,22 +105,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     height: HEIGHT,
     padding: PADDING,
-    borderRadius: HEIGHT / 2,
-    backgroundColor: `${colors.primary}12`,
+    borderRadius: 6,
+    borderTopRightRadius: HEIGHT / 2,
+    backgroundColor: '#E1E9E6',
   },
+  trackDark: { backgroundColor: '#2A2660' },
   pill: {
     position: 'absolute',
     top: PADDING,
     left: PADDING,
     bottom: PADDING,
-    borderRadius: (HEIGHT - PADDING * 2) / 2,
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
+    borderRadius: 4,
+    borderTopRightRadius: (HEIGHT - PADDING * 2) / 2,
+    backgroundColor: valley.selva,
   },
+  pillDark: { backgroundColor: valley.maiz },
   segment: {
     flex: 1,
     flexDirection: 'row',
@@ -135,11 +137,13 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   labelCompact: {
-    fontSize: 13,
+    fontSize: 14,
   },
   labelActive: {
     color: colors.white,
   },
+  labelDark: { color: '#E4E2F7' },
+  labelActiveDark: { color: valley.noche },
   count: {
     minWidth: 20,
     height: 20,

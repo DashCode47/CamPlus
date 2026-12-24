@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -11,12 +11,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { LoadError } from '../../../../components/LoadError';
 import { globalStyles } from '../../../../config/globalStyles';
 import { useConfessionStore } from '../store/confession.store';
 import { CONFESSION_MAX_LENGTH, Confession, REPORT_REASONS, ReportReason } from '../../domain/entities/confession.entity';
 import { ConfessionCard } from './ConfessionCard';
+import { ConfessionBuilding, WindowFrame } from './ConfessionBuilding';
+import { OpenWindow } from './OpenWindow';
 import { BottomSheet } from './BottomSheet';
 import { Text, TextInput } from '../../../../components/ui/Text';
 
@@ -49,6 +51,10 @@ export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
   const [menuFor, setMenuFor] = useState<Confession | null>(null);
   const [reportFor, setReportFor] = useState<Confession | null>(null);
   const [showRules, setShowRules] = useState(false);
+  const [opened, setOpened] = useState<{ id: string; from: WindowFrame } | null>(null);
+  const closeWindow = useCallback(() => setOpened(null), []);
+  // Looked up each time, so a like shows at once and a deleted one closes.
+  const openedConfession = opened ? confessions.find(c => c.id === opened.id) : undefined;
 
   useEffect(() => {
     fetchFeed();
@@ -125,31 +131,29 @@ export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
       {showRules ? (
         <View style={styles.rules}>
           <View style={styles.rulesHeader}>
-            <MaterialCommunityIcons name="shield-check-outline" size={20} color={colors.primary} />
             <Text style={styles.rulesTitle}>Anónimo, pero con respeto</Text>
             <TouchableOpacity onPress={dismissRules} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar">
-              <MaterialCommunityIcons name="close" size={18} color={colors.textMuted} />
+              <MaterialCommunityIcons name="close" size={20} color={colors.white} />
             </TouchableOpacity>
           </View>
           {RULES.map(rule => (
             <View key={rule.text} style={styles.ruleRow}>
-              <MaterialCommunityIcons name={rule.icon} size={16} color="#5F6461" />
+              <MaterialCommunityIcons name={rule.icon} size={18} color={valley.maiz} />
               <Text style={styles.ruleText}>{rule.text}</Text>
             </View>
           ))}
-          <TouchableOpacity style={styles.rulesButton} onPress={dismissRules}>
+          <TouchableOpacity style={styles.rulesButton} onPress={dismissRules} accessibilityRole="button">
             <Text style={styles.rulesButtonText}>Entendido</Text>
           </TouchableOpacity>
         </View>
       ) : null}
 
-      <TouchableOpacity style={styles.composeBar} onPress={openCompose} activeOpacity={0.85}>
-        <View style={styles.composeAvatar}>
-          <MaterialCommunityIcons name="incognito" size={18} color={colors.primary} />
-        </View>
-        <Text style={styles.composePlaceholder}>¿Qué quieres confesar?</Text>
-        <MaterialCommunityIcons name="send" size={18} color={colors.primary} />
-      </TouchableOpacity>
+      {confessions.length > 0 ? (
+        <>
+          <ConfessionBuilding confessions={confessions} onOpen={(c, from) => setOpened({ id: c.id, from })} />
+          <Text style={styles.lead}>Cada ventana es una confesión. Las que más gustan brillan más.</Text>
+        </>
+      ) : null}
     </>
   );
 
@@ -164,39 +168,55 @@ export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
         )}
         ListEmptyComponent={
           isLoading ? (
-            <ActivityIndicator color={colors.primary} style={styles.loader} />
+            <ActivityIndicator color={valley.maiz} style={styles.loader} />
           ) : error ? (
-            <LoadError what="las confesiones" onRetry={fetchFeed} />
+            <LoadError what="las confesiones" onRetry={fetchFeed} style={styles.error} />
           ) : (
-            <View style={styles.empty}>
-              <MaterialCommunityIcons name="incognito" size={44} color={`${colors.primary}66`} />
-              <Text style={styles.emptyTitle}>Todavía no hay confesiones</Text>
-              <Text style={styles.emptyText}>Sé el primero. Nadie sabrá que fuiste tú.</Text>
+            <View>
+              <ConfessionBuilding confessions={[]} onOpen={() => {}} />
+              <Text style={styles.emptyTitle}>Enciende la primera ventana</Text>
+              <Text style={styles.emptyText}>Cuenta algo. Nadie sabrá que fuiste tú.</Text>
             </View>
           )
         }
-        ListFooterComponent={isLoadingMore ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : null}
+        ListFooterComponent={isLoadingMore ? <ActivityIndicator color={valley.maiz} style={styles.loader} /> : null}
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
-        contentContainerStyle={[styles.list, { paddingBottom: globalStyles.getBottomSafeArea(insets) + 90 }]}
+        contentContainerStyle={[styles.list, { paddingBottom: globalStyles.getBottomSafeArea(insets) + 150 }]}
         refreshControl={
-          <RefreshControl refreshing={isLoading && confessions.length > 0} onRefresh={fetchFeed} tintColor={colors.primary} />
+          <RefreshControl refreshing={isLoading && confessions.length > 0} onRefresh={fetchFeed} tintColor={valley.maiz} />
         }
       />
 
       <TouchableOpacity
-        style={[styles.fab, { bottom: globalStyles.getBottomSafeArea(insets) + 8 }]}
+        style={[styles.fab, { bottom: globalStyles.getBottomSafeArea(insets) - 22 }]}
         onPress={openCompose}
-        accessibilityLabel="Nueva confesión">
-        <MaterialCommunityIcons name="feather" size={26} color={colors.white} />
+        accessibilityRole="button"
+        accessibilityLabel="Confesar"
+        activeOpacity={0.85}>
+        <MaterialCommunityIcons name="feather" size={22} color={valley.noche} />
+        <Text style={styles.fabText}>Confesar</Text>
       </TouchableOpacity>
+
+      {opened && openedConfession ? (
+        <OpenWindow from={opened.from} onClose={closeWindow}>
+          <ConfessionCard
+            confession={openedConfession}
+            onLike={() => onLike(openedConfession.id)}
+            onMenu={() => {
+              setOpened(null);
+              setMenuFor(openedConfession);
+            }}
+          />
+        </OpenWindow>
+      ) : null}
 
       {/* Escribir */}
       <BottomSheet visible={composeOpen} onClose={() => setComposeOpen(false)}>
         <View style={styles.sheetHeader}>
           <Text style={styles.sheetTitle}>Nueva confesión</Text>
           <View style={styles.anonPill}>
-            <MaterialCommunityIcons name="incognito" size={14} color={colors.primary} />
+            <MaterialCommunityIcons name="incognito" size={16} color={valley.noche} />
             <Text style={styles.anonPillText}>Anónima</Text>
           </View>
         </View>
@@ -208,7 +228,7 @@ export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
             if (postError) {setPostError(null);}
           }}
           placeholder="Cuéntalo sin nombres ni datos de otras personas…"
-          placeholderTextColor="#9AA19D"
+          placeholderTextColor="#66707A"
           multiline
           maxLength={CONFESSION_MAX_LENGTH}
           autoFocus
@@ -226,7 +246,7 @@ export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
           style={[styles.publish, (draft.trim().length < 3 || posting) && styles.publishDisabled]}
           disabled={draft.trim().length < 3 || posting}
           onPress={submit}>
-          {posting ? <ActivityIndicator color={colors.white} /> : <Text style={styles.publishText}>Publicar</Text>}
+          {posting ? <ActivityIndicator color={valley.noche} /> : <Text style={styles.publishText}>Publicar</Text>}
         </TouchableOpacity>
       </BottomSheet>
 
@@ -270,73 +290,66 @@ export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7F6' },
+  container: { flex: 1, backgroundColor: valley.noche },
   list: { paddingHorizontal: 20, paddingTop: 4 },
   loader: { marginTop: 32 },
+  error: { backgroundColor: valley.papel, borderRadius: 4 },
 
-  rules: { backgroundColor: colors.white, borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1.5, borderColor: `${colors.primary}26` },
-  rulesHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
-  rulesTitle: { flex: 1, fontSize: 15, fontWeight: '800', color: colors.primaryDark },
-  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  ruleText: { flex: 1, fontSize: 13, color: '#4F5451' },
-  rulesButton: { marginTop: 12, alignSelf: 'flex-start', backgroundColor: `${colors.primary}14`, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  rulesButtonText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  rules: { backgroundColor: '#2A2660', borderRadius: 4, borderTopRightRadius: 34, padding: 18, marginBottom: 20 },
+  rulesHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  rulesTitle: { flex: 1, fontSize: 21, fontWeight: '800', color: colors.white },
+  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+  ruleText: { flex: 1, fontSize: 14, lineHeight: 19, color: '#E4E2F7' },
+  rulesButton: { marginTop: 16, alignSelf: 'flex-start', backgroundColor: valley.maiz, borderRadius: 4, borderTopRightRadius: 20, paddingHorizontal: 20, minHeight: 42, justifyContent: 'center' },
+  rulesButtonText: { fontSize: 15, fontWeight: '700', color: valley.noche },
 
-  composeBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: 12,
-    marginBottom: 14,
-  },
-  composeAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: `${colors.primary}14`, justifyContent: 'center', alignItems: 'center' },
-  composePlaceholder: { flex: 1, fontSize: 15, color: colors.textMuted },
-
-  empty: { alignItems: 'center', paddingVertical: 48, gap: 6 },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.primaryDark, marginTop: 6 },
-  emptyText: { fontSize: 14, color: '#6B6F6C' },
+  lead: { fontSize: 15, lineHeight: 21, color: '#CFCDEB', marginTop: 16, marginBottom: 24 },
+  emptyTitle: { fontSize: 30, lineHeight: 31, fontWeight: '800', color: colors.white, marginTop: 24 },
+  emptyText: { fontSize: 16, color: '#CFCDEB', marginTop: 8 },
 
   fab: {
     position: 'absolute',
-    right: 24,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
+    right: 20,
+    minHeight: 54,
+    flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: colors.primaryDark,
+    gap: 8,
+    paddingHorizontal: 22,
+    borderRadius: 6,
+    borderTopRightRadius: 27,
+    // White, so it stands out over the lit windows.
+    backgroundColor: colors.white,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
     elevation: 6,
   },
+  fabText: { fontSize: 17, fontWeight: '700', color: valley.noche },
 
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  sheetTitle: { fontSize: 20, fontWeight: '800', color: colors.primaryDark },
+  sheetTitle: { fontSize: 26, fontWeight: '800', color: valley.noche, letterSpacing: -0.3 },
   sheetSubtitle: { fontSize: 13, color: '#6B6F6C', marginTop: 4, marginBottom: 8 },
-  anonPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: `${colors.primary}14`, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  anonPillText: { fontSize: 12, fontWeight: '700', color: colors.primary },
+  anonPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#E8E6F8', borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 },
+  anonPillText: { fontSize: 13, fontWeight: '700', color: valley.noche },
   input: {
     minHeight: 130,
     maxHeight: 220,
-    borderRadius: 16,
-    backgroundColor: '#F5F7F6',
+    borderRadius: 4,
+    backgroundColor: '#FFF1C2',
     padding: 14,
-    fontSize: 16,
-    lineHeight: 22,
-    color: colors.primaryDark,
+    fontSize: 18,
+    lineHeight: 25,
+    color: valley.noche,
   },
   sheetMeta: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginTop: 8, minHeight: 20 },
   hint: { fontSize: 12, color: colors.textMuted },
   postError: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.error },
   counter: { fontSize: 12, color: colors.textMuted },
   counterLow: { color: colors.error },
-  publish: { marginTop: 14, backgroundColor: colors.primary, borderRadius: 16, paddingVertical: 15, alignItems: 'center' },
+  publish: { marginTop: 14, backgroundColor: valley.maiz, borderRadius: 6, borderTopRightRadius: 26, paddingVertical: 15, alignItems: 'center' },
   publishDisabled: { opacity: 0.45 },
-  publishText: { fontSize: 16, fontWeight: '700', color: colors.white },
+  publishText: { fontSize: 17, fontWeight: '700', color: valley.noche },
 
   option: {
     flexDirection: 'row',

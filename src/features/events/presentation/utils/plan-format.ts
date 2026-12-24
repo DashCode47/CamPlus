@@ -1,17 +1,18 @@
+import { valley } from '../../../../config/colors';
 import { Plan, PlanCategory, PlanParticipantStatus, PlanStatus } from '../../domain/entities/plan.entity';
 
-/** Label, emoji, icon and tint for each plan category, shared by every plan screen. */
-export const PLAN_CATEGORIES: Record<PlanCategory, { label: string; emoji: string; icon: string; tint: string }> = {
-  [PlanCategory.DEPORTE]: { label: 'Deporte', emoji: '⚽', icon: 'soccer', tint: '#D1FAE5' },
-  [PlanCategory.CAFE]: { label: 'Café', emoji: '☕', icon: 'coffee', tint: '#FEF3C7' },
-  [PlanCategory.ESTUDIO]: { label: 'Estudio', emoji: '📚', icon: 'book-open-variant', tint: '#DBEAFE' },
-  [PlanCategory.COMIDA]: { label: 'Comida', emoji: '🍕', icon: 'food', tint: '#FEE2E2' },
-  [PlanCategory.FIESTA]: { label: 'Fiesta', emoji: '🎉', icon: 'party-popper', tint: '#FCE7F3' },
-  [PlanCategory.CINE]: { label: 'Cine', emoji: '🎬', icon: 'movie-open', tint: '#E0E7FF' },
-  [PlanCategory.MUSICA]: { label: 'Música', emoji: '🎵', icon: 'music', tint: '#FAE8FF' },
-  [PlanCategory.VIDEOJUEGOS]: { label: 'Videojuegos', emoji: '🎮', icon: 'controller-classic', tint: '#DCFCE7' },
-  [PlanCategory.VIAJE]: { label: 'Viaje', emoji: '✈️', icon: 'airplane', tint: '#FED7AA' },
-  [PlanCategory.OTRO]: { label: 'Otro', emoji: '⭐', icon: 'star-outline', tint: '#E5E7EB' },
+/** Label, emoji, icon and colors (`ink` is read on `color`) for each plan category, shared by every plan screen. */
+export const PLAN_CATEGORIES: Record<PlanCategory, { label: string; emoji: string; icon: string; tint: string; color: string; ink: string }> = {
+  [PlanCategory.DEPORTE]: { label: 'Deporte', emoji: '⚽', icon: 'soccer', tint: '#D1FAE5', color: valley.selva, ink: '#FFFFFF' },
+  [PlanCategory.CAFE]: { label: 'Café', emoji: '☕', icon: 'coffee', tint: '#FEF3C7', color: valley.maiz, ink: valley.noche },
+  [PlanCategory.ESTUDIO]: { label: 'Estudio', emoji: '📚', icon: 'book-open-variant', tint: '#DBEAFE', color: valley.cielo, ink: valley.noche },
+  [PlanCategory.COMIDA]: { label: 'Comida', emoji: '🍕', icon: 'food', tint: '#FEE2E2', color: valley.achiote, ink: valley.noche },
+  [PlanCategory.FIESTA]: { label: 'Fiesta', emoji: '🎉', icon: 'party-popper', tint: '#FCE7F3', color: '#B81B52', ink: '#FFFFFF' },
+  [PlanCategory.CINE]: { label: 'Cine', emoji: '🎬', icon: 'movie-open', tint: '#E0E7FF', color: valley.noche, ink: '#FFFFFF' },
+  [PlanCategory.MUSICA]: { label: 'Música', emoji: '🎵', icon: 'music', tint: '#FAE8FF', color: '#FFA9C6', ink: valley.noche },
+  [PlanCategory.VIDEOJUEGOS]: { label: 'Videojuegos', emoji: '🎮', icon: 'controller-classic', tint: '#DCFCE7', color: '#5DBB63', ink: valley.noche },
+  [PlanCategory.VIAJE]: { label: 'Viaje', emoji: '✈️', icon: 'airplane', tint: '#FED7AA', color: '#FFA864', ink: valley.noche },
+  [PlanCategory.OTRO]: { label: 'Otro', emoji: '⭐', icon: 'star-outline', tint: '#E5E7EB', color: '#C9D6D0', ink: valley.noche },
 };
 
 export const categoryMeta = (category?: string) =>

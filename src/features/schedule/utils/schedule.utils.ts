@@ -106,16 +106,6 @@ export const weekDate = (day: DayOfWeek, now: Date = new Date()): Date => {
   return d;
 };
 
-/** Greeting line for Home: "Tienes 3 clases hoy", or null when there's no schedule. */
-export const todayHeadline = (classes: ClassSession[], now: Date = new Date()): string | null => {
-  if (!classes.length) {return null;}
-  const { today, remaining } = summarizeDay(classes, now);
-  if (!today.length) {return 'Hoy no tienes clases';}
-  if (!remaining) {return 'Terminaste tus clases de hoy';}
-  const plural = remaining === 1 ? 'clase' : 'clases';
-  return remaining === today.length ? `Tienes ${remaining} ${plural} hoy` : `Te ${remaining === 1 ? 'queda' : 'quedan'} ${remaining} ${plural} hoy`;
-};
-
 /** End time that keeps the class as long as it was when its start moves (never past 23:55). */
 export const endAfterMove = (oldStart: string, oldEnd: string, newStart: string): string => {
   const length = toMinutes(oldEnd) - toMinutes(oldStart);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../config/colors';
+import { colors, valley } from '../../config/colors';
 import { Text } from './Text';
 
 type Variant = 'primary' | 'secondary' | 'danger';
@@ -18,7 +18,7 @@ interface ButtonProps {
 
 const FOREGROUND: Record<Variant, string> = {
   primary: colors.white,
-  secondary: colors.primary,
+  secondary: valley.selva,
   danger: colors.white,
 };
 
@@ -53,14 +53,15 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 14,
+    borderRadius: 6,
+    borderTopRightRadius: 24,
     borderWidth: 1.5,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.white, borderColor: colors.primary },
+  primary: { backgroundColor: valley.selva },
+  secondary: { backgroundColor: colors.white, borderColor: valley.selva },
   danger: { backgroundColor: '#C62F22' },
   disabled: { opacity: 0.5 },
   content: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -4,16 +4,16 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   Image,
   Linking,
 } from 'react-native';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { EventStackParamList, HomeStackParamList } from '../../../../navigation/types';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { LoadError } from '../../../../components/LoadError';
 import { useEstablishmentStore } from '../../../establishments/presentation/store/establishment.store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,15 +22,14 @@ import { navigationRef } from '../../../../navigation/RootNavigator';
 import { BENEFIT_DETAILS, BENEFIT_STACK } from '../../../../config/constants';
 import useHome from '../hooks/useHome';
 import EstablishmentModal from '../../../establishments/presentation/components/EstablishmentModal';
-import { HomeSkeletonLoader } from '../components/HomeSkeletonLoader';
 import { Establishment, Promotion } from '../../../establishments/domain/entities/establishment.entity';
 import { Banner } from '../../../marketing/domain/entities/banner.entity';
 import { analytics } from '../../../../services/analytics.service';
 import { productAnalytics } from '../../../../services/product-analytics';
 import { useDigestScheduler } from '../../../notifications/presentation/hooks/useDigestScheduler';
-import { MyDayCard } from '../../../schedule/presentation/components/MyDayCard';
-import { useScheduleStore } from '../../../schedule/presentation/store/schedule.store';
-import { todayHeadline } from '../../../schedule/utils/schedule.utils';
+import { ValleyHero } from '../../valley/ValleyHero';
+import { INK_LIGHT, colorAt, hourOf, inkAt } from '../../valley/valley-scene';
+import { BenefitTicket } from '../components/BenefitTicket';
 import { isSetupDone } from '../../../onboarding/utils/setup-storage';
 import { ConfessionsHighlight } from '../../../confessions/presentation/components/ConfessionsHighlight';
 import { Text } from '../../../../components/ui/Text';
@@ -64,7 +63,6 @@ export const HomeScreen: React.FC = () => {
     establishmentsLoading,
     fetchActiveBanners,
     banners,
-    bannersLoading,
   } = useHome();
   const benefitsError = useEstablishmentStore(state => state.error);
   const retryHome = () => {
@@ -143,9 +141,14 @@ export const HomeScreen: React.FC = () => {
     }
   };
 
+  const [hour, setHour] = useState(() => hourOf(new Date()));
+  const barStyle = inkAt(hour) === INK_LIGHT ? 'light-content' : 'dark-content';
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler(e => {
+    scrollY.value = e.contentOffset.y;
+  });
+
   const firstName = (profile?.name || 'estudiante').split(' ')[0];
-  const scheduleClasses = useScheduleStore(state => state.classes);
-  const headline = todayHeadline(scheduleClasses);
 
 
   const handleBannerPress = (banner: Banner) => {
@@ -155,65 +158,34 @@ export const HomeScreen: React.FC = () => {
     }
   };
 
-  if (establishmentsLoading || bannersLoading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor="#f6f8f7" />
-        <HomeSkeletonLoader />
-      </SafeAreaView>
-    );
-  }
-
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f6f8f7" />
+    <View style={styles.container}>
+      <StatusBar barStyle={barStyle} />
+      {/* Pulling down shows more sky, not a white gap. */}
+      <View style={[styles.skyBehind, { backgroundColor: colorAt('skyTop', hour) }]} />
 
-      <View style={styles.bgBlobContainer} pointerEvents="none">
-        <View style={styles.bgBlobPrimary} />
-        <View style={styles.bgBlobAccent} />
-      </View>
-
-      <View style={styles.topNavBar}>
-        <TouchableOpacity
-          accessibilityRole="button" accessibilityLabel="Mi perfil" style={styles.profileButton}
-          onPress={() => navigation.navigate('Profile')}>
-          {profile?.avatarUrl ? (
-            <Image source={{ uri: profile.avatarUrl }} style={styles.profileAvatar} />
-          ) : (
-            <View style={styles.profileAvatarPlaceholder}>
-              <MaterialCommunityIcons name="account" size={24} color={colors.primary} />
-            </View>
-          )}
-        </TouchableOpacity>
-
-        <View style={styles.greeting}>
-          <Text style={styles.greetingTitle} numberOfLines={1}>
-            Hola, {firstName}
-          </Text>
-          <Text style={[styles.greetingSubtitle, headline && styles.greetingHeadline]} numberOfLines={1}>
-            {headline || profile?.career || 'Estudiante'}
-          </Text>
-        </View>
-
-      </View>
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={{
-          paddingTop: 8,
-          paddingBottom: globalStyles.getBottomSafeArea(insets) + 20,
-        }}
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: globalStyles.getBottomSafeArea(insets) + 8 }}
         showsVerticalScrollIndicator={false}>
 
         {/* 1. Lo de hoy: razón diaria para abrir la app */}
-        <MyDayCard
+        <ValleyHero
+          topInset={insets.top}
+          scrollY={scrollY}
+          onHourChange={setHour}
+          name={firstName}
+          avatarUrl={profile?.avatarUrl}
+          onOpenProfile={() => navigation.navigate('Profile')}
           onOpenSchedule={() => {
             productAnalytics.track('my_day_open_schedule');
             navigation.navigate('Schedule');
           }}
-          onOpenEvents={openPlans}
+          onOpenPlans={openPlans}
         />
 
+        <View style={styles.sheet}>
         {/* 2. Confesiones: lo que más se comenta, a la vista de todos */}
         <ConfessionsHighlight
           onOpen={() => {
@@ -268,53 +240,26 @@ export const HomeScreen: React.FC = () => {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.hScroll}>
-              {benefitItems.map(({ establishment, promotion }) => (
-                <TouchableOpacity
+              {benefitItems.map(({ establishment, promotion }, i) => (
+                <BenefitTicket
                   key={establishment.id}
-                  style={[styles.benefitCard, establishment.isFeatured && styles.benefitCardFeatured]}
-                  activeOpacity={0.85}
-                  onPress={() => openEstablishment(establishment, promotion)}>
-                  <View style={styles.benefitImageWrap}>
-                    {promotion?.imageUrl || establishment.imageUrl ? (
-                      <Image
-                        source={{ uri: promotion?.imageUrl || establishment.imageUrl }}
-                        style={styles.fill}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View style={[styles.fill, styles.benefitPlaceholder]}>
-                        <MaterialCommunityIcons name="store" size={28} color={colors.primary} />
-                      </View>
-                    )}
-                    {promotion?.discount ? (
-                      <View style={styles.discountTag}>
-                        <Text style={styles.discountText}>-{promotion.discount}%</Text>
-                      </View>
-                    ) : null}
-                    {establishment.isFeatured ? (
-                      <View style={styles.featuredTag}>
-                        <Text style={styles.featuredText}>★ Destacado</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <View style={styles.benefitBody}>
-                    <Text style={styles.benefitName} numberOfLines={1}>{establishment.name}</Text>
-                    <Text style={styles.benefitPromo} numberOfLines={2}>
-                      {promotion?.title || establishment.description || establishment.address || 'Ver establecimiento'}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
+                  establishment={establishment}
+                  promotion={promotion}
+                  index={i}
+                  background={valley.papel}
+                  onPress={() => openEstablishment(establishment, promotion)}
+                />
               ))}
             </ScrollView>
           ) : (
             benefitsError ? <LoadError what="los beneficios" onRetry={retryHome} /> :
-            <View style={styles.emptyState}>
-              <MaterialCommunityIcons name="store-off" size={40} color="#ccc" />
-              <Text style={styles.emptyStateText}>Aún no hay beneficios disponibles</Text>
-            </View>
+            <Text style={styles.emptyStateText}>
+              {establishmentsLoading ? 'Cargando beneficios…' : 'Aún no hay beneficios disponibles'}
+            </Text>
           )}
         </View>
-      </ScrollView>
+        </View>
+      </Animated.ScrollView>
 
       {selectedEstablishment && (
         <EstablishmentModal
@@ -326,81 +271,36 @@ export const HomeScreen: React.FC = () => {
           establishment={selectedEstablishment}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f6f8f7', paddingTop: 20 },
+  container: { flex: 1, backgroundColor: valley.papel },
+  skyBehind: { position: 'absolute', top: 0, left: 0, right: 0, height: 420 },
+  // One point of overlap hides the seam under the valley.
+  sheet: { marginTop: -1, backgroundColor: valley.papel },
   fill: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
-  bgBlobContainer: { position: 'absolute', top: 0, left: 0, right: 0, height: 420, overflow: 'hidden', zIndex: 0 },
-  bgBlobPrimary: {
-    position: 'absolute', top: -100, left: -100, width: 300, height: 300, borderRadius: 150,
-    backgroundColor: `${colors.primary}12`,
-  },
-  bgBlobAccent: {
-    position: 'absolute', top: -40, right: -100, width: 260, height: 260, borderRadius: 130,
-    backgroundColor: `${colors.accent}26`,
-  },
-
-  topNavBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 20, paddingVertical: 12,
-  },
-  profileButton: { width: 44, height: 44 },
-  profileAvatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.white },
-  profileAvatarPlaceholder: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  greeting: { flex: 1 },
-  greetingTitle: { fontSize: 22, fontWeight: '800', color: colors.primaryDark },
-  greetingSubtitle: { fontSize: 13, color: '#6B6F6C', marginTop: 1 },
-  greetingHeadline: { color: colors.primary, fontWeight: '600' },
-  scrollView: { flex: 1 },
-
 
   block: { marginBottom: 28 },
   sectionHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 20, marginBottom: 12,
+    paddingHorizontal: 22, marginBottom: 12,
   },
-  sectionTitle: { fontSize: 19, fontWeight: '800', color: colors.primaryDark },
+  sectionTitle: { fontSize: 26, fontWeight: '800', color: valley.tinta, letterSpacing: -0.3 },
   sectionAction: { flexDirection: 'row', alignItems: 'center' },
   sectionActionText: { fontSize: 14, fontWeight: '600', color: colors.primary },
-  hScroll: { paddingHorizontal: 20, gap: 12 },
+  hScroll: { paddingHorizontal: 22, gap: 12 },
 
   bannerCard: {
-    width: BANNER_WIDTH, height: 270, borderRadius: 20, overflow: 'hidden', backgroundColor: '#e8ece9',
+    width: BANNER_WIDTH, height: 270, borderRadius: 6, borderTopRightRadius: 48, overflow: 'hidden', backgroundColor: '#e8ece9',
   },
   bannerPlaceholder: { backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center' },
   sponsorTag: {
     position: 'absolute', top: 10, left: 10, right: 10, alignSelf: 'flex-start',
-    backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3,
+    backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3,
   },
-  sponsorTagText: { color: colors.white, fontSize: 10, fontWeight: '600' },
+  sponsorTagText: { color: colors.white, fontSize: 11, fontWeight: '600' },
 
-  benefitCard: {
-    width: 168, backgroundColor: colors.white, borderRadius: 18, overflow: 'hidden',
-    borderWidth: 1, borderColor: '#EDF0EE',
-  },
-  benefitCardFeatured: { borderColor: colors.accent, borderWidth: 2 },
-  benefitImageWrap: { height: 104, backgroundColor: '#F1F4F2' },
-  benefitPlaceholder: { justifyContent: 'center', alignItems: 'center' },
-  discountTag: {
-    position: 'absolute', bottom: 8, left: 8, backgroundColor: colors.primary,
-    borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2,
-  },
-  discountText: { color: colors.white, fontSize: 12, fontWeight: '800' },
-  featuredTag: {
-    position: 'absolute', top: 8, left: 8, backgroundColor: colors.accent,
-    borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2,
-  },
-  featuredText: { color: colors.primaryDark, fontSize: 10, fontWeight: '800' },
-  benefitBody: { padding: 12, gap: 2 },
-  benefitName: { fontSize: 14, fontWeight: '700', color: colors.primaryDark },
-  benefitPromo: { fontSize: 12, color: '#6B6F6C', lineHeight: 16 },
-
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
-  emptyStateText: { marginTop: 12, fontSize: 14, color: colors.textMuted },
+  emptyStateText: { paddingHorizontal: 22, fontSize: 15, color: colors.textSecondary },
 });

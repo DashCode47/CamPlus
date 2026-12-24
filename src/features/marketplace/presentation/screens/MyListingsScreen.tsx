@@ -4,7 +4,7 @@ import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navig
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { PostStackParamList } from '../../../../navigation/types';
 import { LoadError } from '../../../../components/LoadError';
@@ -17,6 +17,7 @@ import { Event } from '../../../events/domain/entities/event.entity';
 import { useEventStore } from '../../../events/presentation/store/event.store';
 import { Product } from '../../domain/entities/product.entity';
 import { ProductChanges } from '../../domain/repositories/product.repository';
+import { categoryLook } from '../../utils/category-look';
 import { ListingStatus, RENEW_WINDOW_DAYS, daysLeft, listingStatus, renewedUntil } from '../../utils/listing-status';
 import { useMarketplaceStore } from '../store/marketplace.store';
 
@@ -147,8 +148,8 @@ export const MyListingsScreen: React.FC = () => {
           onPress={() => navigation.navigate('PostDetails', { productData: product })}
           accessibilityRole="button"
           activeOpacity={0.7}>
-          <Thumb uri={product.imageUrls[0]} icon="tag-outline" />
-          <View style={styles.flex}>
+          <Thumb uri={product.imageUrls[0] ?? product.imageUrl} {...categoryLook(product.category)} />
+          <View style={styles.text}>
             <Text style={styles.title} numberOfLines={2}>{product.title}</Text>
             <Text style={styles.meta}>{formatListingPrice(product.price, product.category === 'HOUSING')}</Text>
             <Text style={[styles.status, { color: STATUS_COLOR[status] }]}>{statusText(product, status)}</Text>
@@ -191,7 +192,7 @@ export const MyListingsScreen: React.FC = () => {
         accessibilityRole="button"
         activeOpacity={0.7}>
         <Thumb uri={event.imageUrl} icon="calendar-star" />
-        <View style={styles.flex}>
+        <View style={styles.text}>
           <Text style={styles.title} numberOfLines={2}>{event.title}</Text>
           <Text style={styles.meta}>{eventWhen(event.startTime)}</Text>
           <Text style={[styles.status, { color: event.isAccepted ? colors.primary : '#B45309' }]}>
@@ -256,26 +257,29 @@ export const MyListingsScreen: React.FC = () => {
   );
 };
 
-const Thumb: React.FC<{ uri?: string | null; icon: string }> = ({ uri, icon }) =>
+const Thumb: React.FC<{ uri?: string | null; icon: string; color?: string; ink?: string }> = ({
+  uri, icon, color = valley.maiz, ink = valley.noche,
+}) =>
   uri ? (
     <Image source={{ uri }} style={styles.thumb} />
   ) : (
-    <View style={[styles.thumb, styles.thumbEmpty]}>
-      <MaterialCommunityIcons name={icon} size={26} color={colors.primary} />
+    <View style={[styles.thumb, styles.thumbEmpty, { backgroundColor: color }]}>
+      <MaterialCommunityIcons name={icon} size={44} color={ink} />
     </View>
   );
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F6F8F7' },
+  container: { flex: 1, backgroundColor: valley.papel },
   flex: { flex: 1 },
+  text: { flex: 1, paddingVertical: 12, justifyContent: 'center' },
   segments: { marginHorizontal: 20, marginBottom: 12 },
   list: { paddingHorizontal: 20, paddingTop: 4, gap: 12 },
   loader: { marginTop: 48 },
-  card: { backgroundColor: colors.white, borderRadius: 18, borderWidth: 1, borderColor: '#E8EEEB' },
-  summary: { flexDirection: 'row', gap: 12, padding: 12 },
-  thumb: { width: 72, height: 72, borderRadius: 12, backgroundColor: '#EEF2EF' },
+  card: { backgroundColor: colors.white, borderRadius: 4, borderTopRightRadius: 34, overflow: 'hidden' },
+  summary: { flexDirection: 'row', gap: 14, paddingRight: 18 },
+  thumb: { width: 100, minHeight: 100, alignSelf: 'stretch', backgroundColor: valley.maiz },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
+  title: { fontSize: 19, lineHeight: 21, fontWeight: '800', color: valley.tinta },
   meta: { fontSize: 14, color: colors.textSecondary, marginTop: 2 },
   status: { fontSize: 13, fontWeight: '600', marginTop: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: '#EEF1EF', paddingHorizontal: 4 },

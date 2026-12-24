@@ -1,28 +1,28 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   StatusBar,
   ActivityIndicator,
   RefreshControl,
-  FlatList,
   Alert,
 } from 'react-native';
 
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { LoadError } from '../../../../components/LoadError';
-import { globalStyles, FONT_FAMILY } from '../../../../config/globalStyles';
+import { globalStyles } from '../../../../config/globalStyles';
 import { useEventStore } from '../store/event.store';
 import { EventCategory, Event } from '../../domain/entities/event.entity';
 import { CommunityTab, EventStackParamList } from '../../../../navigation/types';
+import { PosterArt } from '../posters/EventPoster';
+import { PosterStack } from '../posters/PosterStack';
+import { thud } from '../../../../core/utils/haptics';
 import { PlansTab } from '../components/PlansTab';
 import { PlanDetailSheet } from '../components/PlanDetailSheet';
 import { usePlanStore } from '../store/plan.store';
@@ -37,8 +37,6 @@ import { EmptyState } from '../../../../components/ui/EmptyState';
 
 type EventsScreenNavigationProp = NativeStackNavigationProp<EventStackParamList, 'EventsList'>;
 
-const FEATURED_CARD_WIDTH = 260;
-
 interface CalendarDay {
   date: Date;
   dayNumber: number;
@@ -50,7 +48,7 @@ interface CalendarDay {
 
 // Helper function - defined outside component to avoid hoisting issues
 const getDayName = (date: Date, isToday: boolean): string => {
-  if (isToday) return 'HOY';
+  if (isToday) {return 'Hoy';}
   const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   return days[date.getDay()];
 };
@@ -91,7 +89,6 @@ export const EventsScreen = () => {
   );
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [planSheetVisible, setPlanSheetVisible] = useState(false);
-  const featuredScrollRef = useRef<FlatList>(null);
 
   // A shared plan link opens its detail sheet. The param is cleared so the
   // same link can be opened again later.
@@ -168,7 +165,7 @@ export const EventsScreen = () => {
       days.push({
         date: today,
         dayNumber: today.getDate(),
-        dayName: 'HOY',
+        dayName: 'Hoy',
         isToday: true,
         hasEvents: false,
         eventCount: 0,
@@ -209,29 +206,9 @@ export const EventsScreen = () => {
     const start = formatTime(startDate);
     if (endDate) {
       const end = formatTime(endDate);
-      return `${start} - ${end} hrs`;
+      return `${start} a ${end}`;
     }
-    return `${start} hrs`;
-  };
-
-  const formatShortDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('es-ES', {
-      day: 'numeric',
-      month: 'short',
-    });
-  };
-
-  const getCategoryLabel = (category: EventCategory): string => {
-    const labels: Record<EventCategory, string> = {
-      [EventCategory.ALL]: 'Todos',
-      [EventCategory.ACADEMIC]: 'Académico',
-      [EventCategory.SPORTS]: 'Deportes',
-      [EventCategory.SOCIAL]: 'Social',
-      [EventCategory.PRIVATE]: 'Privado',
-      [EventCategory.OTHER]: 'Otro',
-    };
-    return labels[category] || 'Evento';
+    return start;
   };
 
   const getCategoryType = (category: EventCategory): string => {
@@ -291,64 +268,13 @@ export const EventsScreen = () => {
     }
   };
 
-  const renderFeaturedCard = ({ item, index }: { item: Event; index: number }) => {
-    const isEven = index % 2 === 0;
-    return (
-      <TouchableOpacity
-        style={styles.featuredCard}
-        onPress={() => handleEventPress(item.id)}
-        activeOpacity={0.9}>
-        <View style={[
-          styles.featuredCardInner,
-          isEven ? styles.featuredCardRoundedLeft : styles.featuredCardRoundedRight,
-        ]}>
-          {item.imageUrl ? (
-            <Image
-              source={{ uri: item.imageUrl }}
-              style={styles.featuredImage}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={[styles.featuredImagePlaceholder, { backgroundColor: colors.primary }]}>
-              <MaterialCommunityIcons name="calendar-star" size={64} color="rgba(255,255,255,0.3)" />
-            </View>
-          )}
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.8)']}
-            style={styles.featuredGradient}
-          />
-          {/* Badge */}
-          {!item.isAccepted ? (
-            <View style={[styles.featuredBadge, styles.pendingBadge]}>
-              <Text style={[styles.featuredBadgeText, styles.pendingBadgeText]}>EN REVISIÓN</Text>
-            </View>
-          ) : item.isFeatured && (
-            <View style={styles.featuredBadge}>
-              <Text style={styles.featuredBadgeText}>DESTACADO</Text>
-            </View>
-          )}
-          {/* Content */}
-          <View style={styles.featuredContent}>
-            <Text style={styles.featuredCategory}>
-              {getCategoryLabel(item.category).toUpperCase()}
-            </Text>
-            <Text style={styles.featuredTitle} numberOfLines={2}>
-              {item.title}
-            </Text>
-            <View style={styles.featuredDateRow}>
-              <MaterialCommunityIcons name="calendar-month" size={16} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.featuredDateText}>{formatShortDate(item.startTime)}</Text>
-            </View>
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const posterDetails = (event: Event) =>
+    [getCategoryType(event.category), formatTime(event.startTime), event.location].filter(Boolean).join(', ');
 
   // The strip lists only days with events, which can be weeks or months apart,
   // so each chip says its month (and the year when it isn't this one).
   const monthLabel = (date: Date): string => {
-    const month = date.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '').toUpperCase();
+    const month = date.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
     return date.getFullYear() === new Date().getFullYear() ? month : `${month} ${date.getFullYear()}`;
   };
 
@@ -358,34 +284,14 @@ export const EventsScreen = () => {
     return (
       <TouchableOpacity
         key={toDateKey(day.date)}
-        style={[
-          styles.calendarDay,
-          day.isToday && isSelected && styles.calendarDayToday,
-          isSelected && !day.isToday && styles.calendarDaySelected,
-        ]}
+        style={[styles.calendarDay, isSelected && styles.calendarDaySelected]}
         onPress={() => setSelectedDate(day.date)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
         activeOpacity={0.7}>
-        <Text style={[
-          styles.calendarDayName,
-          (isSelected || day.isToday) && isSelected && styles.calendarDayNameActive,
-        ]}>
-          {day.dayName}
-        </Text>
-        <Text style={[
-          styles.calendarDayNumber,
-          (isSelected || day.isToday) && isSelected && styles.calendarDayNumberActive,
-        ]}>
-          {day.dayNumber}
-        </Text>
-        <Text style={[
-          styles.calendarDayMonth,
-          isSelected && styles.calendarDayNameActive,
-        ]}>
-          {monthLabel(day.date)}
-        </Text>
-        {day.hasEvents && isSelected && (
-          <View style={styles.calendarDayDot} />
-        )}
+        <Text style={styles.calendarDayName}>{day.dayName}</Text>
+        <Text style={styles.calendarDayNumber}>{day.dayNumber}</Text>
+        <Text style={styles.calendarDayName}>{monthLabel(day.date)}</Text>
       </TouchableOpacity>
     );
   };
@@ -401,91 +307,43 @@ export const EventsScreen = () => {
         <View
           style={styles.eventCardContent}
           {...cardSummary(`${event.title}, ${formatTimeRange(event.startTime, event.endTime)}, ${event.location}`, () => handleEventPress(event.id))}>
-          {/* Image */}
-          <View style={styles.eventImageContainer}>
-            {event.imageUrl ? (
-              <Image
-                source={{ uri: event.imageUrl }}
-                style={styles.eventImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={[styles.eventImagePlaceholder, { backgroundColor: colors.primary }]}>
-                <MaterialCommunityIcons name="calendar" size={32} color="rgba(255,255,255,0.5)" />
-              </View>
-            )}
+          <View style={styles.eventArt}>
+            <PosterArt id={event.id} imageUrl={event.imageUrl} />
           </View>
-
-          {/* Details */}
           <View style={styles.eventDetails}>
-            <View style={styles.eventHeaderRow}>
-              <Text style={styles.eventTitle} numberOfLines={2}>
-                {event.title}
-              </Text>
-              <View style={styles.eventTypeBadge}>
-                <Text style={styles.eventTypeBadgeText}>
-                  {getCategoryType(event.category)}
-                </Text>
-              </View>
-            </View>
-
-            {!event.isAccepted && (
-              <View style={styles.pendingPill}>
-                <MaterialCommunityIcons name="clock-outline" size={13} color="#B45309" />
-                <Text style={styles.pendingPillText}>En revisión · solo tú lo ves</Text>
-              </View>
-            )}
-
-            <View style={styles.eventInfoContainer}>
-              <View style={styles.eventInfoRow}>
-                <MaterialCommunityIcons name="clock-outline" size={18} color={colors.accent} />
-                <Text style={styles.eventInfoText}>
-                  {formatTimeRange(event.startTime, event.endTime)}
-                </Text>
-              </View>
-              <View style={styles.eventInfoRow}>
-                <MaterialCommunityIcons name="map-marker-outline" size={18} color={colors.accent} />
-                <Text style={styles.eventInfoText} numberOfLines={1}>
-                  {event.location}
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.eventTitle} numberOfLines={3}>{event.title}</Text>
+            <Text style={styles.eventInfo}>{formatTimeRange(event.startTime, event.endTime)}</Text>
+            <Text style={styles.eventInfo} numberOfLines={1}>{event.location}</Text>
+            {!event.isAccepted && <Text style={styles.pending}>En revisión, solo tú lo ves</Text>}
           </View>
         </View>
-
-        {/* Action Button */}
         <TouchableOpacity
-          style={[
-            styles.attendButton,
-            event.isAttending && styles.attendButtonActive,
-          ]}
-          onPress={() => handleAttendEvent(event.id, event.isAttending)}
+          style={[styles.attendButton, event.isAttending && styles.attendButtonActive]}
+          onPress={() => {
+            thud();
+            handleAttendEvent(event.id, event.isAttending);
+          }}
           accessibilityRole="button"
           accessibilityState={{ selected: event.isAttending }}
           accessibilityLabel={`${event.isAttending ? 'Cancelar asistencia' : 'Asistir'}: ${event.title}`}
           activeOpacity={0.8}>
-          <Text style={[
-            styles.attendButtonText,
-            event.isAttending && styles.attendButtonTextActive,
-          ]}>
-            {event.isAttending ? 'Asistirás' : 'Asistir'}
-          </Text>
-          <MaterialCommunityIcons
-            name={event.isAttending ? 'check-circle' : 'check-circle-outline'}
-            size={18}
-            color={event.isAttending ? colors.primary : colors.primaryDark}
-          />
+          {event.isAttending ? <MaterialCommunityIcons name="check" size={18} color={valley.selva} /> : null}
+          <Text style={styles.attendButtonText}>{event.isAttending ? 'Asistirás' : 'Asistir'}</Text>
         </TouchableOpacity>
       </TouchableOpacity>
     );
   };
 
+  // Confesiones happens at night; the whole screen goes dark with it.
+  const night = activeTab === 'confesiones';
+
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F6F8F7" />
+    <View style={[styles.container, night && styles.night]}>
+      <StatusBar barStyle={night ? 'light-content' : 'dark-content'} backgroundColor={night ? valley.noche : valley.papel} />
 
       <ScreenHeader
         title="Comunidad"
+        dark={night}
         right={
           activeTab === 'confesiones' && isModerator ? (
             <HeaderButton
@@ -508,12 +366,13 @@ export const EventsScreen = () => {
 
       <SegmentedControl
         style={styles.segments}
+        dark={night}
         value={activeTab}
         onChange={setActiveTab}
         segments={[
-          { key: 'eventos', label: 'Eventos', icon: 'calendar-star' },
-          { key: 'planes', label: 'Planes', icon: 'account-group-outline' },
-          { key: 'confesiones', label: 'Confesiones', icon: 'incognito' },
+          { key: 'eventos', label: 'Eventos' },
+          { key: 'planes', label: 'Planes' },
+          { key: 'confesiones', label: 'Confesiones' },
         ]}
       />
 
@@ -522,6 +381,8 @@ export const EventsScreen = () => {
         <ConfessionsFeed composeRequest={composeRequest} />
       ) : (
       <ScrollView
+        // Each view starts at its top.
+        key={activeTab}
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
@@ -533,29 +394,7 @@ export const EventsScreen = () => {
         {/* Content for Eventos Tab */}
         {activeTab === 'eventos' && (
           <>
-            {/* Featured Section */}
-            {featuredEvents.length > 0 && (
-              <View style={styles.featuredSection}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Próximamente</Text>
-                  {/* <TouchableOpacity>
-                <Text style={styles.seeAllText}>Ver todo</Text>
-              </TouchableOpacity> */}
-                </View>
-
-                <FlatList
-                  ref={featuredScrollRef}
-                  data={featuredEvents}
-                  renderItem={renderFeaturedCard}
-                  keyExtractor={(item) => item.id}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.featuredList}
-                  snapToInterval={FEATURED_CARD_WIDTH + 16}
-                  decelerationRate="fast"
-                />
-              </View>
-            )}
+            <PosterStack events={featuredEvents} details={posterDetails} onOpen={handleEventPress} />
 
             {/* Weekly Calendar Strip */}
             {calendarDays.length > 0 && (
@@ -574,7 +413,7 @@ export const EventsScreen = () => {
             <View style={styles.eventsSection}>
               {loading ? (
                 <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="large" color={colors.primary} />
+                  <ActivityIndicator size="large" color={valley.selva} />
                   <Text style={styles.loadingText}>Cargando eventos...</Text>
                 </View>
               ) : eventsError && events.length === 0 ? (
@@ -625,375 +464,58 @@ export const EventsScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F6F8F7',
-  },
+  container: { flex: 1, backgroundColor: valley.papel },
+  night: { backgroundColor: valley.noche },
+  scrollView: { flex: 1 },
+  scrollContent: { paddingBottom: 24 },
+  segments: { marginHorizontal: 20, marginTop: 4, marginBottom: 16 },
 
-  // Header
-
-  // Scroll
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 24,
-  },
-
-  // Featured Section
-  featuredSection: {
-    paddingTop: 8,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-    letterSpacing: -0.5,
-  },
-  seeAllText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primary,
-  },
-  featuredList: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    gap: 16,
-  },
-  featuredCard: {
-    width: FEATURED_CARD_WIDTH,
-    marginRight: 16,
-  },
-  featuredCardInner: {
-    shadowOffset: { width: 0, height: 8 },
-    width: '100%',
-    aspectRatio: 4 / 5,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 8,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  featuredCardRoundedLeft: {
-    borderTopLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    borderTopRightRadius: 12,
-    borderBottomLeftRadius: 12,
-  },
-  featuredCardRoundedRight: {
-    borderTopRightRadius: 32,
-    borderBottomLeftRadius: 32,
-    borderTopLeftRadius: 12,
-    borderBottomRightRadius: 12,
-  },
-  featuredImage: {
-    ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '100%',
-  },
-  featuredImagePlaceholder: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  featuredGradient: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  featuredBadge: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    backgroundColor: colors.accent,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 16,
-  },
-  pendingBadge: {
-    backgroundColor: '#FEF3C7',
-  },
-  pendingBadgeText: {
-    color: '#B45309',
-  },
-  pendingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 4,
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    marginTop: 6,
-  },
-  pendingPillText: {
-    fontSize: 12,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: '#B45309',
-  },
-  featuredBadgeText: {
-    fontSize: 10,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primary,
-    letterSpacing: 1,
-  },
-  featuredContent: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 16,
-  },
-  featuredCategory: {
-    fontSize: 12,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.accent,
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  featuredTitle: {
-    fontSize: 24,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.white,
-    lineHeight: 28,
-    marginBottom: 8,
-  },
-  featuredDateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  featuredDateText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.MEDIUM,
-    color: 'rgba(255,255,255,0.9)',
-  },
-
-  // Calendar Section
-  calendarSection: {
-    paddingTop: 16,
-  },
+  calendarSection: { paddingTop: 28 },
   calendarTitle: {
-    fontSize: 20,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
+    fontSize: 26,
+    fontWeight: '800',
+    color: valley.tinta,
     paddingHorizontal: 20,
-    marginBottom: 16,
+    marginBottom: 12,
     letterSpacing: -0.3,
   },
-  calendarContainer: {
-    paddingHorizontal: 20,
-    gap: 12,
-    paddingBottom: 8,
-  },
+  calendarContainer: { paddingHorizontal: 20, gap: 8 },
   calendarDay: {
-    minWidth: 64,
-    minHeight: 84,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    minWidth: 72,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     backgroundColor: colors.white,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginRight: 12,
+    borderRadius: 6,
   },
-  calendarDaySelected: {
-    shadowOffset: { width: 0, height: 4 },
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  calendarDayToday: {
-    shadowOffset: { width: 0, height: 8 },
-    minWidth: 68,
-    minHeight: 96,
-    backgroundColor: colors.primary,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-    borderColor: colors.primary,
-    transform: [{ translateY: -4 }],
-    shadowColor: colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  calendarDayName: {
-    fontSize: 10,
-    fontFamily: FONT_FAMILY.SEMI_BOLD,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  },
-  calendarDayNameActive: {
-    color: 'rgba(255,255,255,0.8)',
-  },
-  calendarDayNumber: {
-    fontSize: 20,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-  },
-  calendarDayMonth: {
-    fontSize: 10,
-    fontFamily: FONT_FAMILY.SEMI_BOLD,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  calendarDayNumberActive: {
-    color: colors.white,
-    fontSize: 28,
-  },
-  calendarDayDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.accent,
-    marginTop: 4,
-  },
+  calendarDaySelected: { backgroundColor: valley.maiz, borderTopRightRadius: 30 },
+  calendarDayName: { fontSize: 13, fontWeight: '600', color: '#33413A' },
+  calendarDayNumber: { fontSize: 32, lineHeight: 34, fontWeight: '800', color: valley.tinta, letterSpacing: -1 },
 
-  // Events Section
-  eventsSection: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-  },
-  eventsList: {
-    gap: 20,
-  },
-
-  // Event Card
-  eventCard: {
-    shadowOffset: { width: 0, height: 2 },
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-    gap: 12,
-  },
-  eventCardContent: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  eventImageContainer: {
-    width: 96,
-    height: 112,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  eventImage: {
-    width: '100%',
-    height: '100%',
-  },
-  eventImagePlaceholder: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  eventDetails: {
-    flex: 1,
-    paddingVertical: 4,
-  },
-  eventHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  eventTitle: {
-    fontSize: 18,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-    flex: 1,
-    lineHeight: 22,
-    marginRight: 8,
-  },
-  eventTypeBadge: {
-    backgroundColor: `${colors.primary}1A`,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  eventTypeBadgeText: {
-    fontSize: 10,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primary,
-  },
-  eventInfoContainer: {
-    marginTop: 'auto',
-    gap: 6,
-  },
-  eventInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  eventInfoText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#6B7280',
-    flex: 1,
-  },
-
-  // Attend Button
+  eventsSection: { paddingHorizontal: 20, paddingTop: 16 },
+  eventsList: { gap: 12 },
+  eventCard: { backgroundColor: colors.white, borderRadius: 6, borderTopRightRadius: 34, overflow: 'hidden' },
+  eventCardContent: { flexDirection: 'row', minHeight: 124 },
+  eventArt: { width: 116, alignSelf: 'stretch' },
+  eventDetails: { flex: 1, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 60, gap: 2 },
+  eventTitle: { fontSize: 20, lineHeight: 21, fontWeight: '800', color: valley.tinta, marginBottom: 4, marginRight: 10 },
+  eventInfo: { fontSize: 14, color: '#4C5A53' },
+  pending: { fontSize: 13, fontWeight: '700', color: '#A3320F', marginTop: 4 },
   attendButton: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accent,
-    borderRadius: 12,
-    paddingVertical: 12,
-    gap: 8,
+    gap: 6,
+    paddingHorizontal: 18,
+    backgroundColor: valley.maiz,
+    borderRadius: 6,
+    borderTopRightRadius: 20,
   },
-  attendButtonActive: {
-    backgroundColor: `${colors.primary}1A`,
-  },
-  attendButtonText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-  },
-  attendButtonTextActive: {
-    color: colors.primary,
-  },
+  attendButtonActive: { backgroundColor: '#DCEBE3' },
+  attendButtonText: { fontSize: 15, fontWeight: '700', color: valley.tinta },
 
-  // Loading & Empty states
-  loadingContainer: {
-    paddingVertical: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  loadingText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.MEDIUM,
-    color: colors.textMuted,
-  },
-
-  // FAB
-
-  // Tabs
-  segments: {
-    marginHorizontal: 20,
-    marginTop: 4,
-    marginBottom: 16,
-  },
+  loadingContainer: { paddingVertical: 60, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  loadingText: { fontSize: 14, color: '#4C5A53' },
 });

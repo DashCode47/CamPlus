@@ -8,6 +8,7 @@ import {
   ScrollView,
   BackHandler,
   TouchableOpacity,
+  useWindowDimensions,
 } from 'react-native';
 // import LinearGradient from 'react-native-linear-gradient';
 import { Appbar, Chip } from 'react-native-paper';
@@ -17,12 +18,15 @@ import { PostStackParamList } from '../../../../navigation/types';
 import { PostType } from '../../domain/entities/post.entity';
 import { PostCard } from '../components/PostCard';
 import { MarketplaceCard } from '../../../marketplace/presentation/components/MarketplaceCard';
-import { ProductCategory } from '../../../marketplace/domain/entities/product.entity';
+import { HouseCard } from '../../../marketplace/presentation/components/HouseCard';
+import { AWNING_HEIGHT, Awning } from '../../../marketplace/presentation/components/Awning';
+import { CATEGORY_LOOKS, toShelves } from '../../../marketplace/utils/category-look';
+import { Product, ProductCategory } from '../../../marketplace/domain/entities/product.entity';
 import { usePostStore, useMarketplaceStore, useAuthStore } from '../../../../store';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { globalStyles } from '../../../../config/globalStyles';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { LoadError } from '../../../../components/LoadError';
 import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
 import { SegmentedControl } from '../../../../components/SegmentedControl';
@@ -53,15 +57,17 @@ const ALL_CATEGORIES = 'Todo';
 // Chips of the products section. Housing has its own section.
 const PRODUCT_CATEGORIES: { label: string; value?: ProductCategory }[] = [
   { label: ALL_CATEGORIES },
-  { label: 'Libros', value: 'BOOKS' },
-  { label: 'Tecnología', value: 'TECHNOLOGY' },
-  { label: 'Uniformes', value: 'UNIFORMS' },
-  { label: 'Hogar', value: 'HOME' },
-  { label: 'Servicios', value: 'SERVICES' },
-  { label: 'Otros', value: 'OTHER' },
+  ...(['BOOKS', 'TECHNOLOGY', 'UNIFORMS', 'HOME', 'SERVICES', 'OTHER'] as const).map(value => ({
+    label: CATEGORY_LOOKS[value].label,
+    value,
+  })),
 ];
 
+const PAGE = 20;
+const GAP = 12;
+
 export const PostScreen = () => {
+  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [selectedType, setSelectedType] = useState<PostType>('MARKETPLACE');
   const [searchQuery, setSearchQuery] = useState('');
@@ -76,6 +82,11 @@ export const PostScreen = () => {
   const favoriteProducts = useMarketplaceStore(s => s.favoriteProducts);
   const isLoadingFavorites = useMarketplaceStore(s => s.isLoadingFavorites);
   const { fetchFavoriteIds, fetchFavoriteProducts } = useMarketplaceStore.getState();
+
+  const selectedValue = PRODUCT_CATEGORIES.find(c => c.label === selectedCategory)?.value;
+  const stall = showingSaved ? valley.noche : selectedValue ? CATEGORY_LOOKS[selectedValue].color : valley.achiote;
+  // Rentals are a street of houses, not a stall.
+  const isStreet = section === 'housing' && !showingSaved;
 
   const loading = postsLoading || (showingSaved ? isLoadingFavorites : productsLoading);
 
@@ -194,19 +205,32 @@ export const PostScreen = () => {
       );
     }
 
+    const openProduct = (product: Product) => navigation.navigate('PostDetails', { productData: product });
+    const full = width - PAGE * 2;
+    const half = (full - GAP) / 2;
+
     return (
       <FlatList
-        data={visibleProducts}
-        numColumns={2}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <MarketplaceCard
-            product={item}
-            onPress={() => navigation.navigate('PostDetails', { productData: item })}
-          />
+        data={isStreet ? visibleProducts.map(p => [p]) : toShelves(visibleProducts)}
+        keyExtractor={shelf => shelf[0].id}
+        renderItem={({ item: shelf }) => (
+          <View style={styles.shelf}>
+            {shelf.map(product =>
+              isStreet ? (
+                <HouseCard key={product.id} product={product} width={full} onPress={() => openProduct(product)} />
+              ) : (
+                <MarketplaceCard
+                  key={product.id}
+                  product={product}
+                  width={product.isFeatured ? full : half}
+                  onPress={() => openProduct(product)}
+                />
+              ),
+            )}
+          </View>
         )}
-        contentContainerStyle={styles.gridContainer}
-        columnWrapperStyle={styles.gridRow}
+        contentContainerStyle={[styles.goods, !isStreet && styles.underAwning, isStreet && styles.street]}
+        showsVerticalScrollIndicator={false}
         style={styles.flatListStyle}
         refreshControl={
           <RefreshControl
@@ -214,9 +238,9 @@ export const PostScreen = () => {
             onRefresh={handleRefresh}
             colors={[colors.primary]}
             tintColor={colors.primary}
+            progressViewOffset={isStreet ? 0 : AWNING_HEIGHT}
           />
         }
-        ListFooterComponent={<View style={{ height: 100 }} />}
       />
     );
   };
@@ -346,17 +370,21 @@ export const PostScreen = () => {
                 label={cat.label}
                 selected={selectedCategory === cat.label}
                 onPress={() => setSelectedCategory(cat.label)}
+                color={cat.value ? CATEGORY_LOOKS[cat.value].color : valley.achiote}
+                ink={cat.value ? CATEGORY_LOOKS[cat.value].ink : valley.noche}
               />
             ))}
           </ScrollView>
         )}
 
         {!showingSaved && section === 'housing' && (
-          <Text style={styles.sectionNote}>Cuartos y departamentos · precios por mes</Text>
+          <Text style={styles.sectionNote}>Cuartos y departamentos, con precio por mes</Text>
         )}
 
-        {/* Grid Content */}
-        {renderMarketplaceGrid()}
+        <View style={[styles.flatListStyle, !isStreet && visibleProducts.length === 0 && styles.emptyStall]}>
+          {renderMarketplaceGrid()}
+          {isStreet ? null : <Awning color={stall} />}
+        </View>
         </>
         )}
 
@@ -398,51 +426,43 @@ export const PostScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F5F5',
-  },
+  container: { flex: 1, backgroundColor: valley.papel },
   header: {
     backgroundColor: colors.white,
     borderBottomWidth: 1,
     borderBottomColor: '#E5E5E5',
     elevation: 2,
   },
-  marketplaceHeader: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'center',
-  },
+  marketplaceHeader: { paddingHorizontal: 20, paddingBottom: 10 },
+  searchContainer: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   searchInputContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.white,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    height: 48,
+    borderRadius: 6,
+    paddingHorizontal: 14,
+    height: 46,
   },
   mineButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 48,
+    height: 46,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 6,
+    borderTopRightRadius: 22,
     backgroundColor: colors.white,
   },
-  mineText: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  mineText: { fontSize: 14, fontWeight: '700', color: valley.selva },
   searchIcon: {
     marginRight: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#131413',
+    alignSelf: 'stretch',
+    color: valley.tinta,
     paddingVertical: 0,
   },
   segments: {
@@ -485,14 +505,11 @@ const styles = StyleSheet.create({
   flatListStyle: {
     flex: 1,
   },
-  gridContainer: {
-    paddingBottom: 100,
-  },
-  gridRow: {
-    justifyContent: 'space-between',
-    marginBottom: 16,
-    paddingHorizontal: 16,
-  },
+  emptyStall: { paddingTop: AWNING_HEIGHT },
+  shelf: { flexDirection: 'row', gap: GAP },
+  underAwning: { paddingTop: AWNING_HEIGHT + 16 },
+  street: { gap: 26 },
+  goods: { paddingHorizontal: PAGE, paddingTop: 4, paddingBottom: 32, gap: GAP },
   loader: {
     marginTop: 20,
   },

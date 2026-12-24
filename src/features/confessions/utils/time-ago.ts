@@ -12,12 +12,3 @@ export const timeAgo = (iso: string, now: Date = new Date()): string => {
   const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   return `${d.getDate()} ${months[d.getMonth()]}`;
 };
-
-const PALETTE = ['#105A39', '#2F6FDE', '#8E44AD', '#E67E22', '#16A085', '#C0392B', '#D4A017', '#0E7C86'];
-
-/** Stable color per confession, so cards look varied but don't flicker. */
-export const colorFor = (id: string): string => {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {hash = (hash * 31 + id.charCodeAt(i)) | 0;}
-  return PALETTE[Math.abs(hash) % PALETTE.length];
-};

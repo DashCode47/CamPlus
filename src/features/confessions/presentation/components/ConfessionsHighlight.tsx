@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo } from 'react';
 import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { colors } from '../../../../config/colors';
+import { colors, valley } from '../../../../config/colors';
 import { useConfessionStore } from '../store/confession.store';
-import { colorFor, timeAgo } from '../../utils/time-ago';
+import { timeAgo } from '../../utils/time-ago';
+import { lampFor, silhouetteFor } from '../../utils/window-light';
 import { pickHighlights } from '../../utils/highlights';
 import { Text } from '../../../../components/ui/Text';
+import { NightFacade, Silhouette } from './NightFacade';
 
-const NIGHT = '#1E1A2B';
-const CARD_WIDTH = 240;
+const WINDOW_WIDTH = 216;
+const GAP = 14;
 
 interface Props {
   /** Opens the confessions feed. */
@@ -17,7 +19,7 @@ interface Props {
   onCompose: () => void;
 }
 
-/** Home section that puts confessions in front of everyone, in its own dark style. */
+/** Home section where each confession is a lit window of a building at night. */
 export const ConfessionsHighlight: React.FC<Props> = ({ onOpen, onCompose }) => {
   const confessions = useConfessionStore(s => s.confessions);
   const fetchFeed = useConfessionStore(s => s.fetchFeed);
@@ -32,17 +34,11 @@ export const ConfessionsHighlight: React.FC<Props> = ({ onOpen, onCompose }) => 
 
   return (
     <View style={styles.panel}>
+      <NightFacade lit={confessions.length} />
       <View style={styles.header}>
-        <View style={styles.badge}>
-          <MaterialCommunityIcons name="incognito" size={20} color={colors.accent} />
-        </View>
-        <View style={styles.flex}>
-          <Text style={styles.title}>Confesiones</Text>
-          <Text style={styles.subtitle}>Lo que la U dice en anónimo</Text>
-        </View>
-        <TouchableOpacity onPress={onOpen} hitSlop={8} style={styles.seeAll} accessibilityRole="button">
-          <Text style={styles.seeAllText}>Ver todas</Text>
-          <MaterialCommunityIcons name="chevron-right" size={18} color={colors.accent} />
+        <Text style={styles.title} accessibilityRole="header">Confesiones</Text>
+        <TouchableOpacity onPress={onOpen} hitSlop={10} accessibilityRole="button">
+          <Text style={styles.seeAll}>Ver todas</Text>
         </TouchableOpacity>
       </View>
 
@@ -50,46 +46,42 @@ export const ConfessionsHighlight: React.FC<Props> = ({ onOpen, onCompose }) => 
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
-        snapToInterval={CARD_WIDTH + 10}
+        snapToInterval={WINDOW_WIDTH + GAP}
         decelerationRate="fast">
-        {items.map(c => {
-          const tint = colorFor(c.id);
-          return (
-            <TouchableOpacity key={c.id} style={styles.card} activeOpacity={0.85} onPress={onOpen}>
-              <View style={styles.cardHeader}>
-                <View style={[styles.avatar, { backgroundColor: `${tint}40` }]}>
-                  <MaterialCommunityIcons name="incognito" size={14} color={colors.white} />
+        {items.map(c => (
+          <TouchableOpacity
+            key={c.id}
+            style={[styles.window, { backgroundColor: lampFor(c.id), shadowRadius: Math.min(26, 10 + c.likeCount * 2) }]}
+            activeOpacity={0.85}
+            onPress={onOpen}>
+            <Text style={styles.confession} numberOfLines={5}>{c.content}</Text>
+            <View style={styles.sill}>
+              <View style={styles.flex}>
+                <Text style={styles.meta}>{timeAgo(c.createdAt)}</Text>
+                <View style={styles.likes} accessible accessibilityLabel={`${c.likeCount} me gusta`}>
+                  <MaterialCommunityIcons name={c.likedByMe ? 'heart' : 'heart-outline'} size={17} color={valley.noche} />
+                  <Text style={styles.meta}>{c.likeCount}</Text>
                 </View>
-                <Text style={styles.cardMeta}>Anónimo · {timeAgo(c.createdAt)}</Text>
               </View>
-              <Text style={styles.cardText} numberOfLines={4}>
-                {c.content}
-              </Text>
-              <View style={styles.cardFooter}>
-                <MaterialCommunityIcons
-                  name={c.likedByMe ? 'heart' : 'heart-outline'}
-                  size={16}
-                  color={c.likedByMe ? colors.error : 'rgba(255,255,255,0.6)'}
-                />
-                <Text style={styles.likes}>{c.likeCount}</Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+              <Silhouette kind={silhouetteFor(c.id)} />
+            </View>
+          </TouchableOpacity>
+        ))}
 
-        {/* Always last (or alone when there are none yet): invite to post */}
+        {/* Always last (or alone when there are none yet): the window still dark is yours. */}
         <TouchableOpacity
-          style={[styles.card, styles.ctaCard, items.length === 0 && styles.ctaAlone]}
+          style={[styles.window, styles.dark, items.length === 0 && styles.alone]}
           activeOpacity={0.85}
           onPress={failed ? () => fetchFeed() : onCompose}
           accessibilityRole="button">
-          <MaterialCommunityIcons name={failed ? 'wifi-off' : 'message-draw'} size={28} color={colors.accent} />
-          <Text style={styles.ctaTitle}>
-            {failed ? 'No pudimos cargarlas' : items.length === 0 ? 'Sé el primero en confesar' : '¿Algo que confesar?'}
+          <Text style={[styles.confession, styles.light]}>
+            {failed ? 'No pudimos cargarlas' : items.length === 0 ? 'Enciende la primera ventana' : 'Esta ventana es tuya'}
           </Text>
-          <Text style={styles.ctaText}>{failed ? 'Revisa tu conexión.' : 'Nadie sabe quién eres.'}</Text>
-          <View style={styles.ctaButton}>
-            <Text style={styles.ctaButtonText}>{failed ? 'Reintentar' : 'Confesar'}</Text>
+          <View>
+            <Text style={styles.darkText}>{failed ? 'Revisa tu conexión.' : 'Nadie sabe quién eres.'}</Text>
+            <View style={styles.button}>
+              <Text style={styles.buttonText}>{failed ? 'Reintentar' : 'Confesar'}</Text>
+            </View>
           </View>
         </TouchableOpacity>
       </ScrollView>
@@ -99,61 +91,33 @@ export const ConfessionsHighlight: React.FC<Props> = ({ onOpen, onCompose }) => 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  panel: {
-    marginHorizontal: 20,
-    marginBottom: 28,
-    paddingVertical: 16,
-    borderRadius: 24,
-    backgroundColor: NIGHT,
-    overflow: 'hidden',
+  panel: { marginBottom: 32, paddingBottom: 26, backgroundColor: valley.noche },
+  header: {
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
+    paddingHorizontal: 22, marginTop: 18, marginBottom: 14,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, marginBottom: 14 },
-  badge: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(247,182,52,0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
+  title: { fontSize: 30, fontWeight: '800', color: colors.white, letterSpacing: -0.4 },
+  seeAll: { fontSize: 15, fontWeight: '700', color: valley.maiz },
+  row: { paddingHorizontal: 22, gap: GAP },
+  window: {
+    width: WINDOW_WIDTH,
+    minHeight: 226,
+    padding: 18,
+    paddingBottom: 0,
+    justifyContent: 'space-between',
+    borderRadius: 4,
+    shadowColor: valley.maiz,
+    shadowOpacity: 0.55,
+    shadowOffset: { width: 0, height: 0 },
   },
-  title: { fontSize: 18, fontWeight: '800', color: colors.white },
-  subtitle: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginTop: 1 },
-  seeAll: { flexDirection: 'row', alignItems: 'center' },
-  seeAllText: { fontSize: 14, fontWeight: '700', color: colors.accent },
-  row: { paddingHorizontal: 16, gap: 10 },
-  card: {
-    width: CARD_WIDTH,
-    minHeight: 150,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  avatar: { width: 24, height: 24, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  cardMeta: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.6)' },
-  cardText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.white },
-  cardFooter: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
-  likes: { fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.75)' },
-  ctaCard: {
-    width: 180,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(247,182,52,0.1)',
-    borderColor: 'rgba(247,182,52,0.35)',
-    borderStyle: 'dashed',
-  },
-  ctaAlone: { width: CARD_WIDTH + 40 },
-  ctaTitle: { fontSize: 16, fontWeight: '800', color: colors.white, marginTop: 4 },
-  ctaText: { fontSize: 13, color: 'rgba(255,255,255,0.65)' },
-  ctaButton: {
-    marginTop: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: colors.accent,
-  },
-  ctaButtonText: { fontSize: 14, fontWeight: '800', color: colors.primaryDark },
+  confession: { fontSize: 21, lineHeight: 23, fontWeight: '700', color: valley.noche, letterSpacing: -0.2 },
+  sill: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 },
+  meta: { fontSize: 13, fontWeight: '600', color: valley.noche },
+  likes: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3, marginBottom: 16 },
+  dark: { backgroundColor: '#2A2660', paddingBottom: 18, shadowOpacity: 0 },
+  alone: { width: 300 },
+  light: { color: colors.white },
+  darkText: { fontSize: 14, color: '#CFCDEB', marginBottom: 12 },
+  button: { alignSelf: 'flex-start', backgroundColor: valley.maiz, borderRadius: 4, borderTopRightRadius: 20, paddingHorizontal: 20, paddingVertical: 11 },
+  buttonText: { fontSize: 15, fontWeight: '700', color: valley.noche },
 });
