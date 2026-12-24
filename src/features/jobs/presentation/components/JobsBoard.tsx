@@ -38,7 +38,7 @@ const FILTERS: Array<{ label: string; value?: JobType }> = [
  */
 export const JobsBoard: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { jobs, isLoading, error, fetchJobs } = useJobStore();
+  const { jobs, counts, isLoading, error, fetchJobs, fetchCounts } = useJobStore();
   const [jobType, setJobType] = useState<JobType | undefined>(undefined);
   const [search, setSearch] = useState('');
 
@@ -52,6 +52,18 @@ export const JobsBoard: React.FC = () => {
     return () => clearTimeout(timer);
   }, [load, search]);
 
+  const loadCounts = useCallback(() => fetchCounts(search.trim() || undefined), [fetchCounts, search]);
+
+  useEffect(() => {
+    const timer = setTimeout(loadCounts, search ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [loadCounts, search]);
+
+  const refresh = () => {
+    load();
+    loadCounts();
+  };
+
   const handlePublish = () => {
     const subject = encodeURIComponent('Oferta para publicar en CamPlus');
     const body = encodeURIComponent('Puesto:\nEmpresa:\nEnlace o correo para postular:\nHasta cuándo:\n');
@@ -61,7 +73,7 @@ export const JobsBoard: React.FC = () => {
 
   const renderEmpty = () => {
     if (isLoading) return null;
-    if (error) {return <LoadError what="las ofertas" onRetry={load} />;}
+    if (error) {return <LoadError what="las ofertas" onRetry={refresh} />;}
     return search.trim() || jobType ? (
       <EmptyState icon="briefcase-search-outline" title="Ninguna oferta coincide" text="Prueba con otra palabra o mira todas las ofertas." />
     ) : (
@@ -92,7 +104,7 @@ export const JobsBoard: React.FC = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}>
           {FILTERS.map(f => (
-            <Chip key={f.label} label={f.label} selected={f.value === jobType} onPress={() => setJobType(f.value)} {...(f.value ? JOB_LOOKS[f.value] : null)} />
+            <Chip key={f.label} label={counts ? `${f.label} (${counts[f.value ?? 'total']})` : f.label} selected={f.value === jobType} onPress={() => setJobType(f.value)} {...(f.value ? JOB_LOOKS[f.value] : null)} />
           ))}
         </ScrollView>
       </View>
@@ -109,7 +121,7 @@ export const JobsBoard: React.FC = () => {
           refreshControl={
             <RefreshControl
               refreshing={isLoading}
-              onRefresh={load}
+              onRefresh={refresh}
               colors={[colors.primary]}
               tintColor={colors.primary}
             />
