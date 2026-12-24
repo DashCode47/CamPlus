@@ -371,7 +371,7 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  wide?: boolean;
+  wide?: boolean | 'xl';
 }) {
   useEffect(() => {
     if (!open) return;
@@ -390,7 +390,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cx('w-full rounded-xl bg-white shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')}
+        className={cx('w-full rounded-xl bg-white shadow-xl', wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-lg')}
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 className="text-base font-semibold">{title}</h2>

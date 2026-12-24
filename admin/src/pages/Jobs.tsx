@@ -24,8 +24,9 @@ import {
   useConfirm,
   useLoader,
 } from '../components/ui';
+import JobPreview from '../components/JobPreview';
 
-type Job = {
+export type Job = {
   id: string;
   title: string;
   company: string;
@@ -60,6 +61,7 @@ export default function Jobs() {
   );
   const [view, setView] = useState<View>('LIVE');
   const [editing, setEditing] = useState<Partial<Job> | null>(null);
+  const [previewing, setPreviewing] = useState<Job | null>(null);
   const { run } = useAction();
   const confirm = useConfirm();
 
@@ -67,20 +69,16 @@ export default function Jobs() {
 
   const count = (v: View) => (jobs.data ? jobs.data.filter((j) => viewOf(j) === v).length : null);
 
-  // Without the company, approving opens the form to complete it.
-  const approve = (j: Job) =>
-    j.company.trim()
-      ? patch(j, { is_active: true, needs_review: false, expires_at: in30Days() }, 'APPROVE', 'Oferta publicada por 30 días.')
-      : setEditing({ ...j, is_active: true, expires_at: in30Days() });
+  const approve = (j: Job, changes: Partial<Job> = {}) =>
+    patch(j, { ...changes, is_active: true, needs_review: false, expires_at: in30Days() }, 'APPROVE', 'Oferta publicada por 30 días.');
 
   const patch = async (j: Job, p: Partial<Job>, action: string, ok: string) => {
-    if (
-      await run(async () => {
-        unwrap(await supabase.from('job_postings').update(p).eq('id', j.id));
-        await logAction(action, 'JOB', j.id, { title: j.title, company: j.company });
-      }, ok)
-    )
-      jobs.reload();
+    const done = await run(async () => {
+      unwrap(await supabase.from('job_postings').update(p).eq('id', j.id));
+      await logAction(action, 'JOB', j.id, { title: p.title ?? j.title, company: p.company ?? j.company });
+    }, ok);
+    if (done) jobs.reload();
+    return done;
   };
 
   const remove = async (j: Job) => {
@@ -151,8 +149,9 @@ export default function Jobs() {
                 <Td>
                   <div className="flex justify-end gap-1">
                     {view === 'REVIEW' && (
-                      <Button size="sm" variant="primary" onClick={() => approve(j)}>Aprobar</Button>
+                      <Button size="sm" variant="primary" onClick={() => (j.company.trim() ? approve(j) : setPreviewing(j))}>Aprobar</Button>
                     )}
+                    <Button size="sm" onClick={() => setPreviewing(j)}>Vista previa</Button>
                     {view === 'OFF' && (
                       <Button
                         size="sm"
@@ -175,6 +174,14 @@ export default function Jobs() {
           </Table>
         )}
       </Card>
+      {previewing && (
+        <JobPreview
+          job={previewing}
+          onClose={() => setPreviewing(null)}
+          onApprove={(changes) => approve(previewing, changes)}
+          onDiscard={() => { setPreviewing(null); remove(previewing); }}
+        />
+      )}
       {editing && <JobForm initial={editing} onClose={() => setEditing(null)} onSaved={jobs.reload} />}
     </>
   );

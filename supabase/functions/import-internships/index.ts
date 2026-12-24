@@ -7,12 +7,12 @@
  * It reads two public lists once a day and never opens the ads, which that site
  * protects from robots. An offer that leaves the list is turned off here too.
  *
- * NOT SCHEDULED (Dec 24, 2026): Multitrabajos answers Supabase's servers with a
- * Cloudflare challenge (403), so it brings nothing until they allow it. Don't
- * work around the block; ask them for access.
+ * Run by hand from the administrator's Mac: scripts/actualizar-pasantias.command
+ * reads both lists there and sends them here with the INTERNSHIPS_KEY header.
+ * The daily job (supabase-migration/import_internships_cron.sql) is NOT SCHEDULED:
+ * Multitrabajos answers Supabase's servers with a Cloudflare challenge (403).
+ * Don't work around the block; ask them for access.
  *
- * Called by pg_cron (supabase-migration/import_internships_cron.sql) with the
- * CRON_SECRET header, or by hand with the service role key.
  * Send {"dryRun": true} to see what it would do without saving it.
  */
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
@@ -22,12 +22,14 @@ import { ADS, COMPANIES, isNearbyInternship, readAds, readCompanies, readInterns
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '';
+/** Only opens this function, so a lost Mac doesn't expose anything else. */
+const INTERNSHIPS_KEY = Deno.env.get('INTERNSHIPS_KEY') ?? '';
 
 /** So the first days don't bury whoever reviews them; the rest come the next day. */
 const MAX_PER_RUN = 30;
 /** A shorter list is a broken one: don't close offers because of it. */
-const MIN_ADS = 500;
-/** Gone from the list for two runs, not one. */
+const MIN_ADS = 2000;
+/** An offer missing from the list is closed once it was last seen this long ago. */
 const GONE_AFTER_HOURS = 36;
 
 const json = (data: unknown, status = 200) =>
@@ -47,24 +49,33 @@ serve(async req => {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const cronSecret = req.headers.get('x-cron-secret') ?? '';
   const fromCron = CRON_SECRET.length >= 32 && cronSecret === CRON_SECRET;
-  if (!fromCron && token !== SUPABASE_SERVICE_ROLE_KEY) {return json({ error: 'Server only' }, 401);}
+  const fromMac = INTERNSHIPS_KEY.length >= 32 && req.headers.get('x-internships-key') === INTERNSHIPS_KEY;
+  if (!fromCron && !fromMac && token !== SUPABASE_SERVICE_ROLE_KEY) {return json({ error: 'Server only' }, 401);}
 
   const input = await req.json().catch(() => ({}));
   const dryRun = input?.dryRun === true;
   const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
   try {
-    const [sitemap, companyList] = await Promise.all([get(ADS), get(COMPANIES).catch(() => '')]);
+    const [sitemap, companyList] = typeof input?.sitemap === 'string'
+      ? [input.sitemap, String(input.companyList ?? '')]
+      : await Promise.all([get(ADS), get(COMPANIES).catch(() => '')]);
     const ads = readAds(sitemap);
-    if (ads.length < MIN_ADS) {throw new Error(`Lista incompleta: ${ads.length} avisos`);}
+    if (ads.length < MIN_ADS || !sitemap.includes('</urlset>')) {throw new Error(`Lista incompleta: ${ads.length} avisos`);}
     const companies = readCompanies(companyList);
 
-    const known = ok(await db.from('job_imports').select('source_id').eq('source', SOURCE).limit(10_000));
-    const seen = new Set(known.map(k => k.source_id));
-    const listed = new Set(ads.map(ad => ad.id));
+    const internships = ads.filter(isNearbyInternship);
+    // The ones still listed that were brought before.
+    const alive: string[] = [];
+    for (let i = 0; i < internships.length; i += 200) {
+      const ids = internships.slice(i, i + 200).map(ad => ad.id);
+      const known = ok(await db.from('job_imports').select('source_id').eq('source', SOURCE).in('source_id', ids));
+      alive.push(...known.map(k => k.source_id));
+    }
+    const seen = new Set(alive);
 
-    const fresh = ads
-      .filter(ad => isNearbyInternship(ad) && !seen.has(ad.id))
+    const fresh = internships
+      .filter(ad => !seen.has(ad.id))
       .sort((a, b) => Number(b.id) - Number(a.id));
     const batch = fresh.slice(0, MAX_PER_RUN).map(ad => ({ ad, ...readInternship(ad, companies) }));
     if (dryRun) {
@@ -105,7 +116,6 @@ serve(async req => {
 
     // Offers still listed are alive; the ones that have been gone for a while, closed.
     const now = Date.now();
-    const alive = [...seen].filter(id => listed.has(id));
     for (let i = 0; i < alive.length; i += 200) {
       ok(await db.from('job_imports').update({ last_seen_at: new Date(now).toISOString() })
         .eq('source', SOURCE).in('source_id', alive.slice(i, i + 200)));
