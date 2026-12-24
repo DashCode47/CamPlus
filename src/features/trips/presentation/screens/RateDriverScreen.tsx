@@ -5,7 +5,6 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -24,6 +23,7 @@ import { TextField } from '../../../../components/ui/TextField';
 import { tick } from '../../../../core/utils/haptics';
 import { driverRating } from '../../utils/trip-format';
 import { Avatar } from '../components/Avatar';
+import { showDialog } from '../../../../components/Dialog';
 
 const LABELS = ['Muy malo', 'Malo', 'Regular', 'Bueno', 'Excelente'];
 
@@ -58,7 +58,7 @@ export const RateDriverScreen = () => {
       setTrip(tripData);
     } catch (error: any) {
       console.error('Error fetching trip:', error);
-      Alert.alert('Error', 'No se pudo cargar el viaje');
+      showDialog('No se pudo cargar el viaje', 'Revisa tu conexión e intenta de nuevo.');
       navigation.goBack();
     } finally {
       setLoading(false);
@@ -72,7 +72,7 @@ export const RateDriverScreen = () => {
 
   const handleSubmit = async () => {
     if (rating === 0) {
-      Alert.alert('Error', 'Por favor selecciona una calificación');
+      showDialog('Falta tu calificación', 'Toca las estrellas para elegirla.');
       return;
     }
 
@@ -83,9 +83,9 @@ export const RateDriverScreen = () => {
         comment: comment.trim() || undefined,
       };
       await rateDriver(tripId, ratingData);
-      Alert.alert('Gracias por calificar', 'Ayudas a que otros viajen con más confianza.', [
+      showDialog('Gracias por calificar', 'Ayudas a que otros viajen con más confianza.', [
         {
-          text: 'OK',
+          text: 'Listo',
           onPress: () => {
             navigation.goBack();
           },
@@ -93,8 +93,8 @@ export const RateDriverScreen = () => {
       ]);
     } catch (error: any) {
       console.error('Error rating driver:', error);
-      Alert.alert(
-        'Error',
+      showDialog(
+        'No se envió tu calificación',
         error.response?.data?.message || error.message || 'No se pudo enviar la calificación. Intenta nuevamente.'
       );
     } finally {

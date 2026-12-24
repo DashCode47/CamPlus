@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -14,6 +14,7 @@ import { Avatar } from '../../../trips/presentation/components/Avatar';
 import { AuthUser } from '../../domain/entities/auth_user.entity';
 import { useAuthStore } from '../store/auth.store';
 import { CareerPicker } from './CareerPicker';
+import { DialogHost, showDialog } from '../../../../components/Dialog';
 
 interface Props {
   visible: boolean;
@@ -73,7 +74,7 @@ export const EditProfileModal: React.FC<Props> = ({ visible, profile, onClose })
       onClose();
     } catch (error) {
       console.error('Error updating profile:', error);
-      Alert.alert('No pudimos guardar tu perfil', 'Revisa tu conexión e intenta de nuevo.');
+      showDialog('No pudimos guardar tu perfil', 'Revisa tu conexión e intenta de nuevo.');
     } finally {
       setSaving(false);
     }
@@ -150,6 +151,7 @@ export const EditProfileModal: React.FC<Props> = ({ visible, profile, onClose })
         </View>
       </KeyboardAvoidingView>
       <CareerPicker visible={careerOpen} value={career} onPick={setCareer} onClose={() => setCareerOpen(false)} />
+      <DialogHost active={visible} />
     </Modal>
   );
 };
@@ -179,7 +181,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: '#FFFFFF',

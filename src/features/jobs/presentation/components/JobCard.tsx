@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Image, Linking, Alert } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Image, Linking } from 'react-native';
 import { analytics } from '../../../../services/analytics.service';
 import { JobPosting, JOB_MODALITY_LABELS, JOB_TYPE_LABELS } from '../../domain/entities/job.entity';
 import { Text } from '../../../../components/ui/Text';
@@ -7,6 +7,7 @@ import { cardSummary } from '../../../../core/utils/a11y';
 import { seedFrom } from '../../../events/presentation/posters/poster-art';
 import { JOB_LOOKS } from '../../domain/job-look';
 import { TearStrips } from './TearStrips';
+import { showDialog } from '../../../../components/Dialog';
 
 
 interface JobCardProps {
@@ -36,14 +37,14 @@ export const JobCard: React.FC<JobCardProps> = ({ job }) => {
   const handleApply = () => {
     analytics.trackContact('JOB', job.id);
     if (job.applyUrl) {
-      Linking.openURL(job.applyUrl).catch(() => Alert.alert('Postular', job.applyUrl ?? ''));
+      Linking.openURL(job.applyUrl).catch(() => showDialog('Postular', job.applyUrl ?? ''));
     } else if (job.contactEmail) {
       const subject = encodeURIComponent(`Postulación: ${job.title} (vía CamPlus)`);
       Linking.openURL(`mailto:${job.contactEmail}?subject=${subject}`).catch(() =>
-        Alert.alert('Postular', job.contactEmail ?? ''),
+        showDialog('Postular', job.contactEmail ?? ''),
       );
     } else {
-      Alert.alert('Postular', 'Esta oferta no tiene un enlace de postulación.');
+      showDialog('Postular', 'Esta oferta no tiene un enlace de postulación.');
     }
   };
 

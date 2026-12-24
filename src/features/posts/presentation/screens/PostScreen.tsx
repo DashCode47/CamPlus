@@ -10,29 +10,23 @@ import {
   TouchableOpacity,
   useWindowDimensions,
 } from 'react-native';
-// import LinearGradient from 'react-native-linear-gradient';
-import { Appbar, Chip } from 'react-native-paper';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PostStackParamList } from '../../../../navigation/types';
-import { PostType } from '../../domain/entities/post.entity';
-import { PostCard } from '../components/PostCard';
 import { MarketplaceCard } from '../../../marketplace/presentation/components/MarketplaceCard';
 import { HouseCard } from '../../../marketplace/presentation/components/HouseCard';
 import { AWNING_HEIGHT, Awning } from '../../../marketplace/presentation/components/Awning';
 import { CATEGORY_LOOKS, toShelves } from '../../../marketplace/utils/category-look';
 import { Product, ProductCategory } from '../../../marketplace/domain/entities/product.entity';
-import { usePostStore, useMarketplaceStore, useAuthStore } from '../../../../store';
+import { useMarketplaceStore, useAuthStore } from '../../../../store';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { globalStyles } from '../../../../config/globalStyles';
 import { colors, valley } from '../../../../config/colors';
 import { LoadError } from '../../../../components/LoadError';
 import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
 import { SegmentedControl } from '../../../../components/SegmentedControl';
 import { JobsBoard } from '../../../jobs/presentation/components/JobsBoard';
 import { MAX_SCALE_CONTROL, Text, TextInput } from '../../../../components/ui/Text';
-import { Chip as FilterChip } from '../../../../components/ui/Chip';
+import { Chip } from '../../../../components/ui/Chip';
 import { EmptyState } from '../../../../components/ui/EmptyState';
 
 type PostScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'Feed'>;
@@ -68,8 +62,6 @@ const GAP = 12;
 
 export const PostScreen = () => {
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const [selectedType, setSelectedType] = useState<PostType>('MARKETPLACE');
   const [searchQuery, setSearchQuery] = useState('');
   const [section, setSection] = useState<MarketSection>('products');
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORIES);
@@ -78,7 +70,6 @@ export const PostScreen = () => {
   const isFocused = useIsFocused();
 
   const { user } = useAuthStore();
-  const { posts, isLoading: postsLoading, fetchPosts } = usePostStore();
   const { products, isLoading: productsLoading, fetchProducts, productsError, favoritesError } = useMarketplaceStore();
   const favoriteProducts = useMarketplaceStore(s => s.favoriteProducts);
   const isLoadingFavorites = useMarketplaceStore(s => s.isLoadingFavorites);
@@ -89,7 +80,7 @@ export const PostScreen = () => {
   // Rentals are a street of houses, not a stall.
   const isStreet = section === 'housing' && !showingSaved;
 
-  const loading = postsLoading || (showingSaved ? isLoadingFavorites : productsLoading);
+  const loading = showingSaved ? isLoadingFavorites : productsLoading;
 
   // Saved products are few, so the search box filters them on the phone.
   const visibleProducts = showingSaved
@@ -120,14 +111,12 @@ export const PostScreen = () => {
   }, [user]);
 
   useEffect(() => {
-    if (!user) return;
-    if (selectedType === 'MARKETPLACE') loadProducts();
-    else fetchPosts(selectedType);
-  }, [selectedType, user, section, selectedCategory, showingSaved]);
+    if (user) loadProducts();
+  }, [user, section, selectedCategory, showingSaved]);
 
   // Debounced search (saved products are filtered on the phone).
   useEffect(() => {
-    if (selectedType === 'MARKETPLACE' && user && !showingSaved) {
+    if (user && !showingSaved) {
       const timer = setTimeout(loadProducts, 300);
       return () => clearTimeout(timer);
     }
@@ -142,11 +131,6 @@ export const PostScreen = () => {
     });
     return () => sub.remove();
   }, [showingSaved]);
-
-  const handleRefresh = () => {
-    if (selectedType === 'MARKETPLACE') loadProducts();
-    else fetchPosts(selectedType);
-  };
 
   const changeSection = (next: MarketSection) => {
     if (next === section) return;
@@ -166,15 +150,6 @@ export const PostScreen = () => {
 
   const handleCreatePost = () => {
     navigation.navigate('CreatePost', section === 'housing' ? { category: 'HOUSING' } : undefined);
-  };
-
-  const renderPostItem = ({ item }: { item: any }) => {
-    return (
-      <PostCard
-        post={item}
-        onPress={() => navigation.navigate('PostDetails', { postData: item })}
-      />
-    );
   };
 
   const renderMarketplaceGrid = () => {
@@ -238,7 +213,7 @@ export const PostScreen = () => {
           <RefreshControl
             // iOS leaves the spinner on if the list reloads while another screen covers it.
             refreshing={loading && isFocused}
-            onRefresh={handleRefresh}
+            onRefresh={loadProducts}
             colors={[colors.primary]}
             tintColor={colors.primary}
             progressViewOffset={isStreet ? 0 : AWNING_HEIGHT}
@@ -248,194 +223,118 @@ export const PostScreen = () => {
     );
   };
 
-  const renderPostTypeChips = () => (
-    <View style={styles.chipContainer}>
-      <Chip
-        selected={selectedType === 'CONFESSION'}
-        onPress={() => setSelectedType('CONFESSION')}
-        style={styles.chip}
-        icon={({ size, color }) => (
-          <MaterialCommunityIcons name="message-text" size={size} color={color} />
-        )}
-      >
-        Confessions
-      </Chip>
-      <Chip
-        selected={selectedType === 'MARKETPLACE'}
-        onPress={() => setSelectedType('MARKETPLACE')}
-        style={styles.chip}
-        icon={({ size, color }) => (
-          <MaterialCommunityIcons name="account-group" size={size} color={color} />
-        )}
-      >
-        Social
-      </Chip>
-      <Chip
-        selected={selectedType === 'LOST_AND_FOUND'}
-        onPress={() => setSelectedType('LOST_AND_FOUND')}
-        style={styles.chip}
-        icon={({ size, color }) => (
-          <MaterialCommunityIcons name="school" size={size} color={color} />
-        )}
-      >
-        Academic
-      </Chip>
-    </View>
-  );
-
-
-  if (selectedType === 'MARKETPLACE') {
-    const placeholder = showingSaved
-      ? 'Buscar en guardados...'
-      : section === 'housing'
-        ? 'Buscar arriendos...'
-        : 'Buscar productos...';
-
-    return (
-      <View style={styles.container}>
-        {showingSaved ? (
-          <ScreenHeader title="Guardados" onBack={closeSaved} />
-        ) : (
-          <ScreenHeader
-            title="Mercado"
-            left={
-              section !== 'jobs' ? (
-                <HeaderButton icon="bookmark-outline" onPress={openSaved} accessibilityLabel="Guardados" />
-              ) : null
-            }
-            right={
-              section !== 'jobs' ? (
-                <HeaderButton
-                  icon="plus"
-                  onPress={handleCreatePost}
-                  accessibilityLabel={section === 'housing' ? 'Publicar arriendo' : 'Publicar producto'}
-                />
-              ) : null
-            }
-          />
-        )}
-
-        {/* Sections: productos, arriendos, empleos */}
-        {!showingSaved && (
-          <SegmentedControl
-            style={styles.segments}
-            value={section}
-            onChange={changeSection}
-            segments={SECTIONS}
-          />
-        )}
-
-        {section === 'jobs' && !showingSaved ? (
-          <JobsBoard />
-        ) : (
-        <>
-        <View style={styles.marketplaceHeader}>
-          <View style={styles.searchContainer}>
-            <View style={styles.searchInputContainer}>
-              <MaterialCommunityIcons
-                name="magnify"
-                size={20}
-                color={colors.textMuted}
-                style={styles.searchIcon}
-              />
-              <TextInput
-                style={styles.searchInput}
-                placeholder={placeholder}
-                placeholderTextColor={colors.textMuted}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-            </View>
-            {!showingSaved ? (
-              <TouchableOpacity
-                style={styles.mineButton}
-                onPress={() => navigation.navigate('MyListings')}
-                accessibilityRole="button"
-                accessibilityLabel="Mis publicaciones"
-                activeOpacity={0.8}>
-                <MaterialCommunityIcons name="tag-outline" size={18} color={colors.primary} />
-                <Text style={styles.mineText} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>Mis anuncios</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
-
-        {/* Category filters: products section only */}
-        {!showingSaved && section === 'products' && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.categoryChipsScrollView}
-            contentContainerStyle={styles.categoryChipsContainer}>
-            {PRODUCT_CATEGORIES.map(cat => (
-              <FilterChip
-                key={cat.label}
-                label={cat.label}
-                selected={selectedCategory === cat.label}
-                onPress={() => setSelectedCategory(cat.label)}
-                color={cat.value ? CATEGORY_LOOKS[cat.value].color : valley.achiote}
-                ink={cat.value ? CATEGORY_LOOKS[cat.value].ink : valley.noche}
-              />
-            ))}
-          </ScrollView>
-        )}
-
-        {!showingSaved && section === 'housing' && (
-          <Text style={styles.sectionNote}>Cuartos y departamentos, con precio por mes</Text>
-        )}
-
-        <View style={[styles.flatListStyle, !isStreet && visibleProducts.length === 0 && styles.emptyStall]}>
-          {renderMarketplaceGrid()}
-          {isStreet ? null : <Awning color={stall} />}
-        </View>
-        </>
-        )}
-
-      </View>
-    );
-  }
+  const placeholder = showingSaved
+    ? 'Buscar en guardados...'
+    : section === 'housing'
+      ? 'Buscar arriendos...'
+      : 'Buscar productos...';
 
   return (
     <View style={styles.container}>
-      <Appbar.Header style={styles.header}>
-        <Appbar.Content title="Posts" titleStyle={{ color: colors.black }} />
-        <Appbar.Action icon="plus" onPress={handleCreatePost} iconColor={colors.black} />
-      </Appbar.Header>
-
-      {renderPostTypeChips()}
-
-      {loading && posts.length === 0 ? (
-        <ActivityIndicator size="large" style={styles.loader} color={colors.primary} />
+      {showingSaved ? (
+        <ScreenHeader title="Guardados" onBack={closeSaved} />
       ) : (
-        <FlatList
-          data={posts}
-          renderItem={renderPostItem}
-          keyExtractor={(item) => item.id}
-          refreshControl={
-            <RefreshControl
-              refreshing={loading}
-              onRefresh={handleRefresh}
-              colors={[colors.primary]}
-              tintColor={colors.primary}
-            />
+        <ScreenHeader
+          title="Mercado"
+          left={
+            section !== 'jobs' ? (
+              <HeaderButton icon="bookmark-outline" onPress={openSaved} accessibilityLabel="Guardados" />
+            ) : null
           }
-          contentContainerStyle={{
-            paddingBottom: globalStyles.getBottomSafeArea(insets) + 20,
-          }}
+          right={
+            section !== 'jobs' ? (
+              <HeaderButton
+                icon="plus"
+                onPress={handleCreatePost}
+                accessibilityLabel={section === 'housing' ? 'Publicar arriendo' : 'Publicar producto'}
+              />
+            ) : null
+          }
         />
       )}
+
+      {/* Sections: productos, arriendos, empleos */}
+      {!showingSaved && (
+        <SegmentedControl
+          style={styles.segments}
+          value={section}
+          onChange={changeSection}
+          segments={SECTIONS}
+        />
+      )}
+
+      {section === 'jobs' && !showingSaved ? (
+        <JobsBoard />
+      ) : (
+      <>
+      <View style={styles.marketplaceHeader}>
+        <View style={styles.searchContainer}>
+          <View style={styles.searchInputContainer}>
+            <MaterialCommunityIcons
+              name="magnify"
+              size={20}
+              color={colors.textMuted}
+              style={styles.searchIcon}
+            />
+            <TextInput
+              style={styles.searchInput}
+              placeholder={placeholder}
+              placeholderTextColor={colors.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
+          {!showingSaved ? (
+            <TouchableOpacity
+              style={styles.mineButton}
+              onPress={() => navigation.navigate('MyListings')}
+              accessibilityRole="button"
+              accessibilityLabel="Mis publicaciones"
+              activeOpacity={0.8}>
+              <MaterialCommunityIcons name="tag-outline" size={18} color={colors.primary} />
+              <Text style={styles.mineText} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>Mis anuncios</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+
+      {/* Category filters: products section only */}
+      {!showingSaved && section === 'products' && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.categoryChipsScrollView}
+          contentContainerStyle={styles.categoryChipsContainer}>
+          {PRODUCT_CATEGORIES.map(cat => (
+            <Chip
+              key={cat.label}
+              label={cat.label}
+              selected={selectedCategory === cat.label}
+              onPress={() => setSelectedCategory(cat.label)}
+              color={cat.value ? CATEGORY_LOOKS[cat.value].color : valley.achiote}
+              ink={cat.value ? CATEGORY_LOOKS[cat.value].ink : valley.noche}
+            />
+          ))}
+        </ScrollView>
+      )}
+
+      {!showingSaved && section === 'housing' && (
+        <Text style={styles.sectionNote}>Cuartos y departamentos, con precio por mes</Text>
+      )}
+
+      <View style={[styles.flatListStyle, !isStreet && visibleProducts.length === 0 && styles.emptyStall]}>
+        {renderMarketplaceGrid()}
+        {isStreet ? null : <Awning color={stall} />}
+      </View>
+      </>
+      )}
+
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: valley.papel },
-  header: {
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
-    elevation: 2,
-  },
   marketplaceHeader: { paddingHorizontal: 20, paddingBottom: 10 },
   searchContainer: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   searchInputContainer: {
@@ -487,20 +386,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textMuted,
   },
-  chipContainer: {
-    flexDirection: 'row',
-    padding: 16,
-    backgroundColor: colors.white,
-    justifyContent: 'space-around',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
-  },
-  chip: {
-    marginRight: 8,
-    backgroundColor: '#F5F5F5',
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
   categoryChipsScrollView: {
     flexGrow: 0,
     flexShrink: 0,
@@ -513,9 +398,6 @@ const styles = StyleSheet.create({
   underAwning: { paddingTop: AWNING_HEIGHT + 16 },
   street: { gap: 26 },
   goods: { paddingHorizontal: PAGE, paddingTop: 4, paddingBottom: 32, gap: GAP },
-  loader: {
-    marginTop: 20,
-  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',

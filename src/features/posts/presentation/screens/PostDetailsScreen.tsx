@@ -7,7 +7,6 @@ import {
   Dimensions,
   TouchableOpacity,
   Linking,
-  Alert,
   Share,
   ActivityIndicator,
   StatusBar,
@@ -32,8 +31,11 @@ import { categoryLook } from '../../../marketplace/utils/category-look';
 import { PriceTag } from '../../../marketplace/presentation/components/PriceTag';
 import { tick } from '../../../../core/utils/haptics';
 import { shareLink } from '../../../../services/deep-links';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 import { Button } from '../../../../components/ui/Button';
 import { Text } from '../../../../components/ui/Text';
+import { showDialog } from '../../../../components/Dialog';
 
 type PostDetailsScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'PostDetails'>;
 type PostDetailsScreenRouteProp = RouteProp<PostStackParamList, 'PostDetails'>;
@@ -99,20 +101,20 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
   const handleToggleSave = () => {
     if (!productData) return;
     toggleFavorite(productData).catch(() =>
-      Alert.alert('No se pudo guardar', 'Revisa tu conexión e inténtalo de nuevo.'),
+      showDialog('No se pudo guardar', 'Revisa tu conexión e inténtalo de nuevo.'),
     );
   };
 
   if (!data) {
     return (
       <View style={styles.container}>
-        <View style={styles.errorContainer}>
-          <MaterialCommunityIcons name="alert" size={48} color={colors.primary} />
-          <Text style={styles.errorText}>Este anuncio ya no está disponible</Text>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.errorBack}>
-            <Text style={styles.errorBackText}>Volver</Text>
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="Anuncio" onBack={() => navigation.goBack()} />
+        <EmptyState
+          icon="tag-off-outline"
+          title="Este anuncio ya no está disponible"
+          text="Puede que lo hayan quitado o que no tengas conexión."
+          action={{ label: 'Volver', onPress: () => navigation.goBack() }}
+        />
       </View>
     );
   }
@@ -191,10 +193,10 @@ const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; p
         );
       } else {
         // Show contact info in alert
-        Alert.alert('Contacto', displayData.contact);
+        showDialog('Contacto', displayData.contact);
       }
     } else {
-      Alert.alert('Contactar', 'Información de contacto no disponible');
+      showDialog('Contactar', 'Información de contacto no disponible');
     }
   };
 
@@ -381,20 +383,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 16,
-  },
-  errorText: {
-    fontSize: 16,
-    color: colors.black,
-  },
-  errorBack: {
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-  },
-  errorBackText: {
-    color: colors.white,
-    fontWeight: '600',
   },
   hero: { height: HERO_HEIGHT, overflow: 'hidden' },
   heroIcon: { position: 'absolute', right: -50, bottom: -30 },

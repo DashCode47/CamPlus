@@ -7,7 +7,6 @@ import {
   StatusBar,
   ActivityIndicator,
   RefreshControl,
-  Alert,
 } from 'react-native';
 
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -34,6 +33,7 @@ import { useModerationStore } from '../../../confessions/presentation/store/mode
 import { Text } from '../../../../components/ui/Text';
 import { cardSummary } from '../../../../core/utils/a11y';
 import { EmptyState } from '../../../../components/ui/EmptyState';
+import { showDialog } from '../../../../components/Dialog';
 
 type EventsScreenNavigationProp = NativeStackNavigationProp<EventStackParamList, 'EventsList'>;
 
@@ -228,12 +228,12 @@ export const EventsScreen = () => {
   };
 
   const handleAttendEvent = async (eventId: string, isAttending: boolean) => {
-    const failed = () => Alert.alert('No se guardó el cambio', 'Revisa tu conexión e intenta de nuevo.');
+    const failed = () => showDialog('No se guardó el cambio', 'Revisa tu conexión e intenta de nuevo.');
     if (!isAttending) {
       if (!(await attendEvent(eventId))) {failed();}
       return;
     }
-    Alert.alert('¿Cancelar tu asistencia?', 'Puedes volver a apuntarte cuando quieras.', [
+    showDialog('¿Cancelar tu asistencia?', 'Puedes volver a apuntarte cuando quieras.', [
       { text: 'Seguir asistiendo', style: 'cancel' },
       {
         text: 'Cancelar asistencia',

@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
     gap: 12,
     minHeight: 56,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.white,

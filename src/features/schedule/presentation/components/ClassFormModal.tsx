@@ -7,7 +7,6 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   Keyboard,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -30,6 +29,7 @@ import { FormField } from '../../../../components/ui/FormField';
 import { Text } from '../../../../components/ui/Text';
 import { TextField } from '../../../../components/ui/TextField';
 import { inkOn } from '../../utils/day-plots';
+import { DialogHost, showDialog } from '../../../../components/Dialog';
 
 const DAYS: DayOfWeek[] = [1, 2, 3, 4, 5, 6];
 
@@ -126,7 +126,7 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
 
   const handleDelete = () => {
     if (!initial) {return;}
-    Alert.alert('Eliminar clase', `¿Eliminar ${initial.subject} de tu horario?`, [
+    showDialog('Eliminar clase', `¿Eliminar ${initial.subject} de tu horario?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -227,6 +227,7 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+      <DialogHost active={visible} />
     </Modal>
   );
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Svg, Path } from 'react-native-svg';
@@ -8,6 +8,7 @@ import { Text } from '../../../../components/ui/Text';
 import { valley } from '../../../../config/colors';
 import { toEcuadorInternational } from '../../../../core/utils/monetization';
 import { promotionLook, signFor } from '../../utils/benefit-look';
+import { DialogHost, showDialog } from '../../../../components/Dialog';
 
 interface EstablishmentModalProps {
     visible: boolean;
@@ -28,7 +29,7 @@ const TikTokIcon = ({ size, color }: { size: number; color: string }) => (
 const handle = (value: string) => value.trim().replace(/^@/, '');
 
 const open = (url: string) =>
-    Linking.openURL(url).catch(() => Alert.alert('No se pudo abrir', url));
+    Linking.openURL(url).catch(() => showDialog('No se pudo abrir', url));
 
 /** A business up close: its sign, its window and how to reach it. */
 const EstablishmentModal: React.FC<EstablishmentModalProps> = ({ visible, onClose, establishment }) => {
@@ -101,6 +102,7 @@ const EstablishmentModal: React.FC<EstablishmentModalProps> = ({ visible, onClos
                     </ScrollView>
                 </View>
             </View>
+          <DialogHost active={visible} />
         </Modal>
     );
 };

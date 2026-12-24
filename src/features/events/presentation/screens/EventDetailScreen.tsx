@@ -9,7 +9,6 @@ import {
   ImageBackground,
   Linking,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,8 +27,11 @@ import LinearGradient from 'react-native-linear-gradient';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { useReturnToTab } from '../../../../hooks/useReturnToTab';
 import { shareLink } from '../../../../services/deep-links';
+import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 import { Button } from '../../../../components/ui/Button';
 import { Text } from '../../../../components/ui/Text';
+import { showDialog } from '../../../../components/Dialog';
 
 type EventDetailScreenRouteProp = RouteProp<EventStackParamList, 'EventDetail'>;
 
@@ -121,20 +123,20 @@ export const EventDetailScreen = () => {
       const updatedEvent = await fetchEventById(event.id);
       if (updatedEvent) setEvent(updatedEvent);
     } else {
-      Alert.alert('No se guardó el cambio', 'Revisa tu conexión e intenta de nuevo.');
+      showDialog('No se guardó el cambio', 'Revisa tu conexión e intenta de nuevo.');
     }
     setAttendingLoading(false);
   };
 
   const confirmCancel = () =>
-    Alert.alert('¿Cancelar tu asistencia?', 'Puedes volver a apuntarte cuando quieras.', [
+    showDialog('¿Cancelar tu asistencia?', 'Puedes volver a apuntarte cuando quieras.', [
       { text: 'Seguir asistiendo', style: 'cancel' },
       { text: 'Cancelar asistencia', style: 'destructive', onPress: changeAttendance },
     ]);
 
   const confirmDelete = () => {
     if (!event) return;
-    Alert.alert(
+    showDialog(
       '¿Eliminar este evento?',
       event.attendeesCount > 0
         ? `Se borra para siempre. Quienes confirmaron (${event.attendeesCount}) ya no lo verán y no reciben aviso.`
@@ -146,7 +148,7 @@ export const EventDetailScreen = () => {
           style: 'destructive',
           onPress: async () => {
             if (await deleteEvent(event)) {navigation.goBack();}
-            else {Alert.alert('No se pudo eliminar', 'Revisa tu conexión e intenta de nuevo.');}
+            else {showDialog('No se pudo eliminar', 'Revisa tu conexión e intenta de nuevo.');}
           },
         },
       ],
@@ -166,13 +168,13 @@ export const EventDetailScreen = () => {
   if (!event) {
     return (
       <View style={styles.container}>
-        <View style={styles.errorContainer}>
-          <MaterialCommunityIcons name="calendar-remove" size={64} color="#ccc" />
-          <Text style={styles.errorText}>Este evento ya no está disponible</Text>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.errorBack}>
-            <Text style={styles.errorBackText}>Volver</Text>
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="Evento" onBack={() => navigation.goBack()} />
+        <EmptyState
+          icon="calendar-remove-outline"
+          title="Este evento ya no está disponible"
+          text="Puede que lo hayan quitado o que no tengas conexión."
+          action={{ label: 'Volver', onPress: () => navigation.goBack() }}
+        />
       </View>
     );
   }
@@ -394,27 +396,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
-  },
-  errorText: {
-    fontSize: 16,
-    color: colors.textMuted,
-  },
-  errorBack: {
-    marginTop: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-  },
-  errorBackText: {
-    color: colors.white,
-    fontWeight: '600',
-  },
 
   ownerActions: { flexDirection: 'row', gap: 12, marginTop: 24 },
   ownerAction: { flex: 1, paddingHorizontal: 10 },
@@ -498,7 +479,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 16,
     backgroundColor: `${colors.primary}10`,
-    borderRadius: 12,
+    borderRadius: 6,
     paddingVertical: 10,
     paddingHorizontal: 14,
   },

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { requestsWith } from '../../utils/trip-format';
 import { useTripStore } from '../store/trip.store';
 import { RouteInputs } from '../components/RouteInputs';
 import { DepartureFields, FormSection, SeatsField } from '../components/TripFields';
+import { showDialog } from '../../../../components/Dialog';
 
 type EditTripScreenRouteProp = RouteProp<RideStackParamList, 'EditTrip'>;
 type EditTripScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'EditTrip'>;
@@ -70,7 +71,7 @@ export const EditTripScreen = () => {
       }
     } catch (error: any) {
       console.error('Error fetching trip:', error);
-      Alert.alert('Error', 'No se pudo cargar el viaje');
+      showDialog('No se pudo cargar el viaje', 'Revisa tu conexión e intenta de nuevo.');
       navigation.goBack();
     } finally {
       setLoadingTrip(false);
@@ -83,15 +84,15 @@ export const EditTripScreen = () => {
 
   const validateForm = (): boolean => {
     if (!formData.origin?.trim()) {
-      Alert.alert('Falta el origen', 'Escribe desde dónde sales.');
+      showDialog('Falta el origen', 'Escribe desde dónde sales.');
       return false;
     }
     if (!formData.destination?.trim()) {
-      Alert.alert('Falta el destino', 'Escribe a dónde vas.');
+      showDialog('Falta el destino', 'Escribe a dónde vas.');
       return false;
     }
     if (formData.availableSeats !== undefined && formData.availableSeats < 1) {
-      Alert.alert('Error', 'Debe haber al menos 1 asiento disponible');
+      showDialog('Faltan asientos', 'Tiene que haber al menos uno disponible.');
       return false;
     }
     if (trip && formData.availableSeats !== undefined) {
@@ -99,9 +100,9 @@ export const EditTripScreen = () => {
         (req: any) => req.status === 'ACCEPTED'
       ).length || 0;
       if (formData.availableSeats < acceptedPassengers) {
-        Alert.alert(
-          'Error',
-          `No puedes tener menos asientos que pasajeros ya aceptados (${acceptedPassengers})`
+        showDialog(
+          'Faltan asientos',
+          `Ya aceptaste a ${acceptedPassengers} ${acceptedPassengers === 1 ? 'pasajero' : 'pasajeros'}.`
         );
         return false;
       }
@@ -110,7 +111,7 @@ export const EditTripScreen = () => {
       const departureDate = new Date(formData.departureTime);
       const now = new Date();
       if (departureDate <= now) {
-        Alert.alert('Revisa la salida', 'Tiene que ser más tarde que ahora.');
+        showDialog('Revisa la salida', 'Tiene que ser más tarde que ahora.');
         return false;
       }
     }
@@ -144,7 +145,7 @@ export const EditTripScreen = () => {
     }
 
     if (Object.keys(updateData).length === 0) {
-      Alert.alert('No hay cambios para guardar');
+      showDialog('No hay cambios para guardar');
       return;
     }
 
@@ -154,8 +155,8 @@ export const EditTripScreen = () => {
       setShowSuccessModal(true);
     } catch (error: any) {
       console.error('Error updating trip:', error);
-      Alert.alert(
-        'Error',
+      showDialog(
+        'No se guardaron los cambios',
         error.response?.data?.message || error.message || 'No se pudo actualizar el viaje. Intenta nuevamente.'
       );
     } finally {

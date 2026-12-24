@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { Hummingbird } from '../../../home/valley/Hummingbird';
 import { ValleyBand } from '../../../home/valley/ValleyBand';
 import { INK_LIGHT, SCENE_WIDTH, SUNSET, hourOf, inkAt } from '../../../home/valley/valley-scene';
 import { useAuthStore } from '../store/auth.store';
+import { showDialog } from '../../../../components/Dialog';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 
@@ -43,7 +44,7 @@ export const LoginScreen = () => {
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert('Faltan datos', 'Escribe tu correo y tu contraseña.');
+      showDialog('Faltan datos', 'Escribe tu correo y tu contraseña.');
       return;
     }
 
@@ -51,7 +52,7 @@ export const LoginScreen = () => {
       await login({ email, password });
       // Navigation will be handled automatically by AuthContext's onAuthStateChange
     } catch (error: any) {
-      Alert.alert('No pudimos iniciar sesión', error.message);
+      showDialog('No pudimos iniciar sesión', error.message);
     }
   };
 

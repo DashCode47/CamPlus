@@ -13,6 +13,7 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import { AuthProvider } from './src/contexts/AuthContext';
 import { NavbarProvider } from './src/contexts/NavbarContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { DialogHost } from './src/components/Dialog';
 import { theme } from './src/config/theme';
 import { useNotifications } from './src/hooks/useNotifications';
 
@@ -26,6 +27,7 @@ const App = () => {
           <AuthProvider>
             <NavbarProvider>
               <RootNavigator />
+              <DialogHost />
             </NavbarProvider>
           </AuthProvider>
         </PaperProvider>

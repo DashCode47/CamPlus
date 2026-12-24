@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import { ProductChanges } from '../../domain/repositories/product.repository';
 import { categoryLook } from '../../utils/category-look';
 import { ListingStatus, RENEW_WINDOW_DAYS, daysLeft, listingStatus, renewedUntil } from '../../utils/listing-status';
 import { useMarketplaceStore } from '../store/marketplace.store';
+import { showDialog } from '../../../../components/Dialog';
 
 type Navigation = NativeStackNavigationProp<PostStackParamList, 'MyListings'>;
 
@@ -95,13 +96,13 @@ export const MyListingsScreen: React.FC = () => {
     try {
       await useMarketplaceStore.getState().updateProduct(product, changes);
     } catch {
-      Alert.alert('No se guardó el cambio', 'Revisa tu conexión e intenta de nuevo.');
+      showDialog('No se guardó el cambio', 'Revisa tu conexión e intenta de nuevo.');
     }
     setBusyId(null);
   };
 
   const confirmDelete = (title: string, message: string, id: string, remove: () => Promise<boolean>) =>
-    Alert.alert(title, message, [
+    showDialog(title, message, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -110,7 +111,7 @@ export const MyListingsScreen: React.FC = () => {
           setBusyId(id);
           const ok = await remove();
           setBusyId(null);
-          if (!ok) {Alert.alert('No se pudo eliminar', 'Revisa tu conexión e intenta de nuevo.');}
+          if (!ok) {showDialog('No se pudo eliminar', 'Revisa tu conexión e intenta de nuevo.');}
         },
       },
     ]);

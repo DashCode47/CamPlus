@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, View, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DialogHost } from '../../../../components/Dialog';
 import { colors } from '../../../../config/colors';
 
 interface Props {
@@ -9,7 +10,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-/** Simple bottom sheet (Android Alerts only allow 3 buttons, so menus use this). */
+/** Simple bottom sheet, for menus and short choices. */
 export const BottomSheet: React.FC<Props> = ({ visible, onClose, children }) => {
   const insets = useSafeAreaInsets();
   return (
@@ -21,17 +22,18 @@ export const BottomSheet: React.FC<Props> = ({ visible, onClose, children }) => 
           {children}
         </View>
       </KeyboardAvoidingView>
+      <DialogHost active={visible} />
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(4,19,12,0.5)' },
   sheet: {
     backgroundColor: colors.white,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 48,
     paddingHorizontal: 20,
     paddingTop: 10,
   },

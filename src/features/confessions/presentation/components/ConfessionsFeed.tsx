@@ -6,7 +6,6 @@ import {
   FlatList,
   RefreshControl,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -21,6 +20,7 @@ import { ConfessionBuilding, WindowFrame } from './ConfessionBuilding';
 import { OpenWindow } from './OpenWindow';
 import { BottomSheet } from './BottomSheet';
 import { Text, TextInput } from '../../../../components/ui/Text';
+import { showDialog } from '../../../../components/Dialog';
 
 const RULES_SEEN_KEY = 'camplus:confession_rules_seen';
 
@@ -94,19 +94,19 @@ export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
 
   const onLike = async (id: string) => {
     const problem = await toggleLike(id);
-    if (problem) {Alert.alert('No se pudo', problem);}
+    if (problem) {showDialog('No se pudo', problem);}
   };
 
   const confirmDelete = (confession: Confession) => {
     setMenuFor(null);
-    Alert.alert('¿Borrar tu confesión?', 'Se elimina para todos y no se puede recuperar.', [
+    showDialog('¿Borrar tu confesión?', 'Se elimina para todos y no se puede recuperar.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Borrar',
         style: 'destructive',
         onPress: async () => {
           const problem = await remove(confession.id);
-          if (problem) {Alert.alert('No se pudo borrar', problem);}
+          if (problem) {showDialog('No se pudo borrar', problem);}
         },
       },
     ]);
@@ -118,9 +118,9 @@ export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
     setReportFor(null);
     const problem = await report(target.id, reason);
     if (problem) {
-      Alert.alert('No se pudo reportar', problem);
+      showDialog('No se pudo reportar', problem);
     } else {
-      Alert.alert('Gracias por reportar', 'Ya no la verás. Si más personas la reportan, se oculta para todos.');
+      showDialog('Gracias por reportar', 'Ya no la verás. Si más personas la reportan, se oculta para todos.');
     }
   };
 

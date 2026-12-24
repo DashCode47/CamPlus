@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Image, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { Text } from '../../../../components/ui/Text';
 import { isPhoneNumber, openWhatsApp } from '../../../../core/utils/monetization';
 import { offerOf, promotionLook, shortDate, signFor } from '../../utils/benefit-look';
 import { BENEFITS_BACKGROUND } from './BenefitsList';
+import { showDialog } from '../../../../components/Dialog';
 
 interface RouteParams {
   data: {
@@ -141,7 +142,7 @@ const BenefitDetail = () => {
             icon="whatsapp"
             onPress={() =>
               openWhatsApp(establishment.phone, `Hola, vi en CamPlus la promoción "${promotion.title}". ¿Cómo puedo usarla?`)
-                .catch(() => Alert.alert('No se pudo abrir WhatsApp', `Su número es ${establishment.phone}.`))
+                .catch(() => showDialog('No se pudo abrir WhatsApp', `Su número es ${establishment.phone}.`))
             }
           />
         </View>

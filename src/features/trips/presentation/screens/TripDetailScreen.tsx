@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +24,7 @@ import { Avatar } from '../components/Avatar';
 import { RouteMap } from '../components/RouteMap';
 import { SafetySheet } from '../components/SafetySheet';
 import { Seats } from '../components/Seats';
+import { showDialog } from '../../../../components/Dialog';
 
 type TripDetailScreenRouteProp = RouteProp<RideStackParamList, 'TripDetail'>;
 type TripDetailScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'TripDetail'>;
@@ -94,8 +95,8 @@ export const TripDetailScreen = () => {
     }
     const phone = trip.contactPhone;
     openWhatsApp(phone, `Hola, vi en CamPlus tu viaje de ${trip.origin} a ${trip.destination}.`)
-      .then(opened => { if (!opened) {Alert.alert('Teléfono del conductor', phone);} })
-      .catch(() => Alert.alert('No se pudo abrir WhatsApp', `Su número es ${phone}.`));
+      .then(opened => { if (!opened) {showDialog('Teléfono del conductor', phone);} })
+      .catch(() => showDialog('No se pudo abrir WhatsApp', `Su número es ${phone}.`));
   };
 
   const confirmReserve = async () => {

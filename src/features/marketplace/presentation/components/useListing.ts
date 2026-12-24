@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { Alert } from 'react-native';
 import { openWhatsApp } from '../../../../core/utils/monetization';
 import { analytics } from '../../../../services/analytics.service';
 import { Product } from '../../domain/entities/product.entity';
 import { useMarketplaceStore } from '../store/marketplace.store';
+import { showDialog } from '../../../../components/Dialog';
 
 /** What every listing card can do: open, save and write to the seller. */
 export const useListing = (product: Product, onPress: () => void) => {
@@ -21,7 +21,7 @@ export const useListing = (product: Product, onPress: () => void) => {
 
   const toggleSave = () => {
     toggleFavorite(product).catch(() =>
-      Alert.alert('No se pudo guardar', 'Revisa tu conexión e inténtalo de nuevo.'),
+      showDialog('No se pudo guardar', 'Revisa tu conexión e inténtalo de nuevo.'),
     );
   };
 
@@ -31,7 +31,7 @@ export const useListing = (product: Product, onPress: () => void) => {
       ? await openWhatsApp(product.contact, `Hola, vi tu anuncio "${product.title}" en CamPlus. ¿Sigue disponible?`).catch(() => false)
       : false;
     if (!opened) {
-      Alert.alert('Contactar', product.contact || 'Información de contacto no disponible');
+      showDialog('Contactar', product.contact || 'Información de contacto no disponible');
     }
   };
 
