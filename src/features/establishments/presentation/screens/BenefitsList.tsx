@@ -1,23 +1,26 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    View,
-    Text,
-    StyleSheet,
-    ScrollView,
-    TouchableOpacity,
-    Dimensions,
-    Image,
-    ActivityIndicator,
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Dimensions,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BenefitsStackParamList } from '../../../../navigation/types';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
+import { LoadError } from '../../../../components/LoadError';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Promotion, Establishment, isPromotionAvailable } from '../../domain/entities/establishment.entity';
 import { BENEFIT_DETAILS } from '../../../../config/constants';
 import { useEstablishmentStore } from '../store/establishment.store';
+import { Text } from '../../../../components/ui/Text';
+import { Chip } from '../../../../components/ui/Chip';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 type BenefitsScreenNavigationProp = NativeStackNavigationProp<BenefitsStackParamList>;
 
@@ -95,7 +98,7 @@ const MasonryBenefitCard: React.FC<MasonryBenefitCardProps> = ({
                 <View style={styles.masonryFooter}>
                     {establishment.address ? (
                         <View style={styles.masonryDistance}>
-                            <MaterialCommunityIcons name="map-marker" size={14} color="#999" />
+                            <MaterialCommunityIcons name="map-marker" size={14} color={colors.textMuted} />
                             <Text style={styles.masonryDistanceText} numberOfLines={1}>{establishment.address}</Text>
                         </View>
                     ) : <View />}
@@ -129,13 +132,23 @@ export const BenefitsList: React.FC<BenefitsListProps> = ({ query = '', onCount 
 
     const categories = ['Todos', 'Comida', 'Bebidas', 'Entretenimiento', 'Otros'];
 
-    useEffect(() => {
-        let cancelled = false;
-        getEstablishmentsWithPromotions()
-            .then(list => { if (!cancelled) {setEstablishments(list);} })
-            .finally(() => { if (!cancelled) {setLoading(false);} });
-        return () => { cancelled = true; };
+    const [failed, setFailed] = useState(false);
+    const mounted = useRef(true);
+
+    const load = useCallback(async () => {
+        setLoading(true);
+        const list = await getEstablishmentsWithPromotions();
+        if (!mounted.current) {return;}
+        if (list) {setEstablishments(list);}
+        setFailed(!list);
+        setLoading(false);
     }, [getEstablishmentsWithPromotions]);
+
+    useEffect(() => {
+        mounted.current = true;
+        load();
+        return () => { mounted.current = false; };
+    }, [load]);
 
     const promotionsWithEstablishments = useMemo(() => {
         const allPromotionsData: Array<{ promotion: Promotion; establishment: Establishment }> = [];
@@ -172,8 +185,8 @@ export const BenefitsList: React.FC<BenefitsListProps> = ({ query = '', onCount 
         [establishments],
     );
     useEffect(() => {
-        if (!loading) {onCount?.(totalBenefits);}
-    }, [loading, totalBenefits, onCount]);
+        if (!loading && !failed) {onCount?.(totalBenefits);}
+    }, [loading, failed, totalBenefits, onCount]);
 
     return (
         <View style={styles.container}>
@@ -188,21 +201,12 @@ export const BenefitsList: React.FC<BenefitsListProps> = ({ query = '', onCount 
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.categorySlider}>
                     {categories.map((category) => (
-                        <TouchableOpacity
+                        <Chip
                             key={category}
-                            style={[
-                                styles.categoryChip,
-                                selectedCategory === category && styles.categoryChipActive,
-                            ]}
-                            onPress={() => setSelectedCategory(category)}>
-                            <Text
-                                style={[
-                                    styles.categoryChipText,
-                                    selectedCategory === category && styles.categoryChipTextActive,
-                                ]}>
-                                {category}
-                            </Text>
-                        </TouchableOpacity>
+                            label={category}
+                            selected={selectedCategory === category}
+                            onPress={() => setSelectedCategory(category)}
+                        />
                     ))}
                 </ScrollView>
 
@@ -252,14 +256,13 @@ export const BenefitsList: React.FC<BenefitsListProps> = ({ query = '', onCount 
                             </View>
                         </View>
                     ) : (
-                        <View style={styles.emptyState}>
-                            <MaterialCommunityIcons name="tag-off" size={48} color="#ccc" />
-                            <Text style={styles.emptyStateText}>
-                                {query.trim() || selectedCategory !== 'Todos'
-                                    ? 'Ningún beneficio coincide'
-                                    : 'No hay beneficios disponibles'}
-                            </Text>
-                        </View>
+                        failed ? <LoadError what="los descuentos" onRetry={load} /> :
+                        <EmptyState
+                            icon="tag-off"
+                            title={query.trim() || selectedCategory !== 'Todos'
+                                ? 'Ningún beneficio coincide'
+                                : 'No hay beneficios disponibles'}
+                        />
                     )}
                 </View>
             </ScrollView>
@@ -278,30 +281,11 @@ const styles = StyleSheet.create({
     scrollContent: {
         paddingBottom: 100,
     },
+    // Same filter chips as Mercado: light, so they read as filters inside a section.
     categorySlider: {
         paddingHorizontal: 20,
-        paddingVertical: 16,
-        gap: 12,
-    },
-    categoryChip: {
-        paddingHorizontal: 20,
-        paddingVertical: 8,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: colors.primary,
-        backgroundColor: colors.white,
-        marginRight: 12,
-    },
-    categoryChipActive: {
-        backgroundColor: colors.primary,
-    },
-    categoryChipText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: colors.primary,
-    },
-    categoryChipTextActive: {
-        color: colors.white,
+        paddingVertical: 12,
+        gap: 8,
     },
     section: {
         paddingHorizontal: 20,
@@ -406,7 +390,7 @@ const styles = StyleSheet.create({
     },
     masonryDistanceText: {
         fontSize: 11,
-        color: '#999',
+        color: colors.textMuted,
         flexShrink: 1,
     },
     masonryActionButton: {
@@ -420,15 +404,5 @@ const styles = StyleSheet.create({
     loadingContainer: {
         paddingVertical: 40,
         alignItems: 'center',
-    },
-    emptyState: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 60,
-    },
-    emptyStateText: {
-        marginTop: 16,
-        fontSize: 16,
-        color: '#999',
     },
 });

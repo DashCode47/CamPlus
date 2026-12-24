@@ -36,6 +36,8 @@ type Product = {
   authorId: string;
   contact: string | null;
   isActive: boolean;
+  sold_at: string | null;
+  expires_at: string;
   isFeatured: boolean;
   featuredUntil: string | null;
   created_at: string;
@@ -53,6 +55,10 @@ async function load() {
   return { products, authors };
 }
 
+/** What students see: not taken down, sold or expired. */
+const listed = (p: { isActive: boolean; sold_at: string | null; expires_at: string }) =>
+  p.isActive && !p.sold_at && new Date(p.expires_at) > new Date();
+
 export default function Products() {
   const data = useLoader(load);
   const [view, setView] = useState<View>('ACTIVE');
@@ -69,7 +75,7 @@ export default function Products() {
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return all.filter((p) => {
-      if (view === 'ACTIVE' && !p.isActive) return false;
+      if (view === 'ACTIVE' && !listed(p)) return false;
       if (view === 'RETIRED' && p.isActive) return false;
       if (view === 'FEATURED' && !(p.isActive && featuredNow(p))) return false;
       if (category && p.category !== category) return false;
@@ -119,7 +125,7 @@ export default function Products() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'ACTIVE', label: 'En venta', count: data.data ? all.filter((p) => p.isActive).length : null },
+            { value: 'ACTIVE', label: 'En venta', count: data.data ? all.filter(listed).length : null },
             { value: 'FEATURED', label: 'Destacados', count: data.data ? all.filter((p) => p.isActive && featuredNow(p)).length : null },
             { value: 'RETIRED', label: 'Retirados', count: data.data ? all.filter((p) => !p.isActive).length : null },
           ]}
@@ -142,6 +148,7 @@ export default function Products() {
                     <div>
                       <button className="flex items-center gap-2 text-left font-medium hover:underline" onClick={() => setPreview(p)}>
                         {p.title} {featuredNow(p) && <Badge tone="gold">Destacado</Badge>}
+                        {p.sold_at ? <> <Badge>Vendido</Badge></> : new Date(p.expires_at) <= new Date() ? <> <Badge>Vencido</Badge></> : null}
                       </button>
                       <div className="text-xs text-stone-500">{PRODUCT_CATEGORIES[p.category] ?? p.category}</div>
                     </div>

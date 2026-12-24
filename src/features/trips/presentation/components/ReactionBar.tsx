@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text } from 'react-native-paper';
+
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { Text } from '../../../../components/ui/Text';
+import { colors } from '../../../../config/colors';
 
 interface ReactionBarProps {
   likes: number;
@@ -43,7 +45,7 @@ export const ReactionBar = ({
         <MaterialCommunityIcons
           name="comment-outline"
           size={20}
-          color="#888888"
+          color={colors.textMuted}
         />
         <Text style={styles.reactionText}>{comments}</Text>
       </TouchableOpacity>
@@ -55,7 +57,7 @@ export const ReactionBar = ({
         <MaterialCommunityIcons
           name="share-outline"
           size={20}
-          color="#888888"
+          color={colors.textMuted}
         />
         <Text style={styles.reactionText}>Compartir</Text>
       </TouchableOpacity>
@@ -86,7 +88,7 @@ const styles = StyleSheet.create({
   reactionText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#888888',
+    color: colors.textMuted,
   },
   likedText: {
     color: '#FF0000',

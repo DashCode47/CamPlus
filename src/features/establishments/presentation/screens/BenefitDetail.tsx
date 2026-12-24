@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import {
-  Text,
   View,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   StatusBar,
-  SafeAreaView,
   Image,
+  Alert,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
@@ -18,6 +17,10 @@ import { useHideNavbar } from "../../../../hooks/useHideNavbar";
 import { Promotion } from '../../domain/entities/establishment.entity';
 import { Establishment } from '../../domain/entities/establishment.entity';
 import EstablishmentModal from '../components/EstablishmentModal';
+import { Button } from '../../../../components/ui/Button';
+import { Text } from '../../../../components/ui/Text';
+import { isPhoneNumber, openWhatsApp } from '../../../../core/utils/monetization';
+import { HeaderButton } from '../../../../components/ScreenHeader';
 
 interface RouteParams {
   data: {
@@ -33,14 +36,13 @@ const BenefitDetail = () => {
   const { data } = (route.params || {}) as RouteParams;
   const promotion = data?.promotion;
   const establishment = data?.establishment;
-  const [isFavorite, setIsFavorite] = useState(false);
   const [showEstablishmentModal, setShowEstablishmentModal] = useState(false);
 
   useHideNavbar(true);
 
   if (!establishment) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <Text style={{ color: '#64748B' }}>Detalles no disponibles</Text>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -48,7 +50,7 @@ const BenefitDetail = () => {
         >
           <Text style={{ color: 'white' }}>Volver</Text>
         </TouchableOpacity>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -86,42 +88,13 @@ const BenefitDetail = () => {
     }
   };
 
-  // Share handler
-  const handleShare = () => {
-    // TODO: Implement share functionality
-    console.log('Share promotion');
-  };
-
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
       {/* Simplified Header */}
-      <View style={[styles.header, { paddingTop: insets.top }]}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.7}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={colors.primaryDark} />
-        </TouchableOpacity>
-        <View style={styles.headerRight}>
-          <TouchableOpacity
-            style={styles.headerButton}
-            onPress={() => setIsFavorite(!isFavorite)}
-            activeOpacity={0.7}>
-            <MaterialCommunityIcons
-              name={isFavorite ? 'heart' : 'heart-outline'}
-              size={24}
-              color={colors.primaryDark}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.headerButton}
-            onPress={handleShare}
-            activeOpacity={0.7}>
-            <MaterialCommunityIcons name="share-variant" size={24} color={colors.primaryDark} />
-          </TouchableOpacity>
-        </View>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <HeaderButton icon="arrow-left" onPress={() => navigation.goBack()} accessibilityLabel="Volver" />
       </View>
 
       <ScrollView
@@ -195,13 +168,40 @@ const BenefitDetail = () => {
         </View>
 
         {/* Description Section */}
-        {promotion.description && (
+        {promotion?.description && (
           <View style={styles.descriptionSection}>
             <Text style={styles.description}>
               {promotion.description}
             </Text>
           </View>
         )}
+
+        {/* How to use it, right after what it is */}
+        {promotion ? (
+          <View style={styles.howCard}>
+            <Text style={styles.howTitle}>Cómo usarlo</Text>
+            <Text style={styles.howText}>
+              {promotion.howToUse
+                ?? `Antes de pagar, pregunta en ${establishment.name} por esta promoción de CamPlus y muéstrales esta pantalla.`}
+            </Text>
+            <Text style={styles.howSubtitle}>Condiciones</Text>
+            <Text style={styles.howText}>
+              {promotion.conditions ?? 'Además de lo que dice arriba, el negocio no indicó otras condiciones. Confírmalas antes de comprar.'}
+            </Text>
+            {isPhoneNumber(establishment.phone) ? (
+              <Button
+                label="Preguntar por WhatsApp"
+                icon="whatsapp"
+                variant="secondary"
+                style={styles.howButton}
+                onPress={() =>
+                  openWhatsApp(establishment.phone, `Hola, vi en CamPlus la promoción "${promotion.title}". ¿Cómo puedo usarla?`)
+                    .catch(() => Alert.alert('No se pudo abrir WhatsApp', `Su número es ${establishment.phone}.`))
+                }
+              />
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Establishment Card */}
         {establishment.name && (
@@ -221,7 +221,7 @@ const BenefitDetail = () => {
                       resizeMode="cover"
                     />
                   ) : (
-                    <MaterialCommunityIcons name="store" size={24} color="#94A3B8" />
+                    <MaterialCommunityIcons name="store" size={24} color={colors.textMuted} />
                   )}
                 </View>
                 <View style={styles.establishmentInfo}>
@@ -236,33 +236,12 @@ const BenefitDetail = () => {
                 </View>
               </View>
               <View style={styles.chevronButton}>
-                <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+                <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
               </View>
             </TouchableOpacity>
           </View>
         )}
-
-        {/* Terms Preview */}
-        <View style={styles.termsSection}>
-          <View style={styles.termsContent}>
-            <MaterialCommunityIcons name="information-outline" size={16} color="#94A3B8" />
-            <Text style={styles.termsText}>
-              Válido solo para productos seleccionados. No acumulable con otras promociones.
-            </Text>
-          </View>
-        </View>
       </ScrollView>
-
-      {/* Sticky Bottom CTA */}
-      {/* <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
-        <TouchableOpacity
-          style={styles.ctaButton}
-          activeOpacity={0.9}>
-          <View style={styles.ctaAccent} />
-          <Text style={styles.ctaButtonText}>Canjear Beneficio</Text>
-          <MaterialCommunityIcons name="ticket-confirmation" size={24} color={colors.accent} />
-        </TouchableOpacity>
-      </View> */}
 
       {/* Establishment Modal */}
       <EstablishmentModal
@@ -270,7 +249,7 @@ const BenefitDetail = () => {
         onClose={() => setShowEstablishmentModal(false)}
         establishment={establishment}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -287,23 +266,25 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: 'transparent',
   },
-  headerButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    gap: 16,
-  },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
     paddingBottom: 100,
   },
+  howCard: {
+    marginHorizontal: 16,
+    marginBottom: 24,
+    padding: 16,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: '#E8EEEB',
+  },
+  howTitle: { fontSize: 18, fontWeight: '700', color: colors.primaryDark, marginBottom: 6 },
+  howSubtitle: { fontSize: 14, fontWeight: '700', color: colors.primaryDark, marginTop: 14, marginBottom: 4 },
+  howText: { fontSize: 15, lineHeight: 22, color: colors.textSecondary },
+  howButton: { marginTop: 16 },
   heroSection: {
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -436,10 +417,10 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   description: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '400',
     color: '#475569',
-    lineHeight: 28,
+    lineHeight: 25,
   },
   establishmentSection: {
     paddingHorizontal: 16,
@@ -448,7 +429,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: colors.textMuted,
     letterSpacing: 2,
     paddingHorizontal: 4,
     marginBottom: 12,
@@ -510,63 +491,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  termsSection: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  termsContent: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  termsText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#94A3B8',
-    lineHeight: 18,
-  },
-  bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  ctaButton: {
-    width: '100%',
-    height: 56,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    position: 'relative',
-    overflow: 'hidden',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  ctaAccent: {
-    position: 'absolute',
-    left: -16,
-    top: -16,
-    width: 48,
-    height: 48,
-    backgroundColor: 'rgba(247, 182, 52, 0.2)',
-    borderRadius: 24,
-  },
-  ctaButtonText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
   },
 });
 

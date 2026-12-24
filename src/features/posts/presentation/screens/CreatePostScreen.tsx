@@ -4,12 +4,10 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
-  Text,
   ScrollView,
-  TextInput,
   Modal,
-  } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+} from 'react-native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PostStackParamList } from '../../../../navigation/types';
 import { useAuthStore, useMarketplaceStore } from '../../../../store';
@@ -19,6 +17,20 @@ import * as ImagePicker from 'react-native-image-picker';
 import { colors } from '../../../../config/colors';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { cleanPriceInput, parsePrice, priceToInput } from '../../../../core/utils/price';
+import { Text, TextInput } from '../../../../components/ui/Text';
+import { Button } from '../../../../components/ui/Button';
+
+// Form label → stored category.
+const categoryMap: Record<string, ProductCategory> = {
+  'Tecnología': 'TECHNOLOGY',
+  'Libros': 'BOOKS',
+  'Ropa': 'UNIFORMS',
+  'Hogar': 'HOME',
+  'Servicios': 'SERVICES',
+  'Arriendos': 'HOUSING',
+  'Otros': 'OTHER',
+};
 
 type CreatePostScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'CreatePost'>;
 
@@ -49,16 +61,24 @@ const removeStyles = StyleSheet.create({
 });
 
 export const CreatePostScreen = () => {
-  const [title, setTitle] = useState('');
-  const [price, setPrice] = useState('');
+  const route = useRoute<RouteProp<PostStackParamList, 'CreatePost'>>();
+  const editing = route.params?.product;
+  const [title, setTitle] = useState(editing?.title ?? '');
+  const [price, setPrice] = useState(editing && editing.price > 0 ? priceToInput(editing.price) : '');
   const currency = 'USD'; // Ecuador uses US dollars
-  const [paymentMethod, setPaymentMethod] = useState('Todas');
-  const [category, setCategory] = useState('');
-  const [description, setDescription] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [askPrice, setAskPrice] = useState(!!editing && !(editing.price > 0));
+  // Opened from the Arriendos section: start with that category picked.
+  const [category, setCategory] = useState(() => {
+    const preset = editing?.category ?? route.params?.category;
+    return preset ? Object.keys(categoryMap).find(k => categoryMap[k] === preset) ?? '' : '';
+  });
+  const [description, setDescription] = useState(editing?.description ?? '');
+  const [phoneNumber, setPhoneNumber] = useState(editing?.contact ?? '');
   const [loading, setLoading] = useState(false);
-  const [images, setImages] = useState<{ uri: string; base64?: string; type: string; name: string }[]>([]);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  // Photos without base64 are already saved (editing).
+  const [images, setImages] = useState<{ uri: string; base64?: string; type: string; name: string }[]>(
+    () => (editing?.imageUrls ?? []).map(uri => ({ uri, type: 'image/jpeg', name: uri })),
+  );
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
@@ -66,7 +86,7 @@ export const CreatePostScreen = () => {
   const navigation = useNavigation<CreatePostScreenNavigationProp>();
   const { user } = useAuthStore();
 
-  const { createProduct } = useMarketplaceStore();
+  const { createProduct, updateProduct } = useMarketplaceStore();
 
   useHideNavbar(true);
 
@@ -124,8 +144,10 @@ export const CreatePostScreen = () => {
       return;
     }
 
-    if (!price.trim()) {
-      showError('El precio es requerido');
+    // Stored as 0, which the Marketplace shows as "Consultar".
+    const priceNumber = askPrice ? 0 : parsePrice(price);
+    if (priceNumber === null || (!askPrice && priceNumber <= 0)) {
+      showError('Escribe un precio o marca "Precio a consultar"');
       return;
     }
 
@@ -143,45 +165,53 @@ export const CreatePostScreen = () => {
       setLoading(true);
       if (!user) throw new Error('Usuario no autenticado');
 
+      const newImages = images.filter(img => img.base64).map(img => ({ base64: img.base64!, type: img.type, name: img.name }));
+
+      if (editing) {
+        await updateProduct(editing, {
+          title: title.trim(),
+          description: description.trim(),
+          price: priceNumber,
+          category: categoryMap[category] ?? 'OTHER',
+          contact: phoneNumber.trim(),
+          imageUrls: images.filter(img => !img.base64).map(img => img.uri),
+        }, newImages);
+        navigation.goBack();
+        return;
+      }
+
       await createProduct({
         title: title.trim(),
         description: description.trim(),
-        price: parseFloat(price),
+        price: priceNumber,
         category: categoryMap[category] ?? 'OTHER',
-        images: images.filter(img => img.base64).map(img => ({
-          base64: img.base64!,
-          type: img.type,
-          name: img.name,
-        })),
+        images: newImages,
         contact: phoneNumber.trim(),
         authorId: user.id,
       });
       setShowSuccessModal(true);
     } catch (error: any) {
-      showError(error.message || 'No se pudo crear la publicación. Intenta nuevamente.');
+      console.warn('Saving listing:', error?.message);
+      showError(editing
+        ? 'No se guardaron los cambios. Revisa tu conexión e intenta de nuevo.'
+        : 'No se pudo publicar. Revisa tu conexión e intenta de nuevo.');
     } finally {
       setLoading(false);
     }
   };
 
-  const categoryMap: Record<string, ProductCategory> = {
-    'Tecnología': 'TECHNOLOGY',
-    'Libros': 'BOOKS',
-    'Ropa': 'UNIFORMS',
-    'Servicios': 'SERVICES',
-    'Arriendos': 'HOUSING',
-    'Otros': 'OTHER',
-  };
 
-  const paymentMethods = ['Todas', 'Efectivo', 'Transferencia', 'Tarjeta'];
-  const categories = ['Tecnología', 'Libros', 'Ropa', 'Arriendos', 'Servicios', 'Otros'];
+
+  const categories = ['Tecnología', 'Libros', 'Ropa', 'Hogar', 'Arriendos', 'Servicios', 'Otros'];
 
   return (
     <View style={styles.container}>
       {/* Header */}
-      <ScreenHeader title="Crear publicación" onBack={() => navigation.goBack()} />
+      <ScreenHeader title={editing ? 'Editar anuncio' : 'Crear publicación'} onBack={() => navigation.goBack()} />
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
@@ -192,7 +222,7 @@ export const CreatePostScreen = () => {
           <TextInput
             style={styles.titleInput}
             placeholder="Ej: Vendo calculadora Casio"
-            placeholderTextColor="#B6B6B6"
+            placeholderTextColor={colors.textMuted}
             value={title}
             onChangeText={setTitle}
           />
@@ -203,6 +233,9 @@ export const CreatePostScreen = () => {
           <TouchableOpacity
             style={styles.mainImageContainer}
             onPress={handleImagePick}
+            accessible={!images[0]}
+            accessibilityRole="button"
+            accessibilityLabel="Agregar foto principal"
             activeOpacity={0.8}>
             {images[0] ? (
               <>
@@ -221,6 +254,9 @@ export const CreatePostScreen = () => {
                 key={index}
                 style={styles.sideImageContainer}
                 onPress={handleImagePick}
+                accessible={!images[index]}
+                accessibilityRole="button"
+                accessibilityLabel="Agregar otra foto"
                 activeOpacity={0.8}>
                 {images[index] ? (
                   <>
@@ -237,18 +273,10 @@ export const CreatePostScreen = () => {
           </View>
         </View>
 
-        {/* Objetivo Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Objetivo</Text>
-          <TouchableOpacity style={styles.saleButton}>
-            <Text style={styles.saleButtonText}>Venta</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* Precio Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Precio</Text>
-          <View style={styles.priceContainer}>
+          <View style={[styles.priceContainer, askPrice && styles.priceDisabled]}>
             <View
               style={styles.currencySelector}>
               <Text style={styles.currencyText}>{currency}</Text>
@@ -258,37 +286,32 @@ export const CreatePostScreen = () => {
               <TextInput
                 style={styles.priceInput}
                 placeholder="0.00"
-                placeholderTextColor="#B6B6B6"
-                value={price}
+                placeholderTextColor={colors.textMuted}
+                value={askPrice ? '' : price}
+                editable={!askPrice}
                 onChangeText={(text) => {
-                  const cleaned = text.replace(/[^0-9.]/g, '');
-                  const parts = cleaned.split('.');
-                  if (parts.length > 2) return;
-                  if (parts[1] && parts[1].length > 2) return;
-                  setPrice(cleaned);
+                  const cleaned = cleanPriceInput(text);
+                  if (cleaned !== null) {setPrice(cleaned);}
                 }}
                 keyboardType="decimal-pad"
               />
             </View>
           </View>
-        </View>
-
-        {/* Métodos de pago Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Métodos de pago permitidos</Text>
           <TouchableOpacity
-            style={styles.paymentSelector}
-            onPress={() => setShowPaymentModal(true)}>
-            <View style={styles.paymentSelectorLeft}>
-              <View style={styles.paymentIcon}>
-                <Text style={styles.paymentIconText}>$</Text>
-              </View>
-              <View style={styles.paymentTextContainer}>
-                <Text style={styles.paymentLabel}>Seleccione como desea recibir el pago</Text>
-                <Text style={styles.paymentValue}>{paymentMethod}</Text>
-              </View>
+            style={styles.askPrice}
+            onPress={() => setAskPrice(!askPrice)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: askPrice }}
+            accessibilityLabel="Precio a consultar">
+            <MaterialCommunityIcons
+              name={askPrice ? 'checkbox-marked' : 'checkbox-blank-outline'}
+              size={24}
+              color={colors.primary}
+            />
+            <View style={styles.askPriceText}>
+              <Text style={styles.askPriceTitle}>Precio a consultar</Text>
+              <Text style={styles.askPriceHint}>El anuncio dirá "Consultar" en lugar del precio.</Text>
             </View>
-            <MaterialCommunityIcons name="chevron-down" size={24} color="#131413" />
           </TouchableOpacity>
         </View>
 
@@ -299,7 +322,7 @@ export const CreatePostScreen = () => {
             style={styles.categoryInput}
             onPress={() => setShowCategoryModal(true)}>
             <Text style={[styles.categoryInputText, !category && styles.categoryPlaceholder]}>
-              {category || 'Seleccione una categoría'}
+              {category || 'Selecciona una categoría'}
             </Text>
             <MaterialCommunityIcons name="chevron-down" size={24} color="#131413" />
           </TouchableOpacity>
@@ -310,8 +333,8 @@ export const CreatePostScreen = () => {
           <Text style={styles.sectionTitle}>Descripción</Text>
           <TextInput
             style={styles.descriptionInput}
-            placeholder="Escriba una descripción del producto..."
-            placeholderTextColor="#B6B6B6"
+            placeholder="Escribe una descripción del producto..."
+            placeholderTextColor={colors.textMuted}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -326,10 +349,10 @@ export const CreatePostScreen = () => {
           <TextInput
             style={styles.contactInput}
             placeholder="000 000 0000"
-            placeholderTextColor="#B6B6B6"
+            placeholderTextColor={colors.textMuted}
             value={phoneNumber}
             onChangeText={(text) => {
-              const cleaned = text.replace(/[^0-9\s]/g, '');
+              const cleaned = text.replace(/[^0-9+\s]/g, '');
               setPhoneNumber(cleaned);
             }}
             keyboardType="phone-pad"
@@ -339,53 +362,9 @@ export const CreatePostScreen = () => {
 
       {/* Action Buttons */}
       <View style={styles.actionButtons}>
-        <TouchableOpacity
-          style={styles.cancelButton}
-          onPress={() => navigation.goBack()}
-          disabled={loading}>
-          <Text style={styles.cancelButtonText}>Cancelar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.publishButton}
-          onPress={handleSubmit}
-          disabled={loading}>
-          <Text style={styles.publishButtonText}>
-            {loading ? 'Publicando...' : 'Publicar'}
-          </Text>
-        </TouchableOpacity>
+        <Button label="Cancelar" variant="secondary" onPress={() => navigation.goBack()} disabled={loading} style={styles.actionButton} />
+        <Button label={editing ? 'Guardar' : 'Publicar'} onPress={handleSubmit} loading={loading} style={styles.actionButton} />
       </View>
-
-      {/* Payment Method Modal */}
-      <Modal
-        visible={showPaymentModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowPaymentModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Métodos de Pago</Text>
-              <TouchableOpacity onPress={() => setShowPaymentModal(false)}>
-                <MaterialCommunityIcons name="close" size={24} color="#131413" />
-              </TouchableOpacity>
-            </View>
-            {paymentMethods.map((method) => (
-              <TouchableOpacity
-                key={method}
-                style={styles.modalOption}
-                onPress={() => {
-                  setPaymentMethod(method);
-                  setShowPaymentModal(false);
-                }}>
-                <Text style={styles.modalOptionText}>{method}</Text>
-                {paymentMethod === method && (
-                  <MaterialCommunityIcons name="check" size={24} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-      </Modal>
 
       {/* Category Modal */}
       <Modal
@@ -396,8 +375,8 @@ export const CreatePostScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar Categoría</Text>
-              <TouchableOpacity onPress={() => setShowCategoryModal(false)}>
+              <Text style={styles.modalTitle}>Seleccionar categoría</Text>
+              <TouchableOpacity onPress={() => setShowCategoryModal(false)} accessibilityRole="button" accessibilityLabel="Cerrar">
                 <MaterialCommunityIcons name="close" size={24} color="#131413" />
               </TouchableOpacity>
             </View>
@@ -456,9 +435,9 @@ export const CreatePostScreen = () => {
             <View style={styles.successIconContainer}>
               <MaterialCommunityIcons name="check-circle" size={64} color={colors.success} />
             </View>
-            <Text style={styles.successTitle}>¡Publicación Creada!</Text>
+            <Text style={styles.successTitle}>¡Publicación creada!</Text>
             <Text style={styles.successMessage}>
-              Tu publicación ha sido creada exitosamente y ya está disponible en el marketplace.
+              Ya está en el Mercado durante 60 días. En Mis publicaciones puedes editarla, renovarla o marcarla como vendida.
             </Text>
             <TouchableOpacity
               style={styles.successButton}
@@ -551,18 +530,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#131413',
   },
-  saleButton: {
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    alignSelf: 'flex-start',
-  },
-  saleButtonText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.white,
-  },
+  priceDisabled: { opacity: 0.45 },
+  askPrice: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginTop: 8 },
+  askPriceText: { flex: 1 },
+  askPriceTitle: { fontSize: 15, fontWeight: '600', color: '#131413' },
+  askPriceHint: { fontSize: 13, color: '#5F6461' },
   priceContainer: {
     flexDirection: 'row',
     backgroundColor: colors.white,
@@ -593,55 +565,13 @@ const styles = StyleSheet.create({
   },
   pricePrefix: {
     fontSize: 16,
-    color: '#B6B6B6',
+    color: colors.textMuted,
     marginRight: 4,
   },
   priceInput: {
     flex: 1,
     fontSize: 16,
     color: '#131413',
-  },
-  paymentSelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    padding: 16,
-  },
-  paymentSelectorLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: 12,
-  },
-  paymentIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  paymentIconText: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#131413',
-  },
-  paymentTextContainer: {
-    flex: 1,
-  },
-  paymentLabel: {
-    fontSize: 12,
-    color: '#B6B6B6',
-    marginBottom: 4,
-  },
-  paymentValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#383938',
   },
   modalOverlay: {
     flex: 1,
@@ -692,7 +622,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   categoryPlaceholder: {
-    color: '#B6B6B6',
+    color: colors.textMuted,
   },
   descriptionInput: {
     backgroundColor: '#F5F5F5',
@@ -717,32 +647,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
   },
-  cancelButton: {
-    flex: 1,
-    backgroundColor: '#E8F5E9',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelButtonText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  publishButton: {
-    flex: 1,
-    backgroundColor: '#131413',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  publishButtonText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.white,
-  },
+  actionButton: { flex: 1 },
   successModalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',

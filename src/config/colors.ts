@@ -16,6 +16,12 @@ export const colors = {
   black: '#222222',
   white: '#fff',
   
+  // Texto y bordes. textMuted es el gris más claro permitido para texto sobre blanco (contraste 4,8).
+  text: '#222222',
+  textSecondary: '#5F6461',
+  textMuted: '#6B7280',
+  border: '#DADFDC',
+
   // Colores adicionales (mantenidos para compatibilidad)
   secondary: '#fdc332',
   tertiary: '#ff9101',

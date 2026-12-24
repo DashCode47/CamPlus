@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { Plan, PlanParticipantStatus } from '../../domain/entities/plan.entity';
 import { categoryMeta, formatPlanTime, pendingRequests, requestsLabel, spotsLeft } from '../utils/plan-format';
+import { Text } from '../../../../components/ui/Text';
+import { cardSummary } from '../../../../core/utils/a11y';
 
 interface PlanRowProps {
   plan: Plan;
@@ -54,12 +56,14 @@ export const PlanRow: React.FC<PlanRowProps> = ({ plan, joining, onPress, onJoin
   }
 
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.85}>
+    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.85} accessible={false}>
       <View style={[styles.tile, { backgroundColor: meta.tint }]}>
         <Text style={styles.emoji}>{meta.emoji}</Text>
       </View>
 
-      <View style={styles.body}>
+      <View
+        style={styles.body}
+        {...cardSummary([plan.title, formatPlanTime(plan.startTime), plan.locationName, spotsText].filter(Boolean).join(', '), onPress)}>
         <Text style={styles.title} numberOfLines={1}>{plan.title}</Text>
         <View style={styles.metaRow}>
           <MaterialCommunityIcons name="clock-outline" size={13} color="#6B7280" />
@@ -148,14 +152,14 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { fontSize: 13, fontFamily: FONT_FAMILY.MEDIUM, color: '#6B7280' },
   shrink: { flexShrink: 1 },
-  dot: { fontSize: 13, color: '#9CA3AF', marginHorizontal: 2 },
+  dot: { fontSize: 13, color: colors.textMuted, marginHorizontal: 2 },
   avatars: { flexDirection: 'row', marginRight: 4 },
   avatar: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.white },
   avatarOverlap: { marginLeft: -6 },
   avatarEmpty: { backgroundColor: '#D1FAE5', alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { fontSize: 9, fontFamily: FONT_FAMILY.BOLD, color: colors.primary },
-  spots: { fontSize: 12, fontFamily: FONT_FAMILY.SEMI_BOLD, color: colors.success },
-  spotsFull: { color: '#9CA3AF' },
+  spots: { fontSize: 12, fontFamily: FONT_FAMILY.SEMI_BOLD, color: colors.primary },
+  spotsFull: { color: colors.textMuted },
   action: {
     minWidth: 76,
     height: 36,

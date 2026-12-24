@@ -52,7 +52,7 @@ export const CommentInput = ({
             style={styles.input}
             contentStyle={styles.inputContent}
             outlineStyle={styles.inputOutline}
-            placeholderTextColor="#888888"
+            placeholderTextColor={colors.textMuted}
             editable={!disabled}
             multiline
           />
@@ -60,8 +60,7 @@ export const CommentInput = ({
           <TouchableOpacity
             style={[styles.sendButton, disabled && styles.sendButtonDisabled]}
             onPress={onSubmit}
-            disabled={disabled || !value.trim()}
-          >
+            disabled={disabled || !value.trim()} accessibilityRole="button" accessibilityLabel="Enviar">
             <MaterialCommunityIcons
               name="send"
               size={20}

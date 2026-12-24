@@ -1,6 +1,6 @@
 import messaging from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance } from '@notifee/react-native';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { handleNotificationData } from '../features/notifications/services/notification-tap';
 
@@ -33,8 +33,13 @@ export async function notifyPush(event: PushEvent): Promise<void> {
   }
 }
 
-// Solicitar permisos (iOS)
+// Solicitar permisos. Solo desde una pantalla que explique para qué: iOS pregunta una sola vez.
 export async function requestNotificationPermission(): Promise<boolean> {
+  // Android 13+ requiere permiso explícito (POST_NOTIFICATIONS)
+  if (Platform.OS === 'android' && Platform.Version >= 33) {
+    const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+    return result === PermissionsAndroid.RESULTS.GRANTED;
+  }
   const authStatus = await messaging().requestPermission();
   return (
     authStatus === messaging.AuthorizationStatus.AUTHORIZED ||

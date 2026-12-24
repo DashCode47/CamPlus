@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { Establishment } from '../../domain/entities/establishment.entity';
 import { analytics } from '../../../../services/analytics.service';
+import { Text } from '../../../../components/ui/Text';
 
 interface EstablishmentCardProps {
     establishment: Establishment;
@@ -70,7 +71,7 @@ export const EstablishmentCard: React.FC<EstablishmentCardProps> = ({ establishm
 
                 {establishment.address ? (
                     <View style={styles.establishmentCardAddress}>
-                        <MaterialCommunityIcons name="map-marker-outline" size={13} color="#999" />
+                        <MaterialCommunityIcons name="map-marker-outline" size={13} color={colors.textMuted} />
                         <Text style={styles.establishmentCardAddressText} numberOfLines={1}>
                             {establishment.address}
                         </Text>
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
     },
     establishmentCardDescription: {
         fontSize: 13,
-        color: '#777',
+        color: colors.textMuted,
         lineHeight: 18,
     },
     establishmentCardAddress: {
@@ -176,7 +177,7 @@ const styles = StyleSheet.create({
     },
     establishmentCardAddressText: {
         fontSize: 12,
-        color: '#999',
+        color: colors.textMuted,
         flexShrink: 1,
     },
     establishmentCardChevron: {

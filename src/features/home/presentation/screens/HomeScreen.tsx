@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -12,9 +11,11 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { HomeStackParamList } from '../../../../navigation/types';
+import type { EventStackParamList, HomeStackParamList } from '../../../../navigation/types';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
+import { LoadError } from '../../../../components/LoadError';
+import { useEstablishmentStore } from '../../../establishments/presentation/store/establishment.store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { globalStyles } from '../../../../config/globalStyles';
 import { navigationRef } from '../../../../navigation/RootNavigator';
@@ -31,6 +32,8 @@ import { MyDayCard } from '../../../schedule/presentation/components/MyDayCard';
 import { useScheduleStore } from '../../../schedule/presentation/store/schedule.store';
 import { todayHeadline } from '../../../schedule/utils/schedule.utils';
 import { isSetupDone } from '../../../onboarding/utils/setup-storage';
+import { ConfessionsHighlight } from '../../../confessions/presentation/components/ConfessionsHighlight';
+import { Text } from '../../../../components/ui/Text';
 
 type NavigationProp = NativeStackNavigationProp<HomeStackParamList>;
 
@@ -63,6 +66,12 @@ export const HomeScreen: React.FC = () => {
     banners,
     bannersLoading,
   } = useHome();
+  const benefitsError = useEstablishmentStore(state => state.error);
+  const retryHome = () => {
+    fetchEstablishments();
+    getClosestEvent();
+    fetchActiveBanners();
+  };
 
   useDigestScheduler();
 
@@ -112,10 +121,11 @@ export const HomeScreen: React.FC = () => {
     analytics.trackImpressions('ESTABLISHMENT', benefitItems.map(i => i.establishment.id));
   }, [benefitItems]);
 
-  const openTab = (tab: string) => () => navigation.getParent()?.navigate(tab as never);
-  // "Ver planes para hoy" lands on the Planes view of the Eventos tab.
-  const openPlans = () =>
-    navigation.getParent()?.navigate('events' as never, { screen: 'EventsList', params: { tab: 'planes' } } as never);
+  // The Comunidad tab is registered as 'events'. "Ver planes para hoy" lands on Planes;
+  // the confessions card on Confesiones (with the composer open for "Confesar").
+  const openCommunity = (params: EventStackParamList['EventsList']) =>
+    navigation.getParent()?.navigate('events' as never, { screen: 'EventsList', params } as never);
+  const openPlans = () => openCommunity({ tab: 'planes' });
   // The Negocios tab is registered as 'posts'; it opens on its Beneficios view.
   const openBenefits = () =>
     navigation.getParent()?.navigate('posts' as never, { screen: 'BenefitsList', params: { segment: 'benefits' } } as never);
@@ -137,13 +147,6 @@ export const HomeScreen: React.FC = () => {
   const scheduleClasses = useScheduleStore(state => state.classes);
   const headline = todayHeadline(scheduleClasses);
 
-  const shortcuts: Array<{ label: string; icon: string; color: string; tint: string; onPress: () => void }> = [
-    { label: 'Horario', icon: 'calendar-clock', color: colors.primary, tint: `${colors.primary}14`, onPress: () => navigation.navigate('Schedule') },
-    { label: 'Empleos', icon: 'briefcase-outline', color: '#2F6FDE', tint: '#2F6FDE14', onPress: () => navigation.navigate('Jobs') },
-    { label: 'Beneficios', icon: 'ticket-percent-outline', color: '#D98E04', tint: `${colors.accent}26`, onPress: openBenefits },
-    { label: 'Eventos', icon: 'party-popper', color: '#8E44AD', tint: '#8E44AD14', onPress: openTab('events') },
-    { label: 'Confesiones', icon: 'incognito', color: '#C0392B', tint: '#C0392B14', onPress: () => navigation.navigate('Confessions') },
-  ];
 
   const handleBannerPress = (banner: Banner) => {
     analytics.trackClick('BANNER', banner.id);
@@ -172,7 +175,7 @@ export const HomeScreen: React.FC = () => {
 
       <View style={styles.topNavBar}>
         <TouchableOpacity
-          style={styles.profileButton}
+          accessibilityRole="button" accessibilityLabel="Mi perfil" style={styles.profileButton}
           onPress={() => navigation.navigate('Profile')}>
           {profile?.avatarUrl ? (
             <Image source={{ uri: profile.avatarUrl }} style={styles.profileAvatar} />
@@ -192,12 +195,6 @@ export const HomeScreen: React.FC = () => {
           </Text>
         </View>
 
-        <TouchableOpacity
-          style={styles.notificationButton}
-          onPress={() => navigation.navigate('NotificationSettings')}
-          accessibilityLabel="Notificaciones">
-          <MaterialCommunityIcons name="bell-outline" size={22} color={colors.primaryDark} />
-        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -217,24 +214,17 @@ export const HomeScreen: React.FC = () => {
           onOpenEvents={openPlans}
         />
 
-        {/* 2. Accesos rápidos */}
-        <View style={styles.shortcuts}>
-          {shortcuts.map(item => (
-            <TouchableOpacity
-              key={item.label}
-              style={styles.shortcut}
-              activeOpacity={0.8}
-              onPress={() => {
-                productAnalytics.track('home_shortcut', { shortcut: item.label.toLowerCase() });
-                item.onPress();
-              }}>
-              <View style={[styles.shortcutIcon, { backgroundColor: item.tint }]}>
-                <MaterialCommunityIcons name={item.icon} size={24} color={item.color} />
-              </View>
-              <Text style={styles.shortcutLabel} numberOfLines={1}>{item.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {/* 2. Confesiones: lo que más se comenta, a la vista de todos */}
+        <ConfessionsHighlight
+          onOpen={() => {
+            productAnalytics.track('home_confessions', { action: 'open' });
+            openCommunity({ tab: 'confesiones' });
+          }}
+          onCompose={() => {
+            productAnalytics.track('home_confessions', { action: 'compose' });
+            openCommunity({ tab: 'confesiones', compose: true });
+          }}
+        />
 
         {/* 3. Destacados (patrocinados) */}
         {banners.length > 0 && (
@@ -317,6 +307,7 @@ export const HomeScreen: React.FC = () => {
               ))}
             </ScrollView>
           ) : (
+            benefitsError ? <LoadError what="los beneficios" onRetry={retryHome} /> :
             <View style={styles.emptyState}>
               <MaterialCommunityIcons name="store-off" size={40} color="#ccc" />
               <Text style={styles.emptyStateText}>Aún no hay beneficios disponibles</Text>
@@ -366,17 +357,8 @@ const styles = StyleSheet.create({
   greetingTitle: { fontSize: 22, fontWeight: '800', color: colors.primaryDark },
   greetingSubtitle: { fontSize: 13, color: '#6B6F6C', marginTop: 1 },
   greetingHeadline: { color: colors.primary, fontWeight: '600' },
-  notificationButton: {
-    width: 44, height: 44, borderRadius: 14, backgroundColor: colors.white,
-    justifyContent: 'center', alignItems: 'center',
-    shadowColor: colors.primaryDark, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 1,
-  },
   scrollView: { flex: 1 },
 
-  shortcuts: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 28 },
-  shortcut: { alignItems: 'center', width: 70 },
-  shortcutIcon: { width: 56, height: 56, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginBottom: 6 },
-  shortcutLabel: { fontSize: 11, fontWeight: '600', color: colors.primaryDark },
 
   block: { marginBottom: 28 },
   sectionHeader: {
@@ -420,5 +402,5 @@ const styles = StyleSheet.create({
   benefitPromo: { fontSize: 12, color: '#6B6F6C', lineHeight: 16 },
 
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
-  emptyStateText: { marginTop: 12, fontSize: 14, color: '#999' },
+  emptyStateText: { marginTop: 12, fontSize: 14, color: colors.textMuted },
 });

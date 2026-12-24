@@ -2,15 +2,14 @@ import React, { useEffect, useState } from 'react';
 import {
   Modal,
   View,
-  Text,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   Alert,
+  Keyboard,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
@@ -18,10 +17,13 @@ import {
   CLASS_COLORS,
   ClassSession,
   ClassSessionInput,
+  DAY_LABELS,
   DAY_SHORT_LABELS,
   DayOfWeek,
 } from '../../domain/entities/class-session.entity';
-import { TIME_REGEX, overlaps, toMinutes } from '../../utils/schedule.utils';
+import { endAfterMove, overlaps, toMinutes } from '../../utils/schedule.utils';
+import { TimeField, TimeGrid } from './TimeField';
+import { Text, TextInput } from '../../../../components/ui/Text';
 
 const DAYS: DayOfWeek[] = [1, 2, 3, 4, 5, 6];
 
@@ -35,22 +37,6 @@ interface ClassFormModalProps {
   onDelete: (id: string) => Promise<string | null>;
 }
 
-/** Accepts "7", "730", "7:30", "07:30" and normalizes to "07:30". */
-const normalizeTime = (raw: string): string => {
-  const digits = raw.replace(/\D/g, '');
-  if (!digits) {return '';}
-  let h: string;
-  let m: string;
-  if (digits.length <= 2) {
-    h = digits;
-    m = '00';
-  } else {
-    h = digits.slice(0, digits.length - 2);
-    m = digits.slice(-2);
-  }
-  return `${h.padStart(2, '0').slice(-2)}:${m}`;
-};
-
 export const ClassFormModal: React.FC<ClassFormModalProps> = ({
   visible,
   initial,
@@ -61,7 +47,9 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
   onDelete,
 }) => {
   const [subject, setSubject] = useState('');
-  const [dayOfWeek, setDayOfWeek] = useState<DayOfWeek>(defaultDay);
+  // A new class can be on several days at once; an existing one is one day.
+  const [days, setDays] = useState<DayOfWeek[]>([defaultDay]);
+  const [openTime, setOpenTime] = useState<'start' | 'end' | null>(null);
   const [startTime, setStartTime] = useState('07:00');
   const [endTime, setEndTime] = useState('09:00');
   const [classroom, setClassroom] = useState('');
@@ -73,37 +61,60 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
   useEffect(() => {
     if (!visible) {return;}
     setSubject(initial?.subject ?? '');
-    setDayOfWeek(initial?.dayOfWeek ?? defaultDay);
+    setDays([initial?.dayOfWeek ?? defaultDay]);
+    setOpenTime(null);
     setStartTime(initial?.startTime ?? '07:00');
     setEndTime(initial?.endTime ?? '09:00');
     setClassroom(initial?.classroom ?? '');
     setTeacher(initial?.teacher ?? '');
     setColor(initial?.color ?? CLASS_COLORS[existing.length % CLASS_COLORS.length]);
     setError(null);
-  }, [visible, initial, defaultDay, existing.length]);
+    // Only on opening: saving several days changes `existing` while the form is up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, initial]);
+
+  const toggleDay = (day: DayOfWeek) => {
+    setError(null);
+    if (initial) {
+      setDays([day]);
+    } else {
+      setDays(prev => (prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day].sort((x, y) => x - y)));
+    }
+  };
+
+  const changeStart = (value: string) => {
+    setEndTime(endAfterMove(startTime, endTime, value));
+    setStartTime(value);
+  };
 
   const handleSave = async () => {
-    const start = normalizeTime(startTime);
-    const end = normalizeTime(endTime);
-    setStartTime(start);
-    setEndTime(end);
-
     if (!subject.trim()) {return setError('Escribe el nombre de la materia.');}
-    if (!TIME_REGEX.test(start) || !TIME_REGEX.test(end)) {return setError('Usa horas válidas, por ejemplo 07:00 y 09:00.');}
-    if (toMinutes(end) <= toMinutes(start)) {return setError('La hora de fin debe ser después del inicio.');}
+    if (days.length === 0) {return setError('Elige al menos un día.');}
+    if (toMinutes(endTime) <= toMinutes(startTime)) {return setError('La hora de fin debe ser después del inicio.');}
 
-    const clash = existing.find(c => c.id !== initial?.id && overlaps({ dayOfWeek, startTime: start, endTime: end }, c));
-    if (clash) {return setError(`Se cruza con ${clash.subject} (${clash.startTime}–${clash.endTime}).`);}
+    for (const dayOfWeek of days) {
+      const clash = existing.find(c => c.id !== initial?.id && overlaps({ dayOfWeek, startTime, endTime }, c));
+      if (clash) {
+        return setError(`El ${DAY_LABELS[dayOfWeek].toLowerCase()} se cruza con ${clash.subject} (${clash.startTime}–${clash.endTime}).`);
+      }
+    }
 
     setSaving(true);
     setError(null);
-    const message = await onSave(
-      { subject, dayOfWeek, startTime: start, endTime: end, classroom, teacher, color },
-      initial?.id,
-    );
+    setOpenTime(null);
+    const failed: DayOfWeek[] = [];
+    for (const dayOfWeek of days) {
+      const message = await onSave({ subject, dayOfWeek, startTime, endTime, classroom, teacher, color }, initial?.id);
+      if (message) {failed.push(dayOfWeek);}
+    }
     setSaving(false);
-    if (message) {setError('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');}
-    else {onClose();}
+    if (failed.length === 0) {return onClose();}
+    // The days that were saved are done; only the missing ones stay selected.
+    const some = failed.length < days.length;
+    setDays(failed);
+    setError(some
+      ? `Faltó guardar: ${failed.map(d => DAY_LABELS[d].toLowerCase()).join(', ')}. Toca Guardar para intentarlo otra vez.`
+      : 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
   };
 
   const handleDelete = () => {
@@ -132,7 +143,7 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{initial ? 'Editar clase' : 'Nueva clase'}</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={10}>
+            <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar">
               <MaterialCommunityIcons name="close" size={24} color="#666" />
             </TouchableOpacity>
           </View>
@@ -144,18 +155,21 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
               value={subject}
               onChangeText={setSubject}
               placeholder="Ej. Cálculo Diferencial"
-              placeholderTextColor="#aaa"
+              placeholderTextColor={colors.textMuted}
               maxLength={80}
             />
 
-            <Text style={styles.label}>Día</Text>
+            <Text style={styles.label}>{initial ? 'Día' : 'Días (puedes elegir varios)'}</Text>
             <View style={styles.chips}>
               {DAYS.map(day => (
                 <TouchableOpacity
                   key={day}
-                  style={[styles.chip, dayOfWeek === day && styles.chipActive]}
-                  onPress={() => setDayOfWeek(day)}>
-                  <Text style={[styles.chipText, dayOfWeek === day && styles.chipTextActive]}>
+                  style={[styles.chip, days.includes(day) && styles.chipActive]}
+                  onPress={() => toggleDay(day)}
+                  accessibilityRole={initial ? 'radio' : 'checkbox'}
+                  accessibilityState={{ checked: days.includes(day) }}
+                  accessibilityLabel={DAY_LABELS[day]}>
+                  <Text style={[styles.chipText, days.includes(day) && styles.chipTextActive]}>
                     {DAY_SHORT_LABELS[day]}
                   </Text>
                 </TouchableOpacity>
@@ -163,33 +177,21 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
             </View>
 
             <View style={styles.timeRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Inicio</Text>
-                <TextInput
-                  style={styles.input}
-                  value={startTime}
-                  onChangeText={setStartTime}
-                  onBlur={() => setStartTime(normalizeTime(startTime))}
-                  placeholder="07:00"
-                  placeholderTextColor="#aaa"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={5}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Fin</Text>
-                <TextInput
-                  style={styles.input}
-                  value={endTime}
-                  onChangeText={setEndTime}
-                  onBlur={() => setEndTime(normalizeTime(endTime))}
-                  placeholder="09:00"
-                  placeholderTextColor="#aaa"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={5}
-                />
-              </View>
+              <TimeField
+                label="Inicio"
+                value={startTime}
+                open={openTime === 'start'}
+                onToggle={() => { Keyboard.dismiss(); setOpenTime(openTime === 'start' ? null : 'start'); }}
+              />
+              <TimeField
+                label="Fin"
+                value={endTime}
+                open={openTime === 'end'}
+                onToggle={() => { Keyboard.dismiss(); setOpenTime(openTime === 'end' ? null : 'end'); }}
+              />
             </View>
+            {openTime === 'start' ? <TimeGrid value={startTime} onChange={changeStart} /> : null}
+            {openTime === 'end' ? <TimeGrid value={endTime} onChange={setEndTime} /> : null}
 
             <Text style={styles.label}>Aula (opcional)</Text>
             <TextInput
@@ -197,7 +199,7 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
               value={classroom}
               onChangeText={setClassroom}
               placeholder="Ej. B-203"
-              placeholderTextColor="#aaa"
+              placeholderTextColor={colors.textMuted}
               maxLength={40}
             />
 
@@ -207,7 +209,7 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
               value={teacher}
               onChangeText={setTeacher}
               placeholder="Ej. Ing. Pérez"
-              placeholderTextColor="#aaa"
+              placeholderTextColor={colors.textMuted}
               maxLength={60}
             />
 
@@ -226,7 +228,7 @@ export const ClassFormModal: React.FC<ClassFormModalProps> = ({
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={saving}>
-              {saving ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveText}>Guardar</Text>}
+              {saving ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveText}>{days.length > 1 ? `Guardar en ${days.length} días` : 'Guardar'}</Text>}
             </TouchableOpacity>
 
             {initial ? (

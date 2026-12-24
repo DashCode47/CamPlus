@@ -11,15 +11,19 @@ const cancelAttendanceUseCase = new CancelAttendanceUseCase(repository);
 
 interface EventState {
   events: Event[];
+  /** The signed-in user's own events that have not finished. */
+  myEvents: Event[];
+  myEventsError: string | null;
   isLoading: boolean;
   error: string | null;
   
   // Actions
   fetchEvents: (params?: GetEventsParams) => Promise<void>;
+  fetchMyEvents: () => Promise<void>;
   fetchEventById: (id: string) => Promise<Event | null>;
   createEvent: (data: CreateEventData) => Promise<boolean>;
   updateEvent: (id: string, data: Partial<CreateEventData>) => Promise<boolean>;
-  deleteEvent: (id: string) => Promise<boolean>;
+  deleteEvent: (event: Event) => Promise<boolean>;
   attendEvent: (id: string) => Promise<boolean>;
   cancelAttendance: (id: string) => Promise<boolean>;
   getEventAttendees: (id: string) => Promise<Attendee[]>;
@@ -27,6 +31,8 @@ interface EventState {
 
 export const useEventStore = create<EventState>((set, get) => ({
   events: [],
+  myEvents: [],
+  myEventsError: null,
   isLoading: false,
   error: null,
 
@@ -37,6 +43,14 @@ export const useEventStore = create<EventState>((set, get) => ({
     result.fold(
       (failure) => set({ error: failure.message, isLoading: false }),
       (events) => set({ events, isLoading: false })
+    );
+  },
+
+  fetchMyEvents: async () => {
+    const result = await repository.getMyEvents();
+    result.fold(
+      failure => set({ myEventsError: failure.message }),
+      myEvents => set({ myEvents, myEventsError: null }),
     );
   },
 
@@ -70,6 +84,7 @@ export const useEventStore = create<EventState>((set, get) => ({
       (event) => {
         set((state) => ({
           events: [event, ...state.events],
+          myEvents: [event, ...state.myEvents],
           isLoading: false,
         }));
         return true;
@@ -88,6 +103,7 @@ export const useEventStore = create<EventState>((set, get) => ({
       (event) => {
         set((state) => ({
           events: state.events.map((e) => (e.id === id ? event : e)),
+          myEvents: state.myEvents.map((e) => (e.id === id ? event : e)),
           isLoading: false,
         }));
         return true;
@@ -95,9 +111,9 @@ export const useEventStore = create<EventState>((set, get) => ({
     );
   },
 
-  deleteEvent: async (id) => {
+  deleteEvent: async (event) => {
     set({ isLoading: true, error: null });
-    const result = await repository.deleteEvent(id);
+    const result = await repository.deleteEvent(event);
     return result.fold(
       (failure) => {
         set({ error: failure.message, isLoading: false });
@@ -105,7 +121,8 @@ export const useEventStore = create<EventState>((set, get) => ({
       },
       () => {
         set((state) => ({
-          events: state.events.filter((e) => e.id !== id),
+          events: state.events.filter((e) => e.id !== event.id),
+          myEvents: state.myEvents.filter((e) => e.id !== event.id),
           isLoading: false,
         }));
         return true;

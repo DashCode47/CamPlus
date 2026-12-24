@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { View, Image, StyleSheet } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { PlanChatMessage } from '../../domain/entities/plan.entity';
+import { Text } from '../../../../components/ui/Text';
 
 interface PlanCommentBubbleProps {
   comment: PlanChatMessage;
@@ -127,7 +128,7 @@ const styles = StyleSheet.create({
   timeText: {
     fontSize: 10,
     fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     marginTop: 4,
     alignSelf: 'flex-end',
   },

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, LayoutChangeEvent, StyleSheet, Text, TouchableOpacity, View, StyleProp, ViewStyle } from 'react-native';
+import { Animated, LayoutChangeEvent, StyleSheet, TouchableOpacity, View, StyleProp, ViewStyle } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../config/colors';
+import { MAX_SCALE_CONTROL, Text } from './ui/Text';
 
 export interface Segment<K extends string> {
   key: K;
@@ -27,6 +28,8 @@ export function SegmentedControl<K extends string>({ segments, value, onChange, 
   const index = Math.max(0, segments.findIndex(s => s.key === value));
   const position = useRef(new Animated.Value(index)).current;
   const segmentWidth = width ? (width - PADDING * 2) / segments.length : 0;
+  // Three or more options: smaller text and icons so labels fit on narrow phones.
+  const compact = segments.length >= 3;
 
   useEffect(() => {
     Animated.spring(position, {
@@ -58,7 +61,7 @@ export function SegmentedControl<K extends string>({ segments, value, onChange, 
         return (
           <TouchableOpacity
             key={segment.key}
-            style={styles.segment}
+            style={[styles.segment, compact && styles.segmentCompact]}
             onPress={() => onChange(segment.key)}
             activeOpacity={0.8}
             accessibilityRole="tab"
@@ -67,14 +70,21 @@ export function SegmentedControl<K extends string>({ segments, value, onChange, 
             {segment.icon ? (
               <MaterialCommunityIcons
                 name={segment.icon}
-                size={18}
+                size={compact ? 16 : 18}
                 color={active ? colors.white : colors.primary}
               />
             ) : null}
-            <Text style={[styles.label, active && styles.labelActive]}>{segment.label}</Text>
+            <Text
+              style={[styles.label, compact && styles.labelCompact, active && styles.labelActive]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_SCALE_CONTROL}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}>
+              {segment.label}
+            </Text>
             {segment.count !== undefined ? (
               <View style={[styles.count, active && styles.countActive]}>
-                <Text style={[styles.countText, active && styles.countTextActive]}>{segment.count}</Text>
+                <Text style={[styles.countText, active && styles.countTextActive]} maxFontSizeMultiplier={1}>{segment.count}</Text>
               </View>
             ) : null}
           </TouchableOpacity>
@@ -115,10 +125,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  segmentCompact: {
+    gap: 4,
+    paddingHorizontal: 4,
+  },
   label: {
     fontSize: 15,
     fontWeight: '700',
     color: colors.primary,
+  },
+  labelCompact: {
+    fontSize: 13,
   },
   labelActive: {
     color: colors.white,

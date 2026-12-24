@@ -1,5 +1,6 @@
 import { Post } from '../features/posts/domain/entities/post.entity';
-import { Product } from '../features/marketplace/domain/entities/product.entity';
+import { Event } from '../features/events/domain/entities/event.entity';
+import { Product, ProductCategory } from '../features/marketplace/domain/entities/product.entity';
 
 export type RootStackParamList = {
   Onboarding: undefined;
@@ -8,9 +9,14 @@ export type RootStackParamList = {
   Setup: undefined;
 };
 
+/** Which legal text to show. */
+export type LegalParams = { document: 'terms' | 'privacy' };
+
 export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
+  ForgotPassword: { email?: string } | undefined;
+  Legal: LegalParams;
 };
 
 export type MainTabParamList = {
@@ -25,20 +31,26 @@ export type MainTabParamList = {
   marketplace: undefined;
 };
 
+/** `category` preselects the form's category (e.g. 'HOUSING' from the Arriendos section). */
+export type CreatePostParams = { category?: ProductCategory; /** Edit this listing instead of creating one. */ product?: Product } | undefined;
+
+/** Which of the student's own listings to open on. */
+export type MyListingsParams = { tab?: 'products' | 'events' } | undefined;
+
 /** productId alone (shared link): the screen loads the product itself. */
 export type PostDetailsParams = { postData?: Post; productData?: Product; productId?: string };
 
 export type HomeStackParamList = {
   Feed: undefined;
   PostDetails: PostDetailsParams;
-  CreatePost: undefined;
+  CreatePost: CreatePostParams;
+  MyListings: MyListingsParams;
   BenefitStack: undefined;
   Profile: undefined;
-  Jobs: undefined;
   Schedule: undefined;
-  Confessions: undefined;
-  Moderation: undefined;
   NotificationSettings: undefined;
+  Legal: LegalParams;
+  DeleteAccount: undefined;
 };
 
 export type RideStackParamList = {
@@ -59,7 +71,8 @@ export type ProfileStackParamList = {
 export type PostStackParamList = {
   Feed: undefined;
   PostDetails: PostDetailsParams;
-  CreatePost: undefined;
+  CreatePost: CreatePostParams;
+  MyListings: MyListingsParams;
 };
 
 /** The two views of the Negocios tab. */
@@ -71,13 +84,19 @@ export type BenefitsStackParamList = {
   BenefitDetails: { data: any };
 };
 
+/** The three views of the Comunidad tab. */
+export type CommunityTab = 'eventos' | 'planes' | 'confesiones';
+
 export type EventStackParamList = {
-  /** tab: which view to open on (Eventos or Planes). */
+  /** tab: which view of Comunidad to open on. */
   /** planId: open that plan's detail sheet (shared links). */
-  EventsList: { tab?: 'eventos' | 'planes'; planId?: string } | undefined;
-  EventDetail: { eventId: string };
-  CreateEvent: undefined;
-  CreatePlan: undefined;
+  /** compose: open the confession composer (home card's "Confesar"). */
+  EventsList: { tab?: CommunityTab; planId?: string; compose?: boolean } | undefined;
+  Moderation: undefined;
+  /** returnTab: opened from another tab; go back to it on close. */
+  EventDetail: { eventId: string; returnTab?: string };
+  /** event: edit it instead of creating one. */
+  CreateEvent: { event?: Event; returnTab?: string } | undefined;
   EditPlan: { planId: string };
   MyPlans: undefined;
   ManagePlanParticipants: { planId: string };

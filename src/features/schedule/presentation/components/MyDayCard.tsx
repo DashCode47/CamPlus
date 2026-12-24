@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { DAY_LABELS } from '../../domain/entities/class-session.entity';
@@ -14,6 +14,7 @@ import {
   nextClassAfterToday,
   summarizeDay,
 } from '../../utils/schedule.utils';
+import { Text } from '../../../../components/ui/Text';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const MAX_LATER = 2;
@@ -31,7 +32,7 @@ interface MyDayCardProps {
  * Green "widget" style so it reads as the main thing on Home.
  */
 export const MyDayCard: React.FC<MyDayCardProps> = ({ onOpenSchedule, onOpenEvents }) => {
-  const { classes, hasLoaded, fetchSchedule } = useScheduleStore();
+  const { classes, hasLoaded, isLoading, error, fetchSchedule } = useScheduleStore();
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -48,15 +49,20 @@ export const MyDayCard: React.FC<MyDayCardProps> = ({ onOpenSchedule, onOpenEven
   const summary = summarizeDay(classes, now);
 
   const shell = (children: React.ReactNode) => (
-    <TouchableOpacity style={styles.card} activeOpacity={0.92} onPress={onOpenSchedule}>
+    <TouchableOpacity style={styles.card} activeOpacity={0.92} onPress={onOpenSchedule} accessible={false}>
       <View style={styles.decorCircle} pointerEvents="none" />
       <View style={styles.decorCircleSmall} pointerEvents="none" />
       <View style={styles.headerRow}>
         <Text style={styles.eyebrow}>MI DÍA · {dateLabel}</Text>
-        <View style={styles.headerLink}>
+        <TouchableOpacity
+          style={styles.headerLink}
+          onPress={onOpenSchedule}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={classes.length ? 'Ver mi horario' : 'Armar mi horario'}>
           <Text style={styles.headerLinkText}>{classes.length ? 'Horario' : ''}</Text>
           <MaterialCommunityIcons name="chevron-right" size={18} color={WHITE_70} />
-        </View>
+        </TouchableOpacity>
       </View>
       {children}
     </TouchableOpacity>
@@ -64,6 +70,20 @@ export const MyDayCard: React.FC<MyDayCardProps> = ({ onOpenSchedule, onOpenEven
 
   if (!hasLoaded) {
     return shell(<View style={styles.placeholder} />);
+  }
+
+  // 0) Could not load it: never say "you have no schedule" because of the connection.
+  if (error && classes.length === 0) {
+    return shell(
+      <>
+        <Text style={styles.heroTitle}>No pudimos cargar tu horario</Text>
+        <Text style={styles.heroMeta}>Revisa tu conexión e intenta de nuevo.</Text>
+        <TouchableOpacity style={styles.ctaButton} onPress={fetchSchedule} disabled={isLoading} accessibilityRole="button">
+          <MaterialCommunityIcons name="refresh" size={18} color={colors.primary} />
+          <Text style={styles.ctaText}>{isLoading ? 'Cargando…' : 'Reintentar'}</Text>
+        </TouchableOpacity>
+      </>
+    );
   }
 
   // 1) No schedule yet: invite to set it up.
@@ -117,7 +137,7 @@ export const MyDayCard: React.FC<MyDayCardProps> = ({ onOpenSchedule, onOpenEven
           </View>
         )}
         {onOpenEvents && (
-          <TouchableOpacity style={styles.ghostButton} onPress={onOpenEvents} hitSlop={8}>
+          <TouchableOpacity style={styles.ghostButton} onPress={onOpenEvents} hitSlop={8} accessibilityRole="button">
             <MaterialCommunityIcons name="party-popper" size={16} color={colors.white} />
             <Text style={styles.ghostText}>Ver planes para hoy</Text>
           </TouchableOpacity>
@@ -236,9 +256,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     marginBottom: 14,
   },
-  eyebrow: { fontSize: 12, fontWeight: '700', color: WHITE_70, letterSpacing: 0.8 },
+  eyebrow: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: WHITE_70, letterSpacing: 0.8 },
   headerLink: { flexDirection: 'row', alignItems: 'center' },
   headerLinkText: { fontSize: 13, fontWeight: '600', color: WHITE_70 },
 
@@ -257,7 +278,7 @@ const styles = StyleSheet.create({
   liveDotNext: { backgroundColor: colors.accent },
   statusText: { fontSize: 11, fontWeight: '800', color: colors.white, letterSpacing: 0.6 },
 
-  heroTitle: { fontSize: 24, fontWeight: '800', color: colors.white, lineHeight: 29 },
+  heroTitle: { fontSize: 24, fontWeight: '800', color: colors.white },
   heroMeta: { fontSize: 14, color: WHITE_70, flexShrink: 1 },
   emptyMeta: { marginTop: 4 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
@@ -303,7 +324,7 @@ const styles = StyleSheet.create({
   laterLabel: { fontSize: 11, fontWeight: '800', color: WHITE_70, letterSpacing: 0.8 },
   laterRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   laterBar: { width: 4, height: 18, borderRadius: 2 },
-  laterTime: { fontSize: 14, fontWeight: '700', color: colors.white, width: 46 },
+  laterTime: { fontSize: 14, fontWeight: '700', color: colors.white, minWidth: 46 },
   laterSubject: { flex: 1, fontSize: 14, color: colors.white },
   laterRoom: { fontSize: 12, color: WHITE_70, maxWidth: 90 },
 

@@ -1,28 +1,14 @@
 import { useEffect } from 'react';
-import { PermissionsAndroid, Platform } from 'react-native';
-import {
-  requestNotificationPermission,
-  registerMessageHandlers,
-} from '../services/notificationService';
+import { registerMessageHandlers } from '../services/notificationService';
 
+/**
+ * Listens for pushes. It never asks for permission: iOS shows that prompt only
+ * once, so it waits until the student knows what it is for (Setup, the first
+ * class of the schedule or Notificaciones).
+ */
 export const useNotifications = () => {
   useEffect(() => {
-    const init = async () => {
-      // Android 13+ requiere permiso explícito (POST_NOTIFICATIONS)
-      if (Platform.OS === 'android' && Platform.Version >= 33) {
-        await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-        );
-      }
-
-      await requestNotificationPermission();
-      const unsubscribe = registerMessageHandlers();
-      return unsubscribe;
-    };
-
-    const cleanup = init();
-    return () => {
-      cleanup.then(unsub => unsub?.());
-    };
+    const unsubscribe = registerMessageHandlers();
+    return () => unsubscribe?.();
   }, []);
 };

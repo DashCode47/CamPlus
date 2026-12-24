@@ -8,6 +8,7 @@ export interface TripRow {
   price: number | null;
   notes: string | null;
   contact_phone: string | null;
+  trip_vehicles?: { model: string; color: string | null; plate: string | null } | null;
   status: string;
   created_at: string;
   updated_at: string;

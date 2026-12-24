@@ -1,13 +1,13 @@
 import React from 'react';
 import {
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../config/colors';
 import { FONT_FAMILY } from '../../config/globalStyles';
+import { Text } from '../ui/Text';
 
 interface ParticipantCounterProps {
   label: string;
@@ -44,7 +44,7 @@ export const ParticipantCounter: React.FC<ParticipantCounterProps> = ({
           style={[styles.button, value <= min && styles.buttonDisabled]}
           onPress={decrement}
           disabled={value <= min}
-          activeOpacity={0.7}>
+          activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Disminuir cantidad">
           <MaterialCommunityIcons
             name="minus"
             size={24}
@@ -58,7 +58,7 @@ export const ParticipantCounter: React.FC<ParticipantCounterProps> = ({
           style={[styles.button, value >= max && styles.buttonDisabled]}
           onPress={increment}
           disabled={value >= max}
-          activeOpacity={0.7}>
+          activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Aumentar cantidad">
           <MaterialCommunityIcons
             name="plus"
             size={24}

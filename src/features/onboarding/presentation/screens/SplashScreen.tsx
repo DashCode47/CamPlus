@@ -1,12 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import {
-    View,
-    Text,
-    StyleSheet,
-    Animated,
-    Image,
+  View,
+  StyleSheet,
+  Animated,
+  Image,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import { Text } from '../../../../components/ui/Text';
 
 
 export const SplashScreen = () => {

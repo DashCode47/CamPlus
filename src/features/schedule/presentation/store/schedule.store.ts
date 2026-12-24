@@ -46,7 +46,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
         const others = get().classes.filter(c => c.id !== saved.id);
         const classes = [...others, saved];
         set({ classes });
-        syncClassReminders(classes);
+        syncClassReminders(classes, { ask: true });
         if (!id) {
           productAnalytics.track('class_added', { total_classes: classes.length });
           productAnalytics.setHasSchedule(true);

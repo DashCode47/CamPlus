@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
   Modal,
   TouchableOpacity,
   StyleSheet,
@@ -11,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlanCategory } from '../../features/events/domain/entities/plan.entity';
 import { colors } from '../../config/colors';
 import { FONT_FAMILY } from '../../config/globalStyles';
+import { Text } from '../ui/Text';
 
 interface CategoryPickerModalProps {
   visible: boolean;
@@ -57,8 +57,8 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
       <View style={styles.overlay}>
         <View style={[styles.content, { paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.header}>
-            <Text style={styles.title}>Seleccionar Categoría</Text>
-            <TouchableOpacity onPress={onClose}>
+            <Text style={styles.title}>Seleccionar categoría</Text>
+            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar">
               <MaterialCommunityIcons
                 name="close"
                 size={24}

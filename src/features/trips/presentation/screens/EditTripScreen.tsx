@@ -8,10 +8,11 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import { Text, TextInput, Button } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 import { Trip } from '../../domain/entities/trip.entity';
 import { UpdateTripData } from '../../domain/repositories/trip.repository';
 import { useTripStore } from '../store/trip.store';
+import { cleanPriceInput, parsePrice, priceToInput } from '../../../../core/utils/price';
 import { colors } from '../../../../config/colors';
 import { RideStackParamList } from '../../../../navigation/types';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
@@ -19,6 +20,8 @@ import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
+import { TextField } from '../../../../components/ui/TextField';
 
 type EditTripScreenRouteProp = RouteProp<RideStackParamList, 'EditTrip'>;
 type EditTripScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'EditTrip'>;
@@ -44,6 +47,8 @@ export const EditTripScreen = () => {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [tempDate, setTempDate] = useState(new Date());
+  // The typed text is kept apart from the number: "12." is a step towards "12.5".
+  const [priceText, setPriceText] = useState('');
 
   useEffect(() => {
     fetchTrip();
@@ -63,6 +68,7 @@ export const EditTripScreen = () => {
           price: tripData.price || undefined,
           notes: tripData.notes || '',
         });
+        setPriceText(tripData.price ? priceToInput(tripData.price) : '');
         setTempDate(new Date(tripData.departureTime));
       } else {
         throw new Error('Viaje no encontrado');
@@ -206,8 +212,8 @@ export const EditTripScreen = () => {
     if (formData.availableSeats !== undefined && formData.availableSeats !== trip?.availableSeats) {
       updateData.availableSeats = formData.availableSeats;
     }
-    if (formData.price !== trip?.price) {
-      updateData.price = formData?.price;
+    if (formData.price !== (trip?.price || undefined)) {
+      updateData.price = formData.price ?? null;
     }
     if (formData.notes !== trip?.notes) {
       updateData.notes = formData?.notes;
@@ -264,32 +270,30 @@ export const EditTripScreen = () => {
         {/* Origin */}
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Origen</Text>
-          <TextInput
-            mode="outlined"
+          <TextField
             placeholder="Ej: Campus Sangolquí"
             value={formData.origin}
             onChangeText={(text) => handleInputChange('origin', text)}
             style={styles.input}
-            left={<TextInput.Icon icon="map-marker" />}
+            icon="map-marker"
           />
         </View>
 
         {/* Destination */}
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Destino</Text>
-          <TextInput
-            mode="outlined"
+          <TextField
             placeholder="Ej: Quicentro Shopping"
             value={formData.destination}
             onChangeText={(text) => handleInputChange('destination', text)}
             style={styles.input}
-            left={<TextInput.Icon icon="map-marker-check" />}
+            icon="map-marker-check"
           />
         </View>
 
         {/* Date and Time */}
         <View style={styles.inputContainer}>
-          <Text style={styles.label}>Fecha y Hora de Salida</Text>
+          <Text style={styles.label}>Fecha y hora de salida</Text>
 
           <View style={styles.dateTimeContainer}>
             <TouchableOpacity
@@ -313,7 +317,7 @@ export const EditTripScreen = () => {
                   </Text>
                 </View>
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={24} color="#999" />
+              <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textMuted} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -335,7 +339,7 @@ export const EditTripScreen = () => {
                   </Text>
                 </View>
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={24} color="#999" />
+              <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -354,7 +358,7 @@ export const EditTripScreen = () => {
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Seleccionar Fecha</Text>
+                <Text style={styles.modalTitle}>Seleccionar fecha</Text>
                 <TouchableOpacity
                   onPress={() => setShowDatePicker(false)}
                   style={styles.modalCloseButton}
@@ -369,8 +373,7 @@ export const EditTripScreen = () => {
                     <View style={styles.pickerControls}>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustDate(-1)}
-                      >
+                        onPress={() => adjustDate(1)} accessibilityRole="button" accessibilityLabel="Aumentar día">
                         <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                       </TouchableOpacity>
                       <Text style={styles.pickerValue}>
@@ -378,8 +381,7 @@ export const EditTripScreen = () => {
                       </Text>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustDate(1)}
-                      >
+                        onPress={() => adjustDate(-1)} accessibilityRole="button" accessibilityLabel="Disminuir día">
                         <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
@@ -389,8 +391,7 @@ export const EditTripScreen = () => {
                     <View style={styles.pickerControls}>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustMonth(-1)}
-                      >
+                        onPress={() => adjustMonth(1)} accessibilityRole="button" accessibilityLabel="Aumentar mes">
                         <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                       </TouchableOpacity>
                       <Text style={styles.pickerValue}>
@@ -398,8 +399,7 @@ export const EditTripScreen = () => {
                       </Text>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustMonth(1)}
-                      >
+                        onPress={() => adjustMonth(-1)} accessibilityRole="button" accessibilityLabel="Disminuir mes">
                         <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
@@ -409,8 +409,7 @@ export const EditTripScreen = () => {
                     <View style={styles.pickerControls}>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustMonth(-12)}
-                      >
+                        onPress={() => adjustMonth(12)} accessibilityRole="button" accessibilityLabel="Aumentar año">
                         <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                       </TouchableOpacity>
                       <Text style={styles.pickerValue}>
@@ -418,8 +417,7 @@ export const EditTripScreen = () => {
                       </Text>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustMonth(12)}
-                      >
+                        onPress={() => adjustMonth(-12)} accessibilityRole="button" accessibilityLabel="Disminuir año">
                         <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
@@ -440,7 +438,7 @@ export const EditTripScreen = () => {
                   onPress={confirmDate}
                   style={styles.confirmButton}
                 >
-                  Confirmar Fecha
+                  Confirmar fecha
                 </Button>
               </View>
             </View>
@@ -457,7 +455,7 @@ export const EditTripScreen = () => {
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Seleccionar Hora</Text>
+                <Text style={styles.modalTitle}>Seleccionar hora</Text>
                 <TouchableOpacity
                   onPress={() => setShowTimePicker(false)}
                   style={styles.modalCloseButton}
@@ -472,8 +470,7 @@ export const EditTripScreen = () => {
                     <View style={styles.pickerControls}>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustHour(1)}
-                      >
+                        onPress={() => adjustHour(1)} accessibilityRole="button" accessibilityLabel="Aumentar hora">
                         <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                       </TouchableOpacity>
                       <Text style={styles.pickerValue}>
@@ -481,8 +478,7 @@ export const EditTripScreen = () => {
                       </Text>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustHour(-1)}
-                      >
+                        onPress={() => adjustHour(-1)} accessibilityRole="button" accessibilityLabel="Disminuir hora">
                         <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
@@ -492,8 +488,7 @@ export const EditTripScreen = () => {
                     <View style={styles.pickerControls}>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustMinute(15)}
-                      >
+                        onPress={() => adjustMinute(15)} accessibilityRole="button" accessibilityLabel="Aumentar minutos">
                         <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                       </TouchableOpacity>
                       <Text style={styles.pickerValue}>
@@ -501,8 +496,7 @@ export const EditTripScreen = () => {
                       </Text>
                       <TouchableOpacity
                         style={styles.pickerButton}
-                        onPress={() => adjustMinute(-15)}
-                      >
+                        onPress={() => adjustMinute(-15)} accessibilityRole="button" accessibilityLabel="Disminuir minutos">
                         <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
@@ -521,7 +515,7 @@ export const EditTripScreen = () => {
                   onPress={confirmTime}
                   style={styles.confirmButton}
                 >
-                  Confirmar Hora
+                  Confirmar hora
                 </Button>
               </View>
             </View>
@@ -530,7 +524,7 @@ export const EditTripScreen = () => {
 
         {/* Available Seats */}
         <View style={styles.inputContainer}>
-          <Text style={styles.label}>Asientos Disponibles</Text>
+          <Text style={styles.label}>Asientos disponibles</Text>
           <Text style={styles.hint}>
             Pasajeros aceptados: {trip.requests?.filter((req: any) => req.status === 'ACCEPTED').length || 0}
           </Text>
@@ -542,8 +536,7 @@ export const EditTripScreen = () => {
                   'availableSeats',
                   Math.max(1, (formData.availableSeats || trip.availableSeats) - 1)
                 )
-              }
-            >
+              } accessibilityRole="button" accessibilityLabel="Disminuir asientos">
               <MaterialCommunityIcons name="minus" size={24} color={colors.primary} />
             </TouchableOpacity>
             <Text style={styles.seatsValue}>
@@ -556,8 +549,7 @@ export const EditTripScreen = () => {
                   'availableSeats',
                   (formData.availableSeats ?? trip.availableSeats) + 1
                 )
-              }
-            >
+              } accessibilityRole="button" accessibilityLabel="Aumentar asientos">
               <MaterialCommunityIcons name="plus" size={24} color={colors.primary} />
             </TouchableOpacity>
           </View>
@@ -566,17 +558,18 @@ export const EditTripScreen = () => {
         {/* Price */}
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Precio</Text>
-          <TextInput
-            mode="outlined"
+          <TextField
             placeholder="Dejar vacío para aporte voluntario"
-            value={formData.price?.toString() || ''}
+            value={priceText}
             onChangeText={(text) => {
-              const numValue = parseFloat(text);
-              handleInputChange('price', isNaN(numValue) ? undefined : numValue);
+              const cleaned = cleanPriceInput(text);
+              if (cleaned === null) {return;}
+              setPriceText(cleaned);
+              handleInputChange('price', parsePrice(cleaned) || undefined);
             }}
             keyboardType="decimal-pad"
             style={styles.input}
-            left={<TextInput.Icon icon="cash" />}
+            icon="cash"
           />
           <Text style={styles.hint}>Deja vacío si es aporte voluntario</Text>
         </View>
@@ -584,15 +577,14 @@ export const EditTripScreen = () => {
         {/* Notes */}
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Notas</Text>
-          <TextInput
-            mode="outlined"
+          <TextField
             placeholder="Información adicional sobre el viaje..."
             value={formData.notes}
             onChangeText={(text) => handleInputChange('notes', text)}
             multiline
             numberOfLines={4}
             style={styles.textArea}
-            left={<TextInput.Icon icon="note-text" />}
+            icon="note-text"
           />
         </View>
 
@@ -603,7 +595,7 @@ export const EditTripScreen = () => {
           disabled={loading}
           style={styles.submitButton}
         >
-          Guardar Cambios
+          Guardar cambios
         </Button>
       </ScrollView>
 
@@ -644,7 +636,7 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   errorText: {
-    fontSize: 18,
+    fontSize: 16,
     color: colors.black,
     marginBottom: 16,
   },

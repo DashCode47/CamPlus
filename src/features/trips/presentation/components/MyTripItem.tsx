@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { Trip } from '../../domain/entities/trip.entity';
 import { RideCard, Ride } from './RideCard';
 import { TripBadge } from './TripBadge';
+import { Text } from '../../../../components/ui/Text';
 
 interface MyTripItemProps {
     trip: Trip;
@@ -42,7 +43,7 @@ export const MyTripItem: React.FC<MyTripItemProps> = ({
                     onPress={() => onManageRequests?.(trip.id)}
                     activeOpacity={0.7}>
                     <MaterialCommunityIcons name="account-group" size={18} color={colors.primary} />
-                    <Text style={styles.manageButtonText}>Gestionar Solicitudes</Text>
+                    <Text style={styles.manageButtonText}>Gestionar solicitudes</Text>
                 </TouchableOpacity>
             )}
         </View>

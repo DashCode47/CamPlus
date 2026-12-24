@@ -6,7 +6,6 @@ import {
   RefreshControl,
   ActivityIndicator,
   TouchableOpacity,
-  Text,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -20,10 +19,12 @@ import {
   MyTripItem
 } from '../components';
 import { colors } from '../../../../config/colors';
+import { LoadError } from '../../../../components/LoadError';
 import { RideStackParamList } from '../../../../navigation/types';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
 
 type MyTripsScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'MyTrips'>;
 
@@ -38,6 +39,7 @@ export const MyTripsScreen = () => {
   const [tripType, setTripType] = useState<TripType>('created'); // Por defecto mostrar solo creados
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useHideNavbar(true);
 
@@ -58,19 +60,20 @@ export const MyTripsScreen = () => {
 
     try {
       setLoading(true);
+      setLoadFailed(false);
       const result = await repository.getUserTrips(profile.id, {
         type: tripType,
       });
       if (result.isRight()) {
         setTrips(result.value);
       } else {
-        setErrorMessage(result.value.message);
-        setShowErrorModal(true);
+        setTrips([]); // the other tab's trips must not stay here
+        setLoadFailed(true);
       }
     } catch (error: any) {
       console.error('Error fetching trips:', error);
-      setErrorMessage('Error al cargar tus viajes');
-      setShowErrorModal(true);
+      setTrips([]);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -104,9 +107,8 @@ export const MyTripsScreen = () => {
         id: trip.driver.id,
         name: trip.driver.name,
         avatarUrl: trip.driver.avatarUrl || undefined,
-        isVerified: trip.driver.averageRating ? trip.driver.averageRating >= 4 : false,
         role: trip.driver.averageRating
-          ? `Conductor verificado (${trip.driver.averageRating.toFixed(1)}⭐)`
+          ? `Conductor · ${trip.driver.averageRating.toFixed(1)} ⭐`
           : 'Estudiante',
       },
       route: {
@@ -195,7 +197,9 @@ export const MyTripsScreen = () => {
         </View>
       </View>
 
-      {trips.length === 0 ? (
+      {loadFailed ? (
+        <LoadError what="tus viajes" onRetry={fetchTrips} />
+      ) : trips.length === 0 ? (
         <View style={styles.emptyContainer}>
           <MaterialCommunityIcons name="road-variant" size={64} color="#CCC" />
           <Text style={styles.emptyText}>No hay viajes</Text>

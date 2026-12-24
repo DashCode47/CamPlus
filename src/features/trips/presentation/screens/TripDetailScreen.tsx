@@ -6,7 +6,6 @@ import {
   SafeAreaView,
   TouchableOpacity,
   ActivityIndicator,
-  Text,
   Image,
   Linking,
 } from 'react-native';
@@ -16,12 +15,14 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { Trip, TripRequest } from '../../domain/entities/trip.entity';
 import { useTripStore } from '../store/trip.store';
 import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
+import { ReportLink } from '../../../reports/presentation/components/ReportLink';
 import { colors } from '../../../../config/colors';
 import { RideStackParamList } from '../../../../navigation/types';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import { ConfirmationModal } from '../../../../components/modals/ConfirmationModal';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
+import { Text } from '../../../../components/ui/Text';
 
 type TripDetailScreenRouteProp = RouteProp<RideStackParamList, 'TripDetail'>;
 type TripDetailScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'TripDetail'>;
@@ -169,7 +170,7 @@ export const TripDetailScreen = () => {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Volver">
           <MaterialCommunityIcons name="arrow-left" size={22} color={colors.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Detalles del Viaje</Text>
@@ -214,8 +215,8 @@ export const TripDetailScreen = () => {
               <Text style={styles.quickActionText}>Mensaje</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.quickActionBtn} onPress={() => setShowSecurityModal(true)}>
-              <MaterialCommunityIcons name="shield-check-outline" size={18} color={colors.success} />
-              <Text style={styles.quickActionText}>Verificado</Text>
+              <MaterialCommunityIcons name="shield-alert-outline" size={18} color={colors.primary} />
+              <Text style={styles.quickActionText}>Seguridad</Text>
             </TouchableOpacity>
           </View>}
         </View>
@@ -258,7 +259,7 @@ export const TripDetailScreen = () => {
           {/* Schedule Card */}
           <View style={styles.infoCard}>
             <View style={styles.infoCardHeader}>
-              <MaterialCommunityIcons name="clock-outline" size={18} color="#999" />
+              <MaterialCommunityIcons name="clock-outline" size={18} color={colors.textMuted} />
               <Text style={styles.infoCardLabel}>HORARIO</Text>
             </View>
             <View style={styles.infoCardBody}>
@@ -271,15 +272,31 @@ export const TripDetailScreen = () => {
           {/* Vehicle Card */}
           <View style={styles.infoCard}>
             <View style={styles.infoCardHeader}>
-              <MaterialCommunityIcons name="car" size={18} color="#999" />
+              <MaterialCommunityIcons name="car" size={18} color={colors.textMuted} />
               <Text style={styles.infoCardLabel}>VEHÍCULO</Text>
             </View>
-            <Text style={styles.vehicleModel}>Vehículo</Text>
-            {trip.notes && (
-              <Text style={styles.vehicleNote} numberOfLines={2}>{trip.notes}</Text>
+            {trip.vehicle ? (
+              <>
+                <Text style={styles.vehicleModel}>{trip.vehicle.model}</Text>
+                {!!trip.vehicle.color && <Text style={styles.vehicleNote}>{trip.vehicle.color}</Text>}
+                {!!trip.vehicle.plate && <Text style={styles.vehiclePlate}>{trip.vehicle.plate}</Text>}
+              </>
+            ) : (
+              <Text style={styles.vehicleNote}>
+                {isDriver || requestStatus === 'ACCEPTED'
+                  ? 'Este viaje no tiene datos del auto.'
+                  : 'Verás el auto y la placa cuando te acepten.'}
+              </Text>
             )}
           </View>
         </View>
+
+        {!!trip.notes && (
+          <View style={styles.notes}>
+            <Text style={styles.infoCardLabel}>NOTAS</Text>
+            <Text style={styles.notesText}>{trip.notes}</Text>
+          </View>
+        )}
 
         {/* Passengers Section */}
         <View style={styles.passengersSection}>
@@ -344,7 +361,7 @@ export const TripDetailScreen = () => {
                   <MaterialCommunityIcons name="account-group" size={24} color={colors.primary} />
                 </View>
                 <View style={styles.manageRequestsTextContainer}>
-                  <Text style={styles.manageRequestsTitle}>Gestionar Solicitudes</Text>
+                  <Text style={styles.manageRequestsTitle}>Gestionar solicitudes</Text>
                   <Text style={styles.manageRequestsSubtitle}>
                     {pendingRequests > 0
                       ? `${pendingRequests} solicitud${pendingRequests > 1 ? 'es' : ''} pendiente${pendingRequests > 1 ? 's' : ''}`
@@ -361,6 +378,8 @@ export const TripDetailScreen = () => {
             )}
           </TouchableOpacity>
         )}
+
+        {!isDriver && <ReportLink target="TRIP" id={trip.id} />}
 
         {/* Bottom spacing for fixed bar (only needed for passengers) */}
         {!isDriver && <View style={{ height: 120 }} />}
@@ -391,7 +410,7 @@ export const TripDetailScreen = () => {
               <Text style={styles.confirmButtonText}>
                 {isRequested
                   ? (requestStatus === 'ACCEPTED' ? 'Aceptado' : 'Solicitado')
-                  : 'Confirmar Reserva'}
+                  : 'Confirmar reserva'}
               </Text>
               <MaterialCommunityIcons
                 name={isRequested ? (requestStatus === 'ACCEPTED' ? 'check-circle' : 'clock-outline') : "arrow-right"}
@@ -425,10 +444,10 @@ export const TripDetailScreen = () => {
 
       <SuccessModal
         visible={showSecurityModal}
-        title="Usuario Verificado"
-        message="Este usuario es un estudiante. Por tu seguridad, solo los estudiantes están autorizados para crear viajes."
+        title="Antes de viajar"
+        message="CamPlus no verifica la identidad de los conductores. Confirma por mensaje el auto y la placa, encuéntrense en un lugar concurrido y comparte tu viaje con alguien de confianza."
         onClose={() => setShowSecurityModal(false)}
-        icon="shield-check"
+        icon="shield-alert-outline"
       />
 
       <ErrorModal
@@ -466,7 +485,7 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   errorText: {
-    fontSize: 18,
+    fontSize: 16,
     color: colors.primaryDark,
     marginBottom: 16,
     fontWeight: '600',
@@ -744,7 +763,7 @@ const styles = StyleSheet.create({
   infoCardLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#999',
+    color: colors.textMuted,
     letterSpacing: 1.5,
   },
   infoCardBody: {
@@ -759,12 +778,12 @@ const styles = StyleSheet.create({
   },
   infoCardSmallText: {
     fontSize: 13,
-    color: '#999',
+    color: colors.textMuted,
     fontWeight: '500',
   },
   infoCardDate: {
     fontSize: 13,
-    color: '#999',
+    color: colors.textMuted,
     fontWeight: '500',
     marginTop: 4,
   },
@@ -774,9 +793,12 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     marginTop: 4,
   },
+  vehiclePlate: { fontSize: 15, fontWeight: '800', letterSpacing: 1, color: colors.primary, marginTop: 6 },
+  notes: { marginTop: 24, marginHorizontal: 16, gap: 6 },
+  notesText: { fontSize: 15, lineHeight: 21, color: '#3A3F3C' },
   vehicleNote: {
     fontSize: 13,
-    color: '#999',
+    color: colors.textMuted,
     marginTop: 6,
   },
 
@@ -812,7 +834,7 @@ const styles = StyleSheet.create({
   seatsBadgeText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#999',
+    color: colors.textMuted,
   },
   passengersCard: {
     backgroundColor: '#fff',
@@ -983,7 +1005,7 @@ const styles = StyleSheet.create({
   },
   priceLabel: {
     fontSize: 11,
-    color: '#999',
+    color: colors.textMuted,
     fontWeight: '500',
     marginBottom: 2,
   },
@@ -1001,7 +1023,7 @@ const styles = StyleSheet.create({
   priceCurrency: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#999',
+    color: colors.textMuted,
   },
   confirmButton: {
     flex: 1,

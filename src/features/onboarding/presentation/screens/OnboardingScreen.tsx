@@ -1,13 +1,11 @@
 import React, { useState, useRef } from 'react';
 import {
-    View,
-    Text,
-    StyleSheet,
-    ScrollView,
-    Dimensions,
-    TouchableOpacity,
-    SafeAreaView,
-    Image,
+  View,
+  StyleSheet,
+  ScrollView,
+  Dimensions,
+  TouchableOpacity,
+  SafeAreaView,
 } from 'react-native';
 import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,9 +13,8 @@ import { HorizontalIcon } from '../../../../assets/svg/HorizontalIcon';
 import { useOnboardingStore } from '../store/onboarding.store';
 import { OnboardingStep } from '../../domain/entities/onboarding_step.entity';
 
-import onBoardingImage1 from '../../../../assets/images/onBoarding1.jpeg';
-import onBoardingImage2 from '../../../../assets/images/onBoarding2.jpeg';
-import onBoardingImage3 from '../../../../assets/images/onBoarding3.jpeg';
+import { OnboardingPreview } from '../components/OnboardingPreview';
+import { Text } from '../../../../components/ui/Text';
 
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -25,27 +22,21 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const ONBOARDING_STEPS: OnboardingStep[] = [
     {
         id: 1,
-        title: 'Aprovecha tus beneficios universitarios',
-        description:
-            'Accede a descuentos exclusivos en restaurantes, papelerías, cafés y comercios aliados solo por ser estudiante.',
-        showSkip: true,
-        image: onBoardingImage1,
+        title: 'Tu día, de un vistazo',
+        description: 'Carga tu horario y mira qué clase sigue, en qué aula y cuánto falta. Te avisamos 15 minutos antes.',
+        preview: 'schedule',
     },
     {
         id: 2,
-        title: 'Compra, vende o intercambia lo que necesites',
-        description:
-            'Encuentra libros, apuntes, accesorios, ropa o cualquier artículo estudiantil. Dale una segunda vida a lo que ya no usas.',
-        showSkip: true,
-        image: onBoardingImage3,
+        title: 'Arma un plan en segundos',
+        description: 'Fútbol, estudio o un café: propón la hora y el lugar, y otros estudiantes se unen.',
+        preview: 'plans',
     },
     {
         id: 3,
-        title: 'Viajes seguros y económicos entre estudiantes',
-        description:
-            'Crea o únete a rutas compartidas entre tu casa y la universidad. Ahorra dinero y viaja con tus compañeros.',
-        showSkip: false,
-        image: onBoardingImage2,
+        title: 'Confiesa sin dar tu nombre',
+        description: 'Cuenta lo que pasa en el campus, reacciona y comenta. Los demás no ven quién lo escribió.',
+        preview: 'confessions',
     },
 ];
 
@@ -91,7 +82,7 @@ export const OnboardingScreen = () => {
 
     const renderStep = (step: OnboardingStep, index: number) => (
         <View key={step.id} style={styles.stepContainer}>
-            <Image source={step.image} style={styles.contentPlaceholder} />
+            <View style={styles.contentPlaceholder}><OnboardingPreview kind={step.preview} /></View>
 
             <View style={styles.paginationContainer}>
                 {ONBOARDING_STEPS.map((_, idx) => (
@@ -110,7 +101,7 @@ export const OnboardingScreen = () => {
         </View>
     );
 
-    const currentStepData = ONBOARDING_STEPS[currentStep];
+    const isLast = currentStep === ONBOARDING_STEPS.length - 1;
 
     return (
         <SafeAreaView style={styles.container}>
@@ -129,7 +120,7 @@ export const OnboardingScreen = () => {
                 </ScrollView>
 
                 <View style={[styles.buttonsContainer, { paddingBottom: insets.bottom + 20 }]}>
-                    {currentStepData.showSkip && (
+                    {!isLast && (
                         <TouchableOpacity
                             style={styles.skipButton}
                             onPress={handleSkip}
@@ -140,11 +131,11 @@ export const OnboardingScreen = () => {
                     <TouchableOpacity
                         style={[
                             styles.nextButton,
-                            !currentStepData.showSkip && styles.nextButtonFullWidth,
+                            isLast && styles.nextButtonFullWidth,
                         ]}
                         onPress={handleNext}
                         activeOpacity={0.8}>
-                        <Text style={styles.nextButtonText}>Siguiente</Text>
+                        <Text style={styles.nextButtonText}>{isLast ? 'Empezar' : 'Siguiente'}</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -178,8 +169,10 @@ const styles = StyleSheet.create({
     contentPlaceholder: {
         width: '100%',
         height: 300,
-        backgroundColor: '#F5F5F5',
-        borderRadius: 20,
+        backgroundColor: '#E3F0E9',
+        borderRadius: 24,
+        justifyContent: 'center',
+        padding: 20,
         marginBottom: 24,
     },
     paginationContainer: {

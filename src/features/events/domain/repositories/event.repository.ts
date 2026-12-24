@@ -21,15 +21,18 @@ export interface CreateEventData {
   endTime?: string | null;
   location: string;
   price?: number;
+  /** Without base64 it is the photo already saved. Null takes it off. */
   image?: { uri: string; base64?: string; type?: string; fileName?: string } | null;
 }
 
 export interface IEventRepository {
   getEvents(params?: GetEventsParams): Promise<Either<Failure, Event[]>>;
   getEventById(id: string): Promise<Either<Failure, Event>>;
+  /** The signed-in user's own events that have not finished, soonest first. */
+  getMyEvents(): Promise<Either<Failure, Event[]>>;
   createEvent(data: CreateEventData): Promise<Either<Failure, Event>>;
   updateEvent(id: string, data: Partial<CreateEventData>): Promise<Either<Failure, Event>>;
-  deleteEvent(id: string): Promise<Either<Failure, void>>;
+  deleteEvent(event: Event): Promise<Either<Failure, void>>;
   attendEvent(id: string): Promise<Either<Failure, void>>;
   cancelAttendance(id: string): Promise<Either<Failure, void>>;
   getEventAttendees(id: string, page?: number, limit?: number): Promise<Either<Failure, Attendee[]>>;

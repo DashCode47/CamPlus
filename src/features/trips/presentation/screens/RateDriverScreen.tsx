@@ -6,9 +6,8 @@ import {
   SafeAreaView,
   TouchableOpacity,
   Alert,
-  TextInput,
 } from 'react-native';
-import { Text, Button } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -18,6 +17,7 @@ import { useTripStore } from '../store/trip.store';
 import { colors } from '../../../../config/colors';
 import { RideStackParamList } from '../../../../navigation/types';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text, TextInput } from '../../../../components/ui/Text';
 
 type RateDriverScreenRouteProp = RouteProp<RideStackParamList, 'RateDriver'>;
 type RateDriverScreenNavigationProp = NativeStackNavigationProp<
@@ -160,7 +160,7 @@ export const RateDriverScreen = () => {
             {[1, 2, 3, 4, 5].map((star) => (
               <TouchableOpacity
                 key={star}
-                style={styles.starButton}
+                accessibilityRole="button" accessibilityLabel={`${star} ${star === 1 ? 'estrella' : 'estrellas'}`} style={styles.starButton}
                 onPress={() => handleRatingPress(star)}
                 activeOpacity={0.7}
               >
@@ -199,7 +199,7 @@ export const RateDriverScreen = () => {
               value={comment}
               onChangeText={setComment}
               placeholder="Escribe tu comentario aquí..."
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.textMuted}
               multiline
               maxLength={300}
               textAlignVertical="top"
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   errorText: {
-    fontSize: 18,
+    fontSize: 16,
     color: colors.black,
     marginBottom: 16,
   },

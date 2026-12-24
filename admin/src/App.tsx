@@ -13,6 +13,7 @@ import Jobs from './pages/Jobs';
 import Products from './pages/Products';
 import Plans from './pages/Plans';
 import Confessions from './pages/Confessions';
+import Reports from './pages/Reports';
 import Metrics from './pages/Metrics';
 import AuditLog from './pages/AuditLog';
 
@@ -46,6 +47,7 @@ export default function App() {
             <Route path="marketplace" element={<Products />} />
             <Route path="planes" element={<Plans />} />
             <Route path="confesiones" element={<Confessions />} />
+            <Route path="reportes" element={<Reports />} />
             <Route path="metricas" element={<Metrics />} />
             <Route path="registro" element={<AuditLog />} />
             <Route path="*" element={<Navigate to="/" replace />} />

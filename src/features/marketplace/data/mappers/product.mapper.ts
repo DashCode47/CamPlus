@@ -26,6 +26,8 @@ export class ProductMapper {
       } : undefined,
       contact: model.contact,
       isActive: model.isActive,
+      soldAt: model.sold_at ?? null,
+      expiresAt: model.expires_at ?? null,
       isFeatured: isCurrentlyFeatured(model.isFeatured, model.featuredUntil),
       featuredUntil: model.featuredUntil ?? null,
       createdAt: model.created_at ?? model.createdAt,

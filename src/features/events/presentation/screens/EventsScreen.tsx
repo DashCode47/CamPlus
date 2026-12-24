@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -10,24 +9,31 @@ import {
   ActivityIndicator,
   RefreshControl,
   FlatList,
+  Alert,
 } from 'react-native';
 
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors } from '../../../../config/colors';
+import { LoadError } from '../../../../components/LoadError';
 import { globalStyles, FONT_FAMILY } from '../../../../config/globalStyles';
 import { useEventStore } from '../store/event.store';
 import { EventCategory, Event } from '../../domain/entities/event.entity';
-import { EventStackParamList } from '../../../../navigation/types';
+import { CommunityTab, EventStackParamList } from '../../../../navigation/types';
 import { PlansTab } from '../components/PlansTab';
 import { PlanDetailSheet } from '../components/PlanDetailSheet';
 import { usePlanStore } from '../store/plan.store';
 import { parsePlanDate, toDateKey } from '../utils/plan-format';
 import { SegmentedControl } from '../../../../components/SegmentedControl';
-import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
+import { ConfessionsFeed } from '../../../confessions/presentation/components/ConfessionsFeed';
+import { useModerationStore } from '../../../confessions/presentation/store/moderation.store';
+import { Text } from '../../../../components/ui/Text';
+import { cardSummary } from '../../../../core/utils/a11y';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 type EventsScreenNavigationProp = NativeStackNavigationProp<EventStackParamList, 'EventsList'>;
 
@@ -49,24 +55,40 @@ const getDayName = (date: Date, isToday: boolean): string => {
   return days[date.getDay()];
 };
 
-type TabType = 'eventos' | 'planes';
 
 export const EventsScreen = () => {
   const navigation = useNavigation<EventsScreenNavigationProp>();
   const insets = useSafeAreaInsets();
 
-  const { events, isLoading: loading, fetchEvents, attendEvent, cancelAttendance } = useEventStore();
+  const { events, isLoading: loading, error: eventsError, fetchEvents, attendEvent, cancelAttendance } = useEventStore();
   const { joinPlan, leavePlan, fetchPlans, fetchMyPlans } = usePlanStore();
 
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const route = useRoute<RouteProp<EventStackParamList, 'EventsList'>>();
-  const [activeTab, setActiveTab] = useState<TabType>(route.params?.tab ?? 'eventos');
+  const [activeTab, setActiveTab] = useState<CommunityTab>(route.params?.tab ?? 'eventos');
 
   // Links like Home's "Ver planes para hoy" pick the view, also when the tab is already open.
   useEffect(() => {
     if (route.params?.tab) {setActiveTab(route.params.tab);}
   }, [route.params?.tab]);
+
+  // Home's "Confesar": open the composer, then clear the flag so it fires only once.
+  const [composeRequest, setComposeRequest] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!route.params?.compose) {return;}
+    setActiveTab('confesiones');
+    setComposeRequest(Date.now());
+    navigation.setParams({ compose: undefined });
+  }, [route.params?.compose, navigation]);
+
+  // Moderators get a button in the header while on Confesiones.
+  const { isModerator, pendingCount, checkModerator } = useModerationStore();
+  useFocusEffect(
+    useCallback(() => {
+      checkModerator();
+    }, [checkModerator]),
+  );
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [planSheetVisible, setPlanSheetVisible] = useState(false);
   const featuredScrollRef = useRef<FlatList>(null);
@@ -98,8 +120,10 @@ export const EventsScreen = () => {
     return events
       // Keep an event until it ends, not just until it starts.
       .filter(event => new Date(event.endTime ?? event.startTime) >= now)
-      // Destacados (pagados) primero, luego por asistentes
-      .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.attendeesCount - a.attendeesCount)
+      // Destacados (pagados) primero, luego por fecha: es la sección "Próximamente".
+      .sort((a, b) =>
+        Number(b.isFeatured) - Number(a.isFeatured) ||
+        new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
       .slice(0, 5);
   }, [events]);
 
@@ -227,11 +251,19 @@ export const EventsScreen = () => {
   };
 
   const handleAttendEvent = async (eventId: string, isAttending: boolean) => {
-    if (isAttending) {
-      await cancelAttendance(eventId);
-    } else {
-      await attendEvent(eventId);
+    const failed = () => Alert.alert('No se guardó el cambio', 'Revisa tu conexión e intenta de nuevo.');
+    if (!isAttending) {
+      if (!(await attendEvent(eventId))) {failed();}
+      return;
     }
+    Alert.alert('¿Cancelar tu asistencia?', 'Puedes volver a apuntarte cuando quieras.', [
+      { text: 'Seguir asistiendo', style: 'cancel' },
+      {
+        text: 'Cancelar asistencia',
+        style: 'destructive',
+        onPress: async () => { if (!(await cancelAttendance(eventId))) {failed();} },
+      },
+    ]);
   };
 
   const handleCreateEvent = () => {
@@ -364,8 +396,11 @@ export const EventsScreen = () => {
         key={event.id}
         style={styles.eventCard}
         onPress={() => handleEventPress(event.id)}
+        accessible={false}
         activeOpacity={0.8}>
-        <View style={styles.eventCardContent}>
+        <View
+          style={styles.eventCardContent}
+          {...cardSummary(`${event.title}, ${formatTimeRange(event.startTime, event.endTime)}, ${event.location}`, () => handleEventPress(event.id))}>
           {/* Image */}
           <View style={styles.eventImageContainer}>
             {event.imageUrl ? (
@@ -425,12 +460,15 @@ export const EventsScreen = () => {
             event.isAttending && styles.attendButtonActive,
           ]}
           onPress={() => handleAttendEvent(event.id, event.isAttending)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: event.isAttending }}
+          accessibilityLabel={`${event.isAttending ? 'Cancelar asistencia' : 'Asistir'}: ${event.title}`}
           activeOpacity={0.8}>
           <Text style={[
             styles.attendButtonText,
             event.isAttending && styles.attendButtonTextActive,
           ]}>
-            {event.isAttending ? 'Asistiendo' : 'Asistir'}
+            {event.isAttending ? 'Asistirás' : 'Asistir'}
           </Text>
           <MaterialCommunityIcons
             name={event.isAttending ? 'check-circle' : 'check-circle-outline'}
@@ -446,7 +484,27 @@ export const EventsScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#F6F8F7" />
 
-      <ScreenHeader title="Eventos y Planes" />
+      <ScreenHeader
+        title="Comunidad"
+        right={
+          activeTab === 'confesiones' && isModerator ? (
+            <HeaderButton
+              icon="shield-account-outline"
+              accessibilityLabel="Moderación"
+              badge={pendingCount}
+              onPress={() => navigation.navigate('Moderation')}
+            />
+          ) : activeTab === 'eventos' ? (
+            <HeaderButton icon="plus" accessibilityLabel="Crear evento" onPress={handleCreateEvent} />
+          ) : activeTab === 'planes' ? (
+            <HeaderButton
+              icon="calendar-account"
+              accessibilityLabel="Mis planes"
+              onPress={() => navigation.navigate('MyPlans')}
+            />
+          ) : null
+        }
+      />
 
       <SegmentedControl
         style={styles.segments}
@@ -455,9 +513,14 @@ export const EventsScreen = () => {
         segments={[
           { key: 'eventos', label: 'Eventos', icon: 'calendar-star' },
           { key: 'planes', label: 'Planes', icon: 'account-group-outline' },
+          { key: 'confesiones', label: 'Confesiones', icon: 'incognito' },
         ]}
       />
 
+      {/* Confesiones has its own list (paged), so it doesn't go inside the ScrollView */}
+      {activeTab === 'confesiones' ? (
+        <ConfessionsFeed composeRequest={composeRequest} />
+      ) : (
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
@@ -514,21 +577,15 @@ export const EventsScreen = () => {
                   <ActivityIndicator size="large" color={colors.primary} />
                   <Text style={styles.loadingText}>Cargando eventos...</Text>
                 </View>
+              ) : eventsError && events.length === 0 ? (
+                <LoadError what="los eventos" onRetry={() => fetchEvents()} />
               ) : eventsForSelectedDate.length === 0 ? (
-                <View style={styles.emptyContainer}>
-                  <MaterialCommunityIcons name="calendar-blank" size={64} color="#D1D5DB" />
-                  <Text style={styles.emptyTitle}>No hay eventos</Text>
-                  <Text style={styles.emptySubtitle}>
-                    No hay eventos programados para esta fecha
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.createEventButton}
-                    onPress={handleCreateEvent}
-                    activeOpacity={0.8}>
-                    <MaterialCommunityIcons name="plus" size={20} color={colors.white} />
-                    <Text style={styles.createEventButtonText}>Crear Evento</Text>
-                  </TouchableOpacity>
-                </View>
+                <EmptyState
+                  icon="calendar-blank"
+                  title="No hay eventos"
+                  text="No hay eventos programados para esta fecha"
+                  action={{ label: 'Crear evento', icon: 'plus', onPress: handleCreateEvent }}
+                />
               ) : (
                 <View style={styles.eventsList}>
                   {eventsForSelectedDate.map(renderEventCard)}
@@ -546,16 +603,8 @@ export const EventsScreen = () => {
           />
         )}
       </ScrollView>
-
-      {/* Floating Action Button (plans are created from the composer in the Planes tab) */}
-      {activeTab === 'eventos' && (
-        <TouchableOpacity
-          style={styles.fab}
-          onPress={handleCreateEvent}
-          activeOpacity={0.9}>
-          <MaterialCommunityIcons name="plus" size={28} color={colors.white} />
-        </TouchableOpacity>
       )}
+
 
       {/* Plan Detail Sheet */}
       <PlanDetailSheet
@@ -747,7 +796,8 @@ const styles = StyleSheet.create({
   },
   calendarDay: {
     minWidth: 64,
-    height: 84,
+    minHeight: 84,
+    paddingVertical: 8,
     paddingHorizontal: 8,
     backgroundColor: colors.white,
     borderRadius: 12,
@@ -769,7 +819,7 @@ const styles = StyleSheet.create({
   calendarDayToday: {
     shadowOffset: { width: 0, height: 8 },
     minWidth: 68,
-    height: 96,
+    minHeight: 96,
     backgroundColor: colors.primary,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -785,7 +835,7 @@ const styles = StyleSheet.create({
   calendarDayName: {
     fontSize: 10,
     fontFamily: FONT_FAMILY.SEMI_BOLD,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     textTransform: 'uppercase',
     marginBottom: 4,
   },
@@ -800,7 +850,7 @@ const styles = StyleSheet.create({
   calendarDayMonth: {
     fontSize: 10,
     fontFamily: FONT_FAMILY.SEMI_BOLD,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     marginTop: 2,
   },
   calendarDayNumberActive: {
@@ -935,64 +985,15 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
-  },
-  emptyContainer: {
-    paddingVertical: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-    marginTop: 16,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginTop: 8,
-    paddingHorizontal: 32,
-  },
-  createEventButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 8,
-    marginTop: 24,
-  },
-  createEventButtonText: {
-    fontSize: 16,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.white,
+    color: colors.textMuted,
   },
 
   // FAB
-  fab: {
-    shadowOffset: { width: 0, height: 8 },
-    position: 'absolute',
-    bottom: globalStyles.bottomNavigatorHeight + 24,
-    right: 24,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
-  },
 
   // Tabs
   segments: {
     marginHorizontal: 20,
+    marginTop: 4,
     marginBottom: 16,
   },
 });

@@ -55,6 +55,21 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 });
 
 /**
+ * A separate client that keeps its session only in memory. Password recovery
+ * uses it: verifying the emailed code opens a session, and on the main client
+ * that would let the student in before choosing the new password.
+ */
+export const createRecoveryClient = () =>
+  createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'camplus-recovery',
+    },
+  });
+
+/**
  * Helper function to get the current authenticated user
  *
  * @returns The current user or null if not authenticated

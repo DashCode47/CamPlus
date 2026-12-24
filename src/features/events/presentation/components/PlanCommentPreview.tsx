@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
   Image,
   StyleSheet,
   TouchableOpacity,
@@ -11,6 +10,7 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { colors } from '../../../../config/colors';
 import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { PlanChatMessage } from '../../domain/entities/plan.entity';
+import { Text } from '../../../../components/ui/Text';
 
 interface PlanCommentPreviewProps {
   comments: PlanChatMessage[];
@@ -34,7 +34,7 @@ export const PlanCommentPreview: React.FC<PlanCommentPreviewProps> = ({
     return (
       <View style={styles.container}>
         <View style={styles.sectionHeader}>
-          <MaterialCommunityIcons name="comment-text-outline" size={18} color="#9CA3AF" />
+          <MaterialCommunityIcons name="comment-text-outline" size={18} color={colors.textMuted} />
           <Text style={styles.sectionTitle}>Comentarios</Text>
         </View>
         <TouchableOpacity
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   lockedText: {
     fontSize: 13,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     textAlign: 'center',
     paddingHorizontal: 32,
   },
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 13,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   commentsPreview: {
     gap: 10,

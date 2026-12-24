@@ -115,3 +115,11 @@ export const todayHeadline = (classes: ClassSession[], now: Date = new Date()): 
   const plural = remaining === 1 ? 'clase' : 'clases';
   return remaining === today.length ? `Tienes ${remaining} ${plural} hoy` : `Te ${remaining === 1 ? 'queda' : 'quedan'} ${remaining} ${plural} hoy`;
 };
+
+/** End time that keeps the class as long as it was when its start moves (never past 23:55). */
+export const endAfterMove = (oldStart: string, oldEnd: string, newStart: string): string => {
+  const length = toMinutes(oldEnd) - toMinutes(oldStart);
+  if (length <= 0) {return oldEnd;}
+  const end = Math.min(toMinutes(newStart) + length, 23 * 60 + 55);
+  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+};

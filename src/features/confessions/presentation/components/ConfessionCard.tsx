@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { Confession } from '../../domain/entities/confession.entity';
 import { colorFor, timeAgo } from '../../utils/time-ago';
+import { Text } from '../../../../components/ui/Text';
 
 interface Props {
   confession: Confession;
@@ -31,7 +32,7 @@ export const ConfessionCard: React.FC<Props> = ({ confession, onLike, onMenu }) 
           <Text style={styles.time}>{timeAgo(confession.createdAt)}</Text>
         </View>
         <TouchableOpacity onPress={onMenu} hitSlop={12} accessibilityLabel="Opciones">
-          <MaterialCommunityIcons name="dots-horizontal" size={22} color="#9AA19D" />
+          <MaterialCommunityIcons name="dots-horizontal" size={22} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
 
@@ -42,7 +43,7 @@ export const ConfessionCard: React.FC<Props> = ({ confession, onLike, onMenu }) 
           <MaterialCommunityIcons
             name={confession.likedByMe ? 'heart' : 'heart-outline'}
             size={20}
-            color={confession.likedByMe ? colors.error : '#7A817D'}
+            color={confession.likedByMe ? colors.error : colors.textMuted}
           />
           <Text style={[styles.likeText, confession.likedByMe && styles.likeTextActive]}>
             {confession.likeCount > 0 ? confession.likeCount : 'Me gusta'}
@@ -72,10 +73,10 @@ const styles = StyleSheet.create({
   name: { fontSize: 14, fontWeight: '700', color: colors.primaryDark },
   minePill: { backgroundColor: `${colors.primary}14`, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
   mineText: { fontSize: 11, fontWeight: '700', color: colors.primary },
-  time: { fontSize: 12, color: '#8A918D', marginTop: 1 },
+  time: { fontSize: 12, color: colors.textMuted, marginTop: 1 },
   content: { fontSize: 16, lineHeight: 23, color: colors.primaryDark },
   footer: { flexDirection: 'row', marginTop: 12 },
   likeButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  likeText: { fontSize: 14, fontWeight: '600', color: '#7A817D' },
+  likeText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   likeTextActive: { color: colors.error },
 });

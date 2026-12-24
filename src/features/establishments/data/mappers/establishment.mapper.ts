@@ -37,6 +37,8 @@ export class PromotionMapper {
       endDate: row.endDate || row.end_date || '',
       category: row.category as PromotionCategory,
       discount: row.discount,
+      howToUse: row.how_to_use?.trim() || null,
+      conditions: row.conditions?.trim() || null,
       isActive: row.isActive ?? row.is_active ?? true,
       establishmentId: row.establishmentId || row.establishment_id || '',
       createdAt: row.createdAt || row.created_at,

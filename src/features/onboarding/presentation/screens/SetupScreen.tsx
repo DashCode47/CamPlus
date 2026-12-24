@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -26,6 +25,7 @@ import { requestNotificationPermission } from '../../../../services/notification
 import { benefitsForYou, eventsForYou, formatEventDate } from '../../utils/personalize';
 import { markSetupDone } from '../../utils/setup-storage';
 import { productAnalytics } from '../../../../services/product-analytics';
+import { Text } from '../../../../components/ui/Text';
 
 type Step = 'interests' | 'forYou' | 'schedule' | 'notify';
 
@@ -63,7 +63,7 @@ export const SetupScreen: React.FC = () => {
     Promise.all([
       fetchEvents(),
       establishments.length ? Promise.resolve() : fetchEstablishments(),
-      getEstablishmentsWithPromotions().then(setWithPromotions),
+      getEstablishmentsWithPromotions().then(list => setWithPromotions(list ?? [])),
       hasLoaded ? Promise.resolve() : fetchSchedule(),
     ]).finally(() => setLoadingContent(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
   },
-  emptyText: { fontSize: 14, color: '#888' },
+  emptyText: { fontSize: 14, color: colors.textMuted },
 
   bigIcon: {
     width: 76,

@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Switch,
   ScrollView,
-
   Linking,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -29,6 +27,7 @@ import { useAuthStore } from '../../../auth/presentation/store/auth.store';
 import { requestNotificationPermission } from '../../../../services/notificationService';
 import { productAnalytics } from '../../../../services/product-analytics';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
 
 const OPTIONS: Array<{ key: keyof NotificationPrefs; icon: string; title: string; detail: string }> = [
   { key: 'classes', icon: 'calendar-clock', title: 'Mis clases', detail: '15 minutos antes de cada clase' },

@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../config/colors';
+import { MAX_SCALE_CONTROL, Text } from './ui/Text';
 
 /**
  * The one header for every screen:
@@ -23,21 +24,23 @@ interface ScreenHeaderProps {
   /** Optional short line under the title (e.g. "Nadie sabe quién eres"). */
   caption?: string;
   onBack?: () => void;
+  /** Action on the left, for tab screens that need two (they have no back button). */
+  left?: React.ReactNode;
   /** Usually one <HeaderButton />. */
   right?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
-export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, caption, onBack, right, style }) => {
+export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, caption, onBack, left, right, style }) => {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.header, { paddingTop: insets.top + 8 }, style]}>
       <View style={styles.side}>
-        {onBack ? <HeaderButton icon="arrow-left" onPress={onBack} accessibilityLabel="Volver" /> : null}
+        {onBack ? <HeaderButton icon="arrow-left" onPress={onBack} accessibilityLabel="Volver" /> : left}
       </View>
       <View style={styles.center}>
-        <Text style={styles.brand}>CAMPLUS</Text>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text brand style={styles.brand} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>CAMPLUS</Text>
+        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
           {title}
         </Text>
         {caption ? (
@@ -70,7 +73,7 @@ export const HeaderButton: React.FC<HeaderButtonProps> = ({ icon, onPress, acces
     <MaterialCommunityIcons name={icon} size={22} color={colors.primary} />
     {badge ? (
       <View style={styles.badge}>
-        <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
+        <Text style={styles.badgeText} maxFontSizeMultiplier={1}>{badge > 9 ? '9+' : badge}</Text>
       </View>
     ) : null}
   </TouchableOpacity>
@@ -83,25 +86,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 12,
   },
-  side: { width: HEADER_SIDE, alignItems: 'flex-start' },
+  // Same height with or without a button, so what is below never moves.
+  side: { width: HEADER_SIDE, minHeight: HEADER_SIDE, justifyContent: 'center', alignItems: 'flex-start' },
   sideRight: { alignItems: 'flex-end' },
   center: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
   brand: {
     fontSize: 10,
-    fontFamily: 'LeagueSpartan-Black',
+    fontWeight: '900',
     color: `${colors.primary}99`,
     letterSpacing: 2,
   },
   title: {
     fontSize: 22,
-    fontFamily: 'LeagueSpartan-Bold',
+    fontWeight: '700',
     color: colors.primaryDark,
     marginTop: 1,
   },
   caption: {
     fontSize: 12,
-    fontFamily: 'LeagueSpartan-Medium',
-    color: '#7C8A84',
+    fontWeight: '500',
+    color: colors.textMuted,
     marginTop: 2,
   },
   button: {

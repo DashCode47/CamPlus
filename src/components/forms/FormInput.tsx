@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
-  TextInput,
   StyleSheet,
   TextInputProps,
   ViewStyle,
@@ -10,6 +8,7 @@ import {
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../config/colors';
 import { FONT_FAMILY } from '../../config/globalStyles';
+import { Text, TextInput } from '../ui/Text';
 
 interface FormInputProps extends TextInputProps {
   label: string;
@@ -37,7 +36,7 @@ export const FormInput: React.FC<FormInputProps> = ({
           />
         )}
         <TextInput
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={colors.textMuted}
           {...textInputProps}
           style={[
             styles.input,

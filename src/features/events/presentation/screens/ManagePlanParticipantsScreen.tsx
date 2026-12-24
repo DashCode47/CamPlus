@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -20,6 +19,7 @@ import { EventStackParamList } from '../../../../navigation/types';
 import { ConfirmationModal } from '../../../../components/modals/ConfirmationModal';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
 
 type NavigationProp = NativeStackNavigationProp<EventStackParamList>;
 type ScreenRouteProp = RouteProp<EventStackParamList, 'ManagePlanParticipants'>;
@@ -79,7 +79,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
     const name = participant.user?.name || 'este participante';
     setConfirmModal({
       visible: true,
-      title: 'Remover Participante',
+      title: 'Quitar participante',
       message: `¿Estás seguro de que deseas remover a ${name} del plan?`,
       onConfirm: async () => {
         setConfirmModal(prev => ({ ...prev, visible: false }));
@@ -89,7 +89,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
           if (success) {
             setSuccessModal({
               visible: true,
-              title: 'Participante Removido',
+              title: 'Participante quitado',
               message: `${name} ha sido removido del plan.`,
             });
             fetchData();
@@ -111,7 +111,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
       if (success) {
         setSuccessModal({
           visible: true,
-          title: 'Solicitud Aprobada',
+          title: 'Solicitud aprobada',
           message: `${name} ahora forma parte del plan.`,
         });
         fetchData();
@@ -127,7 +127,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
     const name = participant.user?.name || 'este participante';
     setConfirmModal({
       visible: true,
-      title: 'Rechazar Solicitud',
+      title: 'Rechazar solicitud',
       message: `¿Rechazar la solicitud de ${name}?`,
       confirmText: 'Rechazar',
       onConfirm: async () => {
@@ -217,7 +217,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
                       />
                     ) : (
                       <View style={styles.participantAvatarPlaceholder}>
-                        <MaterialCommunityIcons name="account" size={20} color="#9CA3AF" />
+                        <MaterialCommunityIcons name="account" size={20} color={colors.textMuted} />
                       </View>
                     )}
                     <Text style={styles.participantName}>
@@ -231,13 +231,13 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
                       <TouchableOpacity
                         style={styles.rejectButton}
                         onPress={() => handleRejectParticipant(participant)}
-                        activeOpacity={0.7}>
+                        activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Rechazar">
                         <MaterialCommunityIcons name="close" size={18} color="#F44336" />
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.approveButton}
                         onPress={() => handleApproveParticipant(participant)}
-                        activeOpacity={0.7}>
+                        activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Aprobar">
                         <MaterialCommunityIcons name="check" size={18} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
@@ -276,7 +276,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
                       />
                     ) : (
                       <View style={styles.participantAvatarPlaceholder}>
-                        <MaterialCommunityIcons name="account" size={20} color="#9CA3AF" />
+                        <MaterialCommunityIcons name="account" size={20} color={colors.textMuted} />
                       </View>
                     )}
                     <View style={styles.participantDetails}>
@@ -299,7 +299,7 @@ export const ManagePlanParticipantsScreen: React.FC = () => {
                       <TouchableOpacity
                         style={styles.removeButton}
                         onPress={() => handleRemoveParticipant(participant)}
-                        activeOpacity={0.7}>
+                        activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Quitar del plan">
                         <MaterialCommunityIcons name="account-remove" size={18} color="#F44336" />
                       </TouchableOpacity>
                     )
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     textAlign: 'center',
     marginTop: 8,
   },
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   creatorBadgeText: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#F59E0B',
+    color: '#B45309',
   },
   removeButton: {
     width: 36,

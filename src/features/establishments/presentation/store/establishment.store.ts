@@ -17,7 +17,8 @@ interface EstablishmentState {
   fetchEstablishments: (params?: GetEstablishmentsParams) => Promise<void>;
   fetchPromotions: (params?: GetPromotionsParams) => Promise<void>;
   fetchEstablishmentById: (id: string) => Promise<Establishment | null>;
-  getEstablishmentsWithPromotions: () => Promise<Establishment[]>;
+  /** Null when it could not be loaded. */
+  getEstablishmentsWithPromotions: () => Promise<Establishment[] | null>;
 }
 
 export const useEstablishmentStore = create<EstablishmentState>((set) => ({
@@ -73,10 +74,10 @@ export const useEstablishmentStore = create<EstablishmentState>((set) => ({
   // so calling it does not flash the Home skeleton or replace the Home list.
   getEstablishmentsWithPromotions: async () => {
     const result = await repository.getEstablishments({ hasActivePromotions: true, limit: 100 });
-    return result.fold(
+    return result.fold<Establishment[] | null>(
       (failure) => {
         set({ error: failure.message });
-        return [];
+        return null;
       },
       (data) => data.establishments
     );

@@ -36,6 +36,8 @@ type Promotion = {
   category: string;
   discount: number | null;
   is_active: boolean;
+  how_to_use: string | null;
+  conditions: string | null;
   establishment_id: string;
 };
 
@@ -456,6 +458,8 @@ function PromotionForm({
     endDate: toLocalInput(initial.endDate ?? inMonth.toISOString()),
     imageUrl: initial.imageUrl ?? '',
     is_active: initial.is_active ?? true,
+    how_to_use: initial.how_to_use ?? '',
+    conditions: initial.conditions ?? '',
   });
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
   const { run, busy } = useAction();
@@ -470,6 +474,8 @@ function PromotionForm({
       endDate: fromLocalInput(f.endDate),
       imageUrl: f.imageUrl.trim() || null,
       is_active: f.is_active,
+      how_to_use: f.how_to_use.trim() || null,
+      conditions: f.conditions.trim() || null,
       establishment_id: establishmentId,
     };
     if (!payload.title || !payload.description || !payload.startDate || !payload.endDate) {
@@ -492,6 +498,8 @@ function PromotionForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Título" className="sm:col-span-2"><Input value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>
         <Field label="Descripción" className="sm:col-span-2"><Textarea rows={3} value={f.description} onChange={(e) => set('description', e.target.value)} /></Field>
+        <Field label="Cómo usarla" hint="Qué hace el estudiante en el local" className="sm:col-span-2"><Textarea rows={2} value={f.how_to_use} onChange={(e) => set('how_to_use', e.target.value)} /></Field>
+        <Field label="Condiciones" hint="Días, productos o límites" className="sm:col-span-2"><Textarea rows={2} value={f.conditions} onChange={(e) => set('conditions', e.target.value)} /></Field>
         <Field label="Categoría">
           <Select value={f.category} onChange={(e) => set('category', e.target.value)}>
             {Object.entries(PROMOTION_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

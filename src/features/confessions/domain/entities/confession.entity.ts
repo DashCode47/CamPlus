@@ -7,13 +7,14 @@ export interface Confession {
   isMine: boolean;
 }
 
-export type ReportReason = 'ACOSO' | 'ODIO' | 'DATOS_PERSONALES' | 'SEXUAL' | 'SPAM' | 'OTRO';
+export type ReportReason = 'ACOSO' | 'ODIO' | 'DATOS_PERSONALES' | 'SEXUAL' | 'MENORES' | 'SPAM' | 'OTRO';
 
 export const REPORT_REASONS: Array<{ value: ReportReason; label: string }> = [
   { value: 'ACOSO', label: 'Acoso o burla a alguien' },
   { value: 'DATOS_PERSONALES', label: 'Expone datos de una persona' },
   { value: 'ODIO', label: 'Odio o discriminación' },
   { value: 'SEXUAL', label: 'Contenido sexual' },
+  { value: 'MENORES', label: 'Abuso o explotación de menores' },
   { value: 'SPAM', label: 'Spam o publicidad' },
   { value: 'OTRO', label: 'Otro motivo' },
 ];
@@ -42,6 +43,7 @@ export const REASON_SHORT: Record<ReportReason, string> = {
   DATOS_PERSONALES: 'Datos personales',
   ODIO: 'Odio',
   SEXUAL: 'Sexual',
+  MENORES: 'Seguridad infantil',
   SPAM: 'Spam',
   OTRO: 'Otro',
 };

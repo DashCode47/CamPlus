@@ -1,31 +1,24 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   FlatList,
   RefreshControl,
-  TextInput,
   ActivityIndicator,
   Alert,
-
-  StatusBar,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { HomeStackParamList } from '../../../../navigation/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
+import { LoadError } from '../../../../components/LoadError';
 import { globalStyles } from '../../../../config/globalStyles';
 import { useConfessionStore } from '../store/confession.store';
-import { useModerationStore } from '../store/moderation.store';
 import { CONFESSION_MAX_LENGTH, Confession, REPORT_REASONS, ReportReason } from '../../domain/entities/confession.entity';
-import { ConfessionCard } from '../components/ConfessionCard';
-import { BottomSheet } from '../components/BottomSheet';
-import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
+import { ConfessionCard } from './ConfessionCard';
+import { BottomSheet } from './BottomSheet';
+import { Text, TextInput } from '../../../../components/ui/Text';
 
 const RULES_SEEN_KEY = 'camplus:confession_rules_seen';
 
@@ -35,9 +28,16 @@ const RULES = [
   { icon: 'flag-outline', text: 'Con 3 reportes, una confesión se oculta sola.' },
 ];
 
-export const ConfessionsScreen: React.FC = () => {
-  const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
-  const { isModerator, pendingCount, checkModerator } = useModerationStore();
+interface Props {
+  /** Changes (e.g. Date.now()) each time the composer should open, like from the home card. */
+  composeRequest?: number;
+}
+
+/**
+ * The anonymous confessions feed: rules, composer, list and report flow.
+ * Shown as the Confesiones view of the Comunidad tab; the tab's header holds the moderation button.
+ */
+export const ConfessionsFeed: React.FC<Props> = ({ composeRequest }) => {
   const insets = useSafeAreaInsets();
   const { confessions, isLoading, isLoadingMore, error, fetchFeed, loadMore, post, toggleLike, report, remove } =
     useConfessionStore();
@@ -55,12 +55,13 @@ export const ConfessionsScreen: React.FC = () => {
     AsyncStorage.getItem(RULES_SEEN_KEY).then(seen => setShowRules(seen !== 'true')).catch(() => {});
   }, [fetchFeed]);
 
-  // Refresh the role and pending count whenever the screen is shown.
-  useFocusEffect(
-    useCallback(() => {
-      checkModerator();
-    }, [checkModerator]),
-  );
+  // "Confesar" on the home card opens the composer.
+  useEffect(() => {
+    if (composeRequest) {
+      setPostError(null);
+      setComposeOpen(true);
+    }
+  }, [composeRequest]);
 
   const dismissRules = () => {
     setShowRules(false);
@@ -126,8 +127,8 @@ export const ConfessionsScreen: React.FC = () => {
           <View style={styles.rulesHeader}>
             <MaterialCommunityIcons name="shield-check-outline" size={20} color={colors.primary} />
             <Text style={styles.rulesTitle}>Anónimo, pero con respeto</Text>
-            <TouchableOpacity onPress={dismissRules} hitSlop={10}>
-              <MaterialCommunityIcons name="close" size={18} color="#7A817D" />
+            <TouchableOpacity onPress={dismissRules} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar">
+              <MaterialCommunityIcons name="close" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
           {RULES.map(rule => (
@@ -149,33 +150,11 @@ export const ConfessionsScreen: React.FC = () => {
         <Text style={styles.composePlaceholder}>¿Qué quieres confesar?</Text>
         <MaterialCommunityIcons name="send" size={18} color={colors.primary} />
       </TouchableOpacity>
-
-      {error && !confessions.length ? (
-        <Text style={styles.errorText}>No pudimos cargar las confesiones. Desliza para reintentar.</Text>
-      ) : null}
     </>
   );
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-
-      <ScreenHeader
-        title="Confesiones"
-        caption="Nadie sabe quién eres"
-        onBack={() => navigation.goBack()}
-        right={
-          isModerator ? (
-            <HeaderButton
-              icon="shield-account-outline"
-              accessibilityLabel="Moderación"
-              badge={pendingCount}
-              onPress={() => navigation.navigate('Moderation')}
-            />
-          ) : null
-        }
-      />
-
       <FlatList
         data={confessions}
         keyExtractor={item => item.id}
@@ -186,6 +165,8 @@ export const ConfessionsScreen: React.FC = () => {
         ListEmptyComponent={
           isLoading ? (
             <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : error ? (
+            <LoadError what="las confesiones" onRetry={fetchFeed} />
           ) : (
             <View style={styles.empty}>
               <MaterialCommunityIcons name="incognito" size={44} color={`${colors.primary}66`} />
@@ -267,7 +248,7 @@ export const ConfessionsScreen: React.FC = () => {
             <Text style={[styles.optionText, styles.optionDanger]}>Reportar</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={styles.option} onPress={() => setMenuFor(null)}>
+        <TouchableOpacity style={styles.option} onPress={() => setMenuFor(null)} accessibilityRole="button" accessibilityLabel="Cerrar">
           <MaterialCommunityIcons name="close" size={22} color="#5F6461" />
           <Text style={styles.optionText}>Cancelar</Text>
         </TouchableOpacity>
@@ -292,7 +273,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F7F6' },
   list: { paddingHorizontal: 20, paddingTop: 4 },
   loader: { marginTop: 32 },
-  errorText: { color: colors.error, marginBottom: 12 },
 
   rules: { backgroundColor: colors.white, borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1.5, borderColor: `${colors.primary}26` },
   rulesHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
@@ -312,7 +292,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   composeAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: `${colors.primary}14`, justifyContent: 'center', alignItems: 'center' },
-  composePlaceholder: { flex: 1, fontSize: 15, color: '#8A918D' },
+  composePlaceholder: { flex: 1, fontSize: 15, color: colors.textMuted },
 
   empty: { alignItems: 'center', paddingVertical: 48, gap: 6 },
   emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.primaryDark, marginTop: 6 },
@@ -350,9 +330,9 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
   },
   sheetMeta: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginTop: 8, minHeight: 20 },
-  hint: { fontSize: 12, color: '#8A918D' },
+  hint: { fontSize: 12, color: colors.textMuted },
   postError: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.error },
-  counter: { fontSize: 12, color: '#8A918D' },
+  counter: { fontSize: 12, color: colors.textMuted },
   counterLow: { color: colors.error },
   publish: { marginTop: 14, backgroundColor: colors.primary, borderRadius: 16, paddingVertical: 15, alignItems: 'center' },
   publishDisabled: { opacity: 0.45 },

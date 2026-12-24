@@ -1,16 +1,32 @@
 import { create } from 'zustand';
+import { listingStatus } from '../../utils/listing-status';
 import { Product, ProductCategory } from '../../domain/entities/product.entity';
+import { ProductChanges } from '../../domain/repositories/product.repository';
 import { ProductRepositoryImpl } from '../../data/repositories/product.repository.impl';
 
 interface MarketplaceState {
   products: Product[];
   isLoading: boolean;
   error: string | null;
+  /** The last load of the list / of the saved ones failed (null once it works). */
+  productsError: string | null;
+  favoritesError: string | null;
   totalProducts: number;
   
-  fetchProducts: (params?: { category?: ProductCategory; search?: string; page?: number; limit?: number }) => Promise<void>;
+  fetchProducts: (params?: { category?: ProductCategory; excludeCategory?: ProductCategory; search?: string; page?: number; limit?: number }) => Promise<void>;
   createProduct: (data: { title: string; description: string; price: number; category: ProductCategory; images?: { base64: string; type: string; name: string }[]; contact?: string; authorId: string }) => Promise<void>;
-  deleteProduct: (id: string) => Promise<void>;
+  /** Throws when it can't be saved. `newImages` are uploaded and added after `changes.imageUrls`. */
+  updateProduct: (product: Product, changes: ProductChanges, newImages?: { base64: string; type: string; name: string }[]) => Promise<Product>;
+  /** Throws when it can't be deleted. */
+  deleteProduct: (product: Product) => Promise<void>;
+
+  /** The signed-in user's own listings, sold and expired ones too. */
+  myProducts: Product[];
+  myProductsError: string | null;
+  isLoadingMine: boolean;
+  fetchMyProducts: () => Promise<void>;
+  /** Clears what belongs to the signed-in student (on logout). */
+  reset: () => void;
   /** One product by id (shared links open a product the list may not have). Null if missing or removed. */
   fetchProductById: (id: string) => Promise<Product | null>;
 
@@ -27,10 +43,15 @@ interface MarketplaceState {
 
 const productRepository = new ProductRepositoryImpl();
 
+/** Filters of the products now in `products`. */
+let loadedQuery: string | null = null;
+
 export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   products: [],
   isLoading: false,
   error: null,
+  productsError: null,
+  favoritesError: null,
   totalProducts: 0,
 
   fetchProductById: async (id) => {
@@ -44,12 +65,21 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   },
 
   fetchProducts: async (params) => {
-    set({ isLoading: true, error: null });
+    const query = JSON.stringify(params ?? {});
+    set({ isLoading: true, error: null, productsError: null });
     try {
       const { products, total } = await productRepository.getProducts(params);
+      loadedQuery = query;
       set({ products, totalProducts: total, isLoading: false });
     } catch (error: any) {
-      set({ error: error.message, isLoading: false });
+      // Keep the list when it was a refresh of the same one; another category's
+      // products must not stay on screen under the new filter.
+      set({
+        ...(loadedQuery === query ? {} : { products: [] }),
+        error: error.message,
+        productsError: error.message,
+        isLoading: false,
+      });
     }
   },
 
@@ -63,7 +93,7 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
         imageUrls.push(url);
       }
       const newProduct = await productRepository.createProduct({ ...rest, imageUrls });
-      set({ products: [newProduct, ...get().products], isLoading: false });
+      set({ products: [newProduct, ...get().products], myProducts: [newProduct, ...get().myProducts], isLoading: false });
     } catch (error: any) {
       set({ error: error.message, isLoading: false });
       throw error;
@@ -83,12 +113,12 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   },
 
   fetchFavoriteProducts: async () => {
-    set({ isLoadingFavorites: true });
+    set({ isLoadingFavorites: true, favoritesError: null });
     try {
       const favoriteProducts = await productRepository.getFavoriteProducts();
       set({ favoriteProducts, favoriteIds: favoriteProducts.map(p => p.id), isLoadingFavorites: false });
     } catch (error: any) {
-      set({ error: error.message, isLoadingFavorites: false });
+      set({ error: error.message, favoritesError: error.message, isLoadingFavorites: false });
     }
   },
 
@@ -107,12 +137,56 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     }
   },
 
-  deleteProduct: async (id) => {
+  updateProduct: async (product, changes, newImages = []) => {
+    const uploaded: string[] = [];
+    let saved: Product;
     try {
-      await productRepository.deleteProduct(id);
-      set({ products: get().products.filter(p => p.id !== id) });
+      for (const image of newImages) {
+        uploaded.push(await productRepository.uploadImage(image));
+      }
+      saved = await productRepository.updateProduct(product.id, uploaded.length
+        ? { ...changes, imageUrls: [...(changes.imageUrls ?? product.imageUrls), ...uploaded] }
+        : changes);
+    } catch (error) {
+      await productRepository.removeImages(uploaded);
+      throw error;
+    }
+    if (changes.imageUrls) {
+      // Photos the author took off the listing.
+      productRepository.removeImages(product.imageUrls.filter(url => !saved.imageUrls.includes(url)));
+    }
+    const swap = (list: Product[]) => list.map(p => (p.id === saved.id ? saved : p));
+    const listed = listingStatus(saved) === 'active';
+    set(state => ({
+      products: listed ? swap(state.products) : state.products.filter(p => p.id !== saved.id),
+      favoriteProducts: listed ? swap(state.favoriteProducts) : state.favoriteProducts.filter(p => p.id !== saved.id),
+      myProducts: swap(state.myProducts),
+    }));
+    return saved;
+  },
+
+  deleteProduct: async product => {
+    await productRepository.deleteProduct(product);
+    const drop = (list: Product[]) => list.filter(p => p.id !== product.id);
+    set(state => ({
+      products: drop(state.products),
+      favoriteProducts: drop(state.favoriteProducts),
+      myProducts: drop(state.myProducts),
+    }));
+  },
+
+  myProducts: [],
+  myProductsError: null,
+  isLoadingMine: false,
+
+  fetchMyProducts: async () => {
+    set({ isLoadingMine: true, myProductsError: null });
+    try {
+      set({ myProducts: await productRepository.getMyProducts(), isLoadingMine: false });
     } catch (error: any) {
-      set({ error: error.message });
+      set({ myProductsError: error.message, isLoadingMine: false });
     }
   },
+
+  reset: () => set({ myProducts: [], myProductsError: null, favoriteIds: [], favoriteProducts: [], favoritesError: null }),
 }));

@@ -1,25 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  TextInput,
   RefreshControl,
   ActivityIndicator,
   ScrollView,
-
   Linking,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
-import { useHideNavbar } from '../../../../hooks/useHideNavbar';
+import { globalStyles } from '../../../../config/globalStyles';
 import { JobType, JOB_TYPE_LABELS } from '../../domain/entities/job.entity';
 import { useJobStore } from '../store/job.store';
-import { JobCard } from '../components/JobCard';
-import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { JobCard } from './JobCard';
+import { Text, TextInput } from '../../../../components/ui/Text';
+import { Chip } from '../../../../components/ui/Chip';
 
 // Contact for companies that want to publish an offer (paid listing).
 const PUBLISH_CONTACT_EMAIL = 'empresas@camplus.app';
@@ -32,9 +30,12 @@ const FILTERS: Array<{ label: string; value?: JobType }> = [
   { label: JOB_TYPE_LABELS.FREELANCE, value: 'FREELANCE' },
 ];
 
-export const JobsScreen: React.FC = () => {
-  useHideNavbar(true);
-  const navigation = useNavigation();
+/**
+ * Job and internship offers, shown as the Empleos view of the Mercado tab
+ * (the tab's header and section switcher sit above it).
+ */
+export const JobsBoard: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const { jobs, isLoading, error, fetchJobs } = useJobStore();
   const [jobType, setJobType] = useState<JobType | undefined>(undefined);
   const [search, setSearch] = useState('');
@@ -71,14 +72,12 @@ export const JobsScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Empleos y prácticas" onBack={() => navigation.goBack()} />
-
       <View style={styles.searchBox}>
-        <MaterialCommunityIcons name="magnify" size={20} color="#B6B6B6" />
+        <MaterialCommunityIcons name="magnify" size={20} color={colors.textMuted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Buscar por cargo o empresa..."
-          placeholderTextColor="#B6B6B6"
+          placeholder="Buscar empleos o prácticas..."
+          placeholderTextColor={colors.textMuted}
           value={search}
           onChangeText={setSearch}
         />
@@ -89,18 +88,9 @@ export const JobsScreen: React.FC = () => {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}>
-          {FILTERS.map(f => {
-            const active = f.value === jobType;
-            return (
-              <TouchableOpacity
-                key={f.label}
-                style={[styles.filterChip, active && styles.filterChipActive]}
-                onPress={() => setJobType(f.value)}
-                activeOpacity={0.8}>
-                <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
+          {FILTERS.map(f => (
+            <Chip key={f.label} label={f.label} selected={f.value === jobType} onPress={() => setJobType(f.value)} />
+          ))}
         </ScrollView>
       </View>
 
@@ -111,7 +101,7 @@ export const JobsScreen: React.FC = () => {
           data={jobs}
           keyExtractor={item => item.id}
           renderItem={({ item }) => <JobCard job={item} />}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingBottom: globalStyles.getBottomSafeArea(insets) + 20 }]}
           ListEmptyComponent={renderEmpty}
           refreshControl={
             <RefreshControl
@@ -124,7 +114,7 @@ export const JobsScreen: React.FC = () => {
           ListFooterComponent={
             <TouchableOpacity style={styles.publishCard} onPress={handlePublish} activeOpacity={0.85}>
               <MaterialCommunityIcons name="bullhorn-outline" size={22} color={colors.primary} />
-              <View style={{ flex: 1 }}>
+              <View style={styles.flex}>
                 <Text style={styles.publishTitle}>¿Tu empresa busca talento?</Text>
                 <Text style={styles.publishText}>Publica tu oferta y llega a estudiantes de la zona.</Text>
               </View>
@@ -138,9 +128,10 @@ export const JobsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  // Same search box and filter chips as the Productos view of Mercado.
+  flex: { flex: 1 },
   container: {
     flex: 1,
-    backgroundColor: '#f6f8f7',
   },
   searchBox: {
     flexDirection: 'row',
@@ -149,47 +140,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderRadius: 12,
     marginHorizontal: 20,
-    marginTop: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#E6E6E6',
+    paddingHorizontal: 16,
+    height: 48,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: colors.primaryDark,
+    fontSize: 16,
+    color: '#131413',
+    paddingVertical: 0,
   },
   filters: {
     paddingHorizontal: 20,
     paddingVertical: 12,
     gap: 8,
   },
-  filterChip: {
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  filterChipActive: {
-    backgroundColor: colors.primary,
-  },
-  filterText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.primary,
-  },
-  filterTextActive: {
-    color: colors.white,
-  },
   loader: {
     marginTop: 40,
   },
   list: {
     paddingHorizontal: 20,
-    paddingBottom: 40,
     flexGrow: 1,
   },
   empty: {
@@ -206,7 +175,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    color: '#888',
+    color: colors.textMuted,
     textAlign: 'center',
   },
   publishCard: {

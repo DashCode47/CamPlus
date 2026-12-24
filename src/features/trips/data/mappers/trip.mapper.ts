@@ -37,6 +37,7 @@ export class TripMapper {
       price: row.price ? Number(row.price) : null,
       notes: row.notes || null,
       contactPhone: row.contact_phone || null,
+      vehicle: row.trip_vehicles ?? null,
       status: row.status as TripStatus,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

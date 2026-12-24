@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -10,46 +9,55 @@ import {
   ImageBackground,
   Linking,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ReportLink } from '../../../reports/presentation/components/ReportLink';
+import { useAuthStore } from '../../../auth/presentation/store/auth.store';
 import { colors } from '../../../../config/colors';
 import { useEventStore } from '../store/event.store';
 import { EventCategory, Event } from '../../domain/entities/event.entity';
 import { EventStackParamList } from '../../../../navigation/types';
 import LinearGradient from 'react-native-linear-gradient';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
+import { useReturnToTab } from '../../../../hooks/useReturnToTab';
 import { shareLink } from '../../../../services/deep-links';
+import { Button } from '../../../../components/ui/Button';
+import { Text } from '../../../../components/ui/Text';
 
 type EventDetailScreenRouteProp = RouteProp<EventStackParamList, 'EventDetail'>;
 
 export const EventDetailScreen = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<EventStackParamList, 'EventDetail'>>();
   const route = useRoute<EventDetailScreenRouteProp>();
   const insets = useSafeAreaInsets();
-  const { eventId } = route.params;
+  const { eventId, returnTab } = route.params;
+  useReturnToTab(returnTab);
 
-  const { fetchEventById, attendEvent, cancelAttendance } = useEventStore();
+  const { fetchEventById, attendEvent, cancelAttendance, deleteEvent } = useEventStore();
 
   const [event, setEvent] = useState<Event | null>(null);
+  const userId = useAuthStore(s => s.user?.id);
   const [loading, setLoading] = useState(true);
   const [attendingLoading, setAttendingLoading] = useState(false);
 
   useHideNavbar(true);
 
-  useEffect(() => {
-    fetchEventDetails();
-  }, [eventId]);
-
-  const fetchEventDetails = async () => {
-    setLoading(true);
-    const result = await fetchEventById(eventId);
-    if (result) {
-      setEvent(result);
-    }
-    setLoading(false);
-  };
+  // Also on coming back, so an edit shows at once.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      fetchEventById(eventId).then(result => {
+        if (!alive) {return;}
+        if (result) {setEvent(result);}
+        setLoading(false);
+      });
+      return () => { alive = false; };
+    }, [eventId, fetchEventById]),
+  );
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -97,7 +105,7 @@ export const EventDetailScreen = () => {
     }
   };
 
-  const handleAttend = async () => {
+  const changeAttendance = async () => {
     if (!event) return;
 
     setAttendingLoading(true);
@@ -109,8 +117,37 @@ export const EventDetailScreen = () => {
       // Refresh local state
       const updatedEvent = await fetchEventById(event.id);
       if (updatedEvent) setEvent(updatedEvent);
+    } else {
+      Alert.alert('No se guardó el cambio', 'Revisa tu conexión e intenta de nuevo.');
     }
     setAttendingLoading(false);
+  };
+
+  const confirmCancel = () =>
+    Alert.alert('¿Cancelar tu asistencia?', 'Puedes volver a apuntarte cuando quieras.', [
+      { text: 'Seguir asistiendo', style: 'cancel' },
+      { text: 'Cancelar asistencia', style: 'destructive', onPress: changeAttendance },
+    ]);
+
+  const confirmDelete = () => {
+    if (!event) return;
+    Alert.alert(
+      '¿Eliminar este evento?',
+      event.attendeesCount > 0
+        ? `Se borra para siempre. Quienes confirmaron (${event.attendeesCount}) ya no lo verán y no reciben aviso.`
+        : 'Se borra para siempre.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            if (await deleteEvent(event)) {navigation.goBack();}
+            else {Alert.alert('No se pudo eliminar', 'Revisa tu conexión e intenta de nuevo.');}
+          },
+        },
+      ],
+    );
   };
 
   if (loading) {
@@ -136,6 +173,14 @@ export const EventDetailScreen = () => {
       </View>
     );
   }
+
+  // Same day: only the time. Otherwise the day too ("2 ene, 14:00").
+  const sameDay = event.endTime && new Date(event.endTime).toDateString() === new Date(event.startTime).toDateString();
+  const endsAt = event.endTime
+    ? sameDay
+      ? formatTime(event.endTime)
+      : `${new Date(event.endTime).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}, ${formatTime(event.endTime)}`
+    : null;
 
   return (
     <View style={styles.container}>
@@ -168,12 +213,16 @@ export const EventDetailScreen = () => {
           <View style={[styles.heroButtonsRow, { top: insets.top + 12 }]}>
             <TouchableOpacity
               style={styles.heroButton}
-              onPress={() => navigation.goBack()}>
+              onPress={() => navigation.goBack()}
+              accessibilityRole="button"
+              accessibilityLabel="Volver">
               <MaterialCommunityIcons name="arrow-left" size={22} color={colors.white} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.heroButton}
-              onPress={handleShare}>
+              onPress={handleShare}
+              accessibilityRole="button"
+              accessibilityLabel="Compartir">
               <MaterialCommunityIcons name="share-variant" size={20} color={colors.white} />
             </TouchableOpacity>
           </View>
@@ -206,22 +255,22 @@ export const EventDetailScreen = () => {
               <MaterialCommunityIcons name="calendar-month" size={18} color={colors.primary} />
               <Text style={styles.infoText}>{formatDate(event.startTime)}</Text>
             </View>
-            <View style={styles.infoDivider} />
             <View style={styles.infoItem}>
               <MaterialCommunityIcons name="clock-outline" size={18} color={colors.primary} />
-              <Text style={styles.infoText}>{formatTime(event.startTime)}</Text>
+              <Text style={styles.infoText}>
+                {formatTime(event.startTime)}{endsAt ? ` – ${endsAt}` : ''}
+              </Text>
             </View>
-            <View style={styles.infoDivider} />
             <View style={styles.infoItem}>
               <MaterialCommunityIcons name="map-marker-outline" size={18} color={colors.primary} />
-              <Text style={styles.infoText} numberOfLines={1}>{event.location}</Text>
+              <Text style={styles.infoText}>{event.location}</Text>
             </View>
           </View>
 
           {/* Attendees count */}
           {event.attendeesCount > 0 && (
             <View style={styles.attendeesRow}>
-              <MaterialCommunityIcons name="account-group-outline" size={18} color="#888" />
+              <MaterialCommunityIcons name="account-group-outline" size={18} color={colors.textMuted} />
               <Text style={styles.attendeesText}>
                 {event.attendeesCount} {event.attendeesCount === 1 ? 'asistente confirmado' : 'asistentes confirmados'}
               </Text>
@@ -281,31 +330,54 @@ export const EventDetailScreen = () => {
               </View>
             </View>
           </View>
+          {event.creatorId === userId && (
+            <View style={styles.ownerActions}>
+              <Button
+                label="Editar"
+                icon="pencil-outline"
+                variant="secondary"
+                onPress={() => navigation.navigate('CreateEvent', { event })}
+                style={styles.ownerAction}
+              />
+              <Button label="Eliminar" icon="trash-can-outline" variant="danger" onPress={confirmDelete} style={styles.ownerAction} />
+            </View>
+          )}
+          {event.creatorId !== userId && <ReportLink target="EVENT" id={event.id} style={styles.report} />}
         </View>
       </ScrollView>
 
       {/* Fixed Bottom Bar */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 12 }]}>
-        <TouchableOpacity
-          style={[styles.attendButton, event.isAttending && styles.attendButtonActive]}
-          onPress={handleAttend}
-          disabled={attendingLoading}
-          activeOpacity={0.85}>
-          {attendingLoading ? (
-            <ActivityIndicator size="small" color={event.isAttending ? colors.white : colors.primaryDark} />
-          ) : (
-            <>
-              <MaterialCommunityIcons
-                name={event.isAttending ? 'check-circle' : 'ticket-confirmation-outline'}
-                size={22}
-                color={event.isAttending ? colors.white : colors.primaryDark}
-              />
-              <Text style={[styles.attendButtonText, event.isAttending && styles.attendButtonTextActive]}>
-                {event.isAttending ? 'Asistencia Confirmada' : 'Asistir'}
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
+        {event.isAttending ? (
+          // The state and the way out are apart, so nobody cancels by touching the state.
+          <View style={styles.attending}>
+            <MaterialCommunityIcons name="check-circle" size={24} color={colors.primary} />
+            <Text style={styles.attendingText}>Asistirás</Text>
+            {attendingLoading ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <TouchableOpacity style={styles.cancelLink} onPress={confirmCancel} accessibilityRole="button">
+                <Text style={styles.cancelLinkText}>Cancelar asistencia</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.attendButton}
+            onPress={changeAttendance}
+            disabled={attendingLoading}
+            accessibilityRole="button"
+            activeOpacity={0.85}>
+            {attendingLoading ? (
+              <ActivityIndicator size="small" color={colors.primaryDark} />
+            ) : (
+              <>
+                <MaterialCommunityIcons name="ticket-confirmation-outline" size={22} color={colors.primaryDark} />
+                <Text style={styles.attendButtonText}>Asistir</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -332,7 +404,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 16,
-    color: '#999',
+    color: colors.textMuted,
   },
   errorBack: {
     marginTop: 16,
@@ -345,6 +417,13 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontWeight: '600',
   },
+
+  ownerActions: { flexDirection: 'row', gap: 12, marginTop: 24 },
+  ownerAction: { flex: 1, paddingHorizontal: 10 },
+  attending: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  attendingText: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.primary },
+  cancelLink: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  cancelLinkText: { fontSize: 15, fontWeight: '600', color: '#B42318' },
 
   // Hero
   heroContainer: {
@@ -376,7 +455,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(19,20,19,0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -439,8 +518,7 @@ const styles = StyleSheet.create({
 
   // Info Row (date / time / location)
   infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    gap: 10,
     backgroundColor: '#f6f8f7',
     borderRadius: 16,
     paddingVertical: 12,
@@ -450,20 +528,13 @@ const styles = StyleSheet.create({
   infoItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    flex: 1,
+    gap: 10,
   },
   infoText: {
-    fontSize: 13,
+    fontSize: 15,
     color: '#555',
     fontWeight: '500',
     flexShrink: 1,
-  },
-  infoDivider: {
-    width: 1,
-    height: 20,
-    backgroundColor: '#ddd',
-    marginHorizontal: 8,
   },
 
   // Attendees
@@ -475,7 +546,7 @@ const styles = StyleSheet.create({
   },
   attendeesText: {
     fontSize: 13,
-    color: '#888',
+    color: colors.textMuted,
   },
 
   // Sections
@@ -547,10 +618,11 @@ const styles = StyleSheet.create({
   },
   mapHint: {
     fontSize: 12,
-    color: '#999',
+    color: colors.textMuted,
   },
 
   // Organizer
+  report: { marginTop: 16 },
   organizerCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -583,7 +655,7 @@ const styles = StyleSheet.create({
   },
   organizerLabel: {
     fontSize: 13,
-    color: '#888',
+    color: colors.textMuted,
     marginTop: 2,
   },
 
@@ -613,16 +685,9 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  attendButtonActive: {
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary,
-  },
   attendButtonText: {
     fontSize: 17,
     fontWeight: '700',
     color: colors.primaryDark,
-  },
-  attendButtonTextActive: {
-    color: colors.white,
   },
 });

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -13,13 +12,17 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors } from '../../../../config/colors';
+import { LoadError } from '../../../../components/LoadError';
 import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { Plan, PlanCategory, PlanStatus } from '../../domain/entities/plan.entity';
 import { EventStackParamList } from '../../../../navigation/types';
 import { ConfirmationModal } from '../../../../components/modals/ConfirmationModal';
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
+import { QuickCreatePlanSheet } from '../components/QuickCreatePlanSheet';
 import { usePlanStore } from '../store/plan.store';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 type NavigationProp = NativeStackNavigationProp<EventStackParamList>;
 type TabFilter = 'created' | 'joined';
@@ -45,11 +48,11 @@ const getStatusConfig = (status: PlanStatus) => {
     case PlanStatus.ACTIVE:
       return { label: 'Activo', color: '#4CAF50', bg: '#E8F5E9' };
     case PlanStatus.CANCELLED:
-      return { label: 'Cancelado', color: '#F44336', bg: '#FFEBEE' };
+      return { label: 'Cancelado', color: '#C62F22', bg: '#FFEBEE' };
     case PlanStatus.FINISHED:
-      return { label: 'Finalizado', color: '#FF9800', bg: '#FFF3E0' };
+      return { label: 'Finalizado', color: colors.textSecondary, bg: '#F0F2F1' };
     default:
-      return { label: status, color: '#9E9E9E', bg: '#F5F5F5' };
+      return { label: status, color: colors.textMuted, bg: '#F5F5F5' };
   }
 };
 
@@ -58,10 +61,18 @@ const formatDate = (dateStr: string) => {
   return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
+/** Its day is over, whatever its stored status says. */
+const isPast = (plan: Plan) => {
+  const day = new Date(plan.date + 'T00:00:00');
+  day.setDate(day.getDate() + 1);
+  return day.getTime() <= Date.now();
+};
+
 const formatTime = (time: string) => time.slice(0, 5);
 
 export const MyPlansScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const [createOpen, setCreateOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<TabFilter>('created');
@@ -82,7 +93,7 @@ export const MyPlansScreen: React.FC = () => {
     message: string;
   }>({ visible: false, title: '', message: '' });
 
-  const { myPlans, fetchMyPlans, cancelPlan, deletePlan, leavePlan } = usePlanStore();
+  const { myPlans, error: loadError, fetchMyPlans, cancelPlan, deletePlan, leavePlan } = usePlanStore();
 
   const fetchPlans = useCallback(async () => {
     await fetchMyPlans();
@@ -106,7 +117,7 @@ export const MyPlansScreen: React.FC = () => {
   const handleCancelPlan = (plan: Plan) => {
     setConfirmModal({
       visible: true,
-      title: 'Cancelar Plan',
+      title: 'Cancelar plan',
       message: `¿Estás seguro de que deseas cancelar "${plan.title}"? Los participantes serán notificados.`,
       type: 'danger',
       onConfirm: async () => {
@@ -114,7 +125,7 @@ export const MyPlansScreen: React.FC = () => {
         setActionLoading(plan.id);
         try {
           await cancelPlan(plan.id);
-          setSuccessModal({ visible: true, title: 'Plan Cancelado', message: 'El plan ha sido cancelado exitosamente.' });
+          setSuccessModal({ visible: true, title: 'Plan cancelado', message: 'El plan ha sido cancelado exitosamente.' });
         } catch (error) {
           console.error('Error cancelling plan:', error);
         } finally {
@@ -127,7 +138,7 @@ export const MyPlansScreen: React.FC = () => {
   const handleDeletePlan = (plan: Plan) => {
     setConfirmModal({
       visible: true,
-      title: 'Eliminar Plan',
+      title: 'Eliminar plan',
       message: `¿Estás seguro de que deseas eliminar "${plan.title}"? Esta acción no se puede deshacer.`,
       type: 'danger',
       onConfirm: async () => {
@@ -135,7 +146,7 @@ export const MyPlansScreen: React.FC = () => {
         setActionLoading(plan.id);
         try {
           await deletePlan(plan.id);
-          setSuccessModal({ visible: true, title: 'Plan Eliminado', message: 'El plan ha sido eliminado exitosamente.' });
+          setSuccessModal({ visible: true, title: 'Plan eliminado', message: 'El plan ha sido eliminado exitosamente.' });
         } catch (error) {
           console.error('Error deleting plan:', error);
         } finally {
@@ -168,7 +179,10 @@ export const MyPlansScreen: React.FC = () => {
 
   const renderPlanCard = (plan: Plan) => {
     const categoryConfig = getCategoryConfig(plan.category);
-    const statusConfig = getStatusConfig(plan.status);
+    const isOpen = plan.status === PlanStatus.ACTIVE && !isPast(plan);
+    const statusConfig = getStatusConfig(
+      plan.status === PlanStatus.ACTIVE && !isOpen ? PlanStatus.FINISHED : plan.status,
+    );
     const isLoading = actionLoading === plan.id;
     const isCreated = activeTab === 'created';
 
@@ -225,7 +239,7 @@ export const MyPlansScreen: React.FC = () => {
                   />
                 ) : (
                   <View key={p.id} style={[styles.avatarPlaceholder, { marginLeft: index > 0 ? -8 : 0 }]}>
-                    <MaterialCommunityIcons name="account" size={16} color="#9CA3AF" />
+                    <MaterialCommunityIcons name="account" size={16} color={colors.textMuted} />
                   </View>
                 )
               ))}
@@ -242,7 +256,7 @@ export const MyPlansScreen: React.FC = () => {
           </View>
         ) : isCreated ? (
           <View style={styles.actionsRow}>
-            {plan.status === PlanStatus.ACTIVE && (
+            {isOpen && (
               <>
                 <TouchableOpacity
                   style={styles.actionButtonPrimary}
@@ -254,13 +268,13 @@ export const MyPlansScreen: React.FC = () => {
                 <TouchableOpacity
                   style={styles.actionButtonEdit}
                   onPress={() => navigation.navigate('EditPlan', { planId: plan.id })}
-                  activeOpacity={0.7}>
+                  activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Editar">
                   <MaterialCommunityIcons name="pencil-outline" size={16} color={colors.primary} />
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.actionButtonOutline}
                   onPress={() => handleCancelPlan(plan)}
-                  activeOpacity={0.7}>
+                  activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Cancelar plan">
                   <MaterialCommunityIcons name="cancel" size={16} color="#F44336" />
                 </TouchableOpacity>
               </>
@@ -268,13 +282,13 @@ export const MyPlansScreen: React.FC = () => {
             <TouchableOpacity
               style={styles.actionButtonOutline}
               onPress={() => handleDeletePlan(plan)}
-              activeOpacity={0.7}>
+              activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Eliminar plan">
               <MaterialCommunityIcons name="delete-outline" size={16} color="#F44336" />
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.actionsRow}>
-            {plan.status === PlanStatus.ACTIVE && (
+            {isOpen && (
               <TouchableOpacity
                 style={[styles.actionButtonOutline, styles.leaveButton]}
                 onPress={() => handleLeavePlan(plan)}
@@ -337,38 +351,33 @@ export const MyPlansScreen: React.FC = () => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
           }
           showsVerticalScrollIndicator={false}>
-          {filteredPlans.length === 0 ? (
-            <View style={styles.centerContainer}>
-              <MaterialCommunityIcons
-                name={activeTab === 'created' ? 'calendar-plus' : 'calendar-heart'}
-                size={64}
-                color="#D1D5DB"
-              />
-              <Text style={styles.emptyTitle}>
-                {activeTab === 'created'
-                  ? 'No has creado planes aún'
-                  : 'No te has unido a ningún plan'}
-              </Text>
-              <Text style={styles.emptySubtitle}>
-                {activeTab === 'created'
-                  ? 'Crea un plan para compartir con otros estudiantes'
-                  : 'Explora planes disponibles y únete a los que te interesen'}
-              </Text>
-              {activeTab === 'created' && (
-                <TouchableOpacity
-                  style={styles.createButton}
-                  onPress={() => navigation.navigate('CreatePlan')}
-                  activeOpacity={0.8}>
-                  <MaterialCommunityIcons name="plus" size={20} color={colors.white} />
-                  <Text style={styles.createButtonText}>Crear Plan</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+          {loadError && myPlans.length === 0 ? (
+            <LoadError what="tus planes" onRetry={onRefresh} retrying={refreshing} />
+          ) : filteredPlans.length === 0 ? (
+            <EmptyState
+              icon={activeTab === 'created' ? 'calendar-plus' : 'calendar-heart'}
+              title={activeTab === 'created' ? 'No has creado planes aún' : 'No te has unido a ningún plan'}
+              text={activeTab === 'created'
+                ? 'Crea un plan para compartir con otros estudiantes'
+                : 'Explora planes disponibles y únete a los que te interesen'}
+              action={activeTab === 'created'
+                ? { label: 'Crear plan', icon: 'plus', onPress: () => setCreateOpen(true) }
+                : undefined}
+            />
           ) : (
             filteredPlans.map(renderPlanCard)
           )}
         </ScrollView>
       )}
+
+      <QuickCreatePlanSheet
+        visible={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => {
+          setCreateOpen(false);
+          onRefresh();
+        }}
+      />
 
       {/* Modals */}
       <ConfirmationModal
@@ -436,39 +445,8 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     marginTop: 12,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-    marginTop: 16,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 20,
-    paddingHorizontal: 20,
-  },
-  createButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 8,
-    marginTop: 24,
-  },
-  createButtonText: {
-    fontSize: 16,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.white,
   },
 
   // Plan Card
@@ -584,7 +562,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     fontSize: 12,
     fontFamily: FONT_FAMILY.SEMI_BOLD,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
 
   // Actions
@@ -642,6 +620,6 @@ const styles = StyleSheet.create({
   leaveButtonText: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.BOLD,
-    color: '#F44336',
+    color: '#C62F22',
   },
 });

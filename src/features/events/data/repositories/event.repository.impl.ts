@@ -5,6 +5,7 @@ import { Event, EventCategory, Attendee } from '../../domain/entities/event.enti
 import { IEventRepository, GetEventsParams, CreateEventData } from '../../domain/repositories/event.repository';
 import { EventMapper } from '../mappers/event.mapper';
 import { EventRow } from '../models/event.model';
+import { storagePath } from '../../../../core/utils/storage-path';
 
 export class EventRepositoryImpl implements IEventRepository {
   async getEvents(params?: GetEventsParams): Promise<Either<Failure, Event[]>> {
@@ -111,6 +112,27 @@ export class EventRepositoryImpl implements IEventRepository {
     }
   }
 
+  async getMyEvents(): Promise<Either<Failure, Event[]>> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return right([]);
+      const { data, error } = await supabase
+        .from('events')
+        .select('*, profiles!creado_por(full_name, avatar_url, career)')
+        .eq('creado_por', session.user.id)
+        .order('fecha_inicio', { ascending: true });
+      if (error) return left(new ServerFailure(error.message));
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const rows = ((data ?? []) as EventRow[]).filter(row =>
+        row.fecha_fin ? new Date(row.fecha_fin) >= now : new Date(row.fecha_inicio) >= startOfToday);
+      const counts = await this.getAttendeesCountByEvent(rows.map(r => r.id));
+      return right(rows.map(row => EventMapper.toEntity(row, counts[row.id] ?? 0, false)));
+    } catch (error: any) {
+      return left(new ServerFailure(error.message));
+    }
+  }
+
   async createEvent(data: CreateEventData): Promise<Either<Failure, Event>> {
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -191,13 +213,13 @@ export class EventRepositoryImpl implements IEventRepository {
           const { error: uploadError } = await supabase.storage
             .from('events')
             .upload(path, bytes, { contentType, upsert: true });
-          if (!uploadError) {
-            const { data: urlData } = supabase.storage.from('events').getPublicUrl(path);
-            update.imagen = urlData.publicUrl;
-          }
+          if (uploadError) return left(new ServerFailure('No se pudo subir la foto.'));
+          update.imagen = supabase.storage.from('events').getPublicUrl(path).data.publicUrl;
         } catch (_) {
-          // ignore
+          return left(new ServerFailure('No se pudo subir la foto.'));
         }
+      } else if (data.image === null) {
+        update.imagen = null;
       }
 
       const { data: updated, error } = await supabase
@@ -226,13 +248,18 @@ export class EventRepositoryImpl implements IEventRepository {
     }
   }
 
-  async deleteEvent(id: string): Promise<Either<Failure, void>> {
+  async deleteEvent(event: Event): Promise<Either<Failure, void>> {
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user) return left(new ServerFailure('No authenticated user'));
       
-      const { error } = await supabase.from('events').delete().eq('id', id).eq('creado_por', user.id);
+      const { data, error } = await supabase.from('events').delete().eq('id', event.id).eq('creado_por', user.id).select('id');
       if (error) return left(new ServerFailure(error.message));
+      // Without permission the database deletes nothing and gives no error.
+      if (!data?.length) return left(new ServerFailure('No se pudo eliminar'));
+      const path = event.imageUrl ? storagePath(event.imageUrl, 'events') : null;
+      // At worst a file stays behind; the event is already gone.
+      if (path) await supabase.storage.from('events').remove([path]).catch(() => undefined);
       
       return right(undefined);
     } catch (error: any) {

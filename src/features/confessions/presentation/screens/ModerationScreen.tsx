@@ -1,14 +1,12 @@
 import React, { useCallback, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   FlatList,
   RefreshControl,
   ActivityIndicator,
   Alert,
-
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -23,6 +21,7 @@ import {
 } from '../../domain/entities/confession.entity';
 import { timeAgo } from '../../utils/time-ago';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
 
 const TABS: Array<{ value: ModerationStatus; label: string }> = [
   { value: 'PENDING', label: 'Por revisar' },
@@ -94,7 +93,7 @@ export const ModerationScreen: React.FC = () => {
 
         {reasons.length ? (
           <View style={styles.reasons}>
-            <MaterialCommunityIcons name="flag-outline" size={15} color="#7A817D" />
+            <MaterialCommunityIcons name="flag-outline" size={15} color={colors.textMuted} />
             {reasons.map(([reason, count]) => (
               <View key={reason} style={styles.reasonChip}>
                 <Text style={styles.reasonText}>
@@ -111,7 +110,7 @@ export const ModerationScreen: React.FC = () => {
             <TouchableOpacity
               style={[styles.button, styles.keep]}
               disabled={busy}
-              onPress={() => act(item, 'KEEP')}>
+              onPress={() => act(item, 'KEEP')} accessibilityRole="button" accessibilityLabel="Aprobar">
               <MaterialCommunityIcons name="check" size={18} color={colors.primary} />
               <Text style={styles.keepText}>Mantener</Text>
             </TouchableOpacity>
@@ -221,9 +220,9 @@ const styles = StyleSheet.create({
   pillGreen: { backgroundColor: `${colors.primary}14` },
   pillText: { fontSize: 12, fontWeight: '700' },
   pillTextRed: { color: colors.error },
-  pillTextAmber: { color: '#A86B00' },
+  pillTextAmber: { color: '#8F5B00' },
   pillTextGreen: { color: colors.primary },
-  meta: { fontSize: 12, color: '#8A918D' },
+  meta: { fontSize: 12, color: colors.textMuted },
   content: { fontSize: 16, lineHeight: 23, color: colors.primaryDark },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12 },
   reasonChip: { backgroundColor: '#F1F3F2', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },

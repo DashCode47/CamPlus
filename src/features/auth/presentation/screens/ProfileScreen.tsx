@@ -1,19 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import {
-    View,
-    Text,
-    StyleSheet,
-    ScrollView,
-    Image,
-    TouchableOpacity,
-    ActivityIndicator,
-    SafeAreaView,
-    Modal,
-    Dimensions,
-    TextInput,
-    Alert,
+  View,
+  StyleSheet,
+  ScrollView,
+  Image,
+  TouchableOpacity,
+  ActivityIndicator,
+  SafeAreaView,
+  Modal,
+  Dimensions,
+  Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { HomeStackParamList } from '../../../../navigation/types';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -23,6 +23,7 @@ import { useAuth } from '../../../../contexts/AuthContext';
 import { useAuthStore } from '../store/auth.store';
 import { CAREER_LIST } from '../../../../types/career.types';
 import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
+import { Text, TextInput } from '../../../../components/ui/Text';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -65,7 +66,7 @@ const DEFAULT_INTERESTS = [
 
 export const ProfileScreen = () => {
     const insets = useSafeAreaInsets();
-    const navigation = useNavigation();
+    const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
     const { logout } = useAuth();
     const { user: profile, isLoading, fetchCurrentUser: fetchProfile, updateProfile, updateAvatar } = useAuthStore();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -209,8 +210,8 @@ export const ProfileScreen = () => {
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalContent, { height: '85%', paddingBottom: insets.bottom + 20 }]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Editar Perfil</Text>
-                            <TouchableOpacity onPress={() => setShowEditModal(false)}>
+                            <Text style={styles.modalTitle}>Editar perfil</Text>
+                            <TouchableOpacity onPress={() => setShowEditModal(false)} accessibilityRole="button" accessibilityLabel="Cerrar">
                                 <MaterialCommunityIcons name="close" size={24} color={THEME.textMain} />
                             </TouchableOpacity>
                         </View>
@@ -218,7 +219,7 @@ export const ProfileScreen = () => {
                         <ScrollView showsVerticalScrollIndicator={false}>
                             {/* Avatar picker */}
                             <View style={[styles.formSection, { alignItems: 'center' }]}>
-                                <TouchableOpacity onPress={handlePickAvatar} activeOpacity={0.8} style={styles.avatarPickerWrapper}>
+                                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cambiar foto" onPress={handlePickAvatar} activeOpacity={0.8} style={styles.avatarPickerWrapper}>
                                     {pendingAvatarUri || profile?.avatarUrl ? (
                                         <Image
                                             source={{ uri: pendingAvatarUri ?? profile!.avatarUrl }}
@@ -242,7 +243,7 @@ export const ProfileScreen = () => {
                             </View>
 
                             <View style={styles.formSection}>
-                                <Text style={styles.inputLabel}>Nombre Completo</Text>
+                                <Text style={styles.inputLabel}>Nombre completo</Text>
                                 <TextInput
                                     style={styles.textInput}
                                     value={editName}
@@ -355,11 +356,11 @@ export const ProfileScreen = () => {
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalContent, { height: '80%', paddingBottom: insets.bottom + 20 }]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Seleccionar Carrera</Text>
+                            <Text style={styles.modalTitle}>Seleccionar carrera</Text>
                             <TouchableOpacity onPress={() => {
                                 setShowCareerPicker(false);
                                 setCareerSearch('');
-                            }}>
+                            }} accessibilityRole="button" accessibilityLabel="Cerrar">
                                 <MaterialCommunityIcons name="close" size={24} color={THEME.textMain} />
                             </TouchableOpacity>
                         </View>
@@ -377,7 +378,7 @@ export const ProfileScreen = () => {
                                     autoCorrect={false}
                                 />
                                 {careerSearch.length > 0 && (
-                                    <TouchableOpacity onPress={() => setCareerSearch('')}>
+                                    <TouchableOpacity onPress={() => setCareerSearch('')} accessibilityRole="button" accessibilityLabel="Borrar búsqueda">
                                         <MaterialCommunityIcons name="close-circle" size={18} color={THEME.textMuted} />
                                     </TouchableOpacity>
                                 )}
@@ -466,7 +467,7 @@ export const ProfileScreen = () => {
                     <View style={styles.section}>
                         <View style={styles.sectionHeader}>
                             <View style={styles.sectionAccent} />
-                            <Text style={styles.sectionTitle}>Datos Personales</Text>
+                            <Text style={styles.sectionTitle}>Datos personales</Text>
                         </View>
 
                         <View style={styles.dataList}>
@@ -475,14 +476,14 @@ export const ProfileScreen = () => {
                                     <MaterialCommunityIcons name="email-outline" size={24} color="#2563eb" />
                                 </View>
                                 <View>
-                                    <Text style={styles.dataLabel}>Correo Institucional</Text>
+                                    <Text style={styles.dataLabel}>Correo</Text>
                                     <Text style={styles.dataValue}>{profile.email || 'correo@espe.edu.ec'}</Text>
                                 </View>
                             </View>
 
                             <View style={styles.dataItem}>
                                 <View style={[styles.dataIconContainer, { backgroundColor: '#fdf2f8' }]}>
-                                    <MaterialCommunityIcons name="gender-female" size={24} color="#db2777" />
+                                    <MaterialCommunityIcons name="account-outline" size={24} color="#db2777" />
                                 </View>
                                 <View>
                                     <Text style={styles.dataLabel}>Género</Text>
@@ -490,15 +491,19 @@ export const ProfileScreen = () => {
                                 </View>
                             </View>
 
-                            <View style={styles.dataItem}>
-                                <View style={[styles.dataIconContainer, { backgroundColor: '#fffbeb' }]}>
-                                    <MaterialCommunityIcons name="cake-variant-outline" size={24} color="#d97706" />
+                            {!!profile.createdAt && (
+                                <View style={styles.dataItem}>
+                                    <View style={[styles.dataIconContainer, { backgroundColor: '#fffbeb' }]}>
+                                        <MaterialCommunityIcons name="calendar-account-outline" size={24} color="#d97706" />
+                                    </View>
+                                    <View>
+                                        <Text style={styles.dataLabel}>En CamPlus</Text>
+                                        <Text style={styles.dataValue}>
+                                            Desde {new Date(profile.createdAt).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
+                                        </Text>
+                                    </View>
                                 </View>
-                                <View>
-                                    <Text style={styles.dataLabel}>Antigüedad</Text>
-                                    <Text style={styles.dataValue}>Miembro desde Enero 2024</Text>
-                                </View>
-                            </View>
+                            )}
                         </View>
                     </View>
 
@@ -506,7 +511,7 @@ export const ProfileScreen = () => {
                     <View style={styles.section}>
                         <View style={styles.sectionHeader}>
                             <View style={styles.sectionAccent} />
-                            <Text style={styles.sectionTitle}>Mis Intereses</Text>
+                            <Text style={styles.sectionTitle}>Mis intereses</Text>
                         </View>
 
                         <View style={styles.interestsWrap}>
@@ -526,8 +531,8 @@ export const ProfileScreen = () => {
                                     No has seleccionado intereses todavía.
                                 </Text>
                             )}
-                            <TouchableOpacity style={styles.addInterestButton} onPress={handleEditOpen}>
-                                <MaterialCommunityIcons name="plus" size={20} color="#94A3B8" />
+                            <TouchableOpacity style={styles.addInterestButton} onPress={handleEditOpen} accessibilityRole="button" accessibilityLabel="Editar intereses">
+                                <MaterialCommunityIcons name="plus" size={20} color={colors.textMuted} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -536,11 +541,43 @@ export const ProfileScreen = () => {
                     <View style={styles.settingsContainer}>
                         <TouchableOpacity
                             style={styles.settingsButton}
-                            onPress={() => navigation.navigate('NotificationSettings' as never)}
+                            onPress={() => navigation.navigate('MyListings')}
+                        >
+                            <MaterialCommunityIcons name="tag-outline" size={20} color={THEME.primary} />
+                            <Text style={styles.settingsButtonText}>Mis publicaciones</Text>
+                            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.settingsButton}
+                            onPress={() => navigation.navigate('NotificationSettings')}
                         >
                             <MaterialCommunityIcons name="bell-outline" size={20} color={THEME.primary} />
                             <Text style={styles.settingsButtonText}>Notificaciones</Text>
-                            <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+                            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.settingsButton}
+                            onPress={() => navigation.navigate('Legal', { document: 'terms' })}
+                        >
+                            <MaterialCommunityIcons name="file-document-outline" size={20} color={THEME.primary} />
+                            <Text style={styles.settingsButtonText}>Términos y condiciones</Text>
+                            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.settingsButton}
+                            onPress={() => navigation.navigate('Legal', { document: 'privacy' })}
+                        >
+                            <MaterialCommunityIcons name="shield-lock-outline" size={20} color={THEME.primary} />
+                            <Text style={styles.settingsButtonText}>Privacidad</Text>
+                            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.settingsButton}
+                            onPress={() => navigation.navigate('DeleteAccount')}
+                        >
+                            <MaterialCommunityIcons name="account-remove-outline" size={20} color={"#B42318"} />
+                            <Text style={styles.settingsButtonText}>Eliminar mi cuenta</Text>
+                            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
                         </TouchableOpacity>
                     </View>
 
@@ -551,7 +588,7 @@ export const ProfileScreen = () => {
                             onPress={() => setShowLogoutModal(true)}
                         >
                             <MaterialCommunityIcons name="logout" size={20} color="#ef4444" />
-                            <Text style={styles.logoutButtonText}>Cerrar Sesión</Text>
+                            <Text style={styles.logoutButtonText}>Cerrar sesión</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -567,8 +604,8 @@ export const ProfileScreen = () => {
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalContent, { paddingBottom: insets.bottom + 20 }]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Cerrar Sesión</Text>
-                            <TouchableOpacity onPress={() => setShowLogoutModal(false)}>
+                            <Text style={styles.modalTitle}>Cerrar sesión</Text>
+                            <TouchableOpacity onPress={() => setShowLogoutModal(false)} accessibilityRole="button" accessibilityLabel="Cerrar">
                                 <MaterialCommunityIcons name="close" size={24} color={THEME.textMain} />
                             </TouchableOpacity>
                         </View>
@@ -589,7 +626,7 @@ export const ProfileScreen = () => {
                                 style={styles.modalConfirmButton}
                                 onPress={handleLogout}
                             >
-                                <Text style={styles.modalConfirmButtonText}>Cerrar Sesión</Text>
+                                <Text style={styles.modalConfirmButtonText}>Cerrar sesión</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -843,7 +880,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    settingsContainer: { paddingHorizontal: 20, marginBottom: 20 },
+    settingsContainer: { paddingHorizontal: 20, marginBottom: 20, gap: 10 },
     settingsButton: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -869,7 +906,7 @@ const styles = StyleSheet.create({
     logoutButtonText: {
         fontSize: 15,
         fontWeight: '700',
-        color: '#ef4444',
+        color: '#C62F22',
     },
     textMuted: {
         color: THEME.textMuted,
@@ -939,7 +976,7 @@ const styles = StyleSheet.create({
     },
     errorText: {
         fontSize: 16,
-        color: '#ef4444',
+        color: '#C62F22',
         textAlign: 'center',
     },
     formSection: {

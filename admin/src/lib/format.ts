@@ -107,10 +107,13 @@ export const PLAN_CATEGORIES: Record<string, string> = {
 };
 
 export const REPORT_REASONS: Record<string, string> = {
+  ESTAFA: 'Estafa o falso',
+  PELIGROSO: 'Peligroso o ilegal',
   ACOSO: 'Acoso',
   ODIO: 'Odio',
   DATOS_PERSONALES: 'Datos personales',
   SEXUAL: 'Sexual',
+  MENORES: 'Seguridad infantil',
   SPAM: 'Spam',
   OTRO: 'Otro',
 };

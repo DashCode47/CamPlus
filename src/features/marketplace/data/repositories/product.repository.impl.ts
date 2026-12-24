@@ -1,8 +1,10 @@
 import { supabase } from '../../../../lib/supabase';
 import { Product, ProductCategory } from '../../domain/entities/product.entity';
-import { IProductRepository } from '../../domain/repositories/product.repository';
+import { IProductRepository, ProductChanges } from '../../domain/repositories/product.repository';
 import { ProductMapper } from '../mappers/product.mapper';
 import { sortFeaturedFirst } from '../../../../core/utils/monetization';
+import { storagePath } from '../../../../core/utils/storage-path';
+import { listingStatus } from '../../utils/listing-status';
 
 // The table is `products` (timestamps are created_at / updated_at).
 const PRODUCTS_TABLE = 'products';
@@ -16,7 +18,7 @@ const currentUserId = async (): Promise<string | undefined> => {
 const PRODUCT_SELECT = '*, author:profiles!authorId(id, full_name, avatar_url, career)';
 
 export class ProductRepositoryImpl implements IProductRepository {
-  async getProducts(params?: { category?: ProductCategory; search?: string; page?: number; limit?: number }) {
+  async getProducts(params?: { category?: ProductCategory; excludeCategory?: ProductCategory; search?: string; page?: number; limit?: number }) {
     const page = params?.page || 1;
     const limit = params?.limit || 20;
     const from = (page - 1) * limit;
@@ -26,11 +28,18 @@ export class ProductRepositoryImpl implements IProductRepository {
       .from(PRODUCTS_TABLE)
       .select(PRODUCT_SELECT, { count: 'exact' })
       .eq('isActive', true)
+      // Authors can read their own sold and expired listings, so leave them out here.
+      .is('sold_at', null)
+      .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending: false })
       .range(from, to);
 
     if (params?.category) {
       query = query.eq('category', params.category);
+    }
+
+    if (params?.excludeCategory) {
+      query = query.neq('category', params.excludeCategory);
     }
 
     if (params?.search) {
@@ -106,18 +115,27 @@ export class ProductRepositoryImpl implements IProductRepository {
     return ProductMapper.toEntity(product);
   }
 
-  async updateProduct(id: string, data: Partial<Product>): Promise<Product> {
+  async getMyProducts(): Promise<Product[]> {
+    const userId = await currentUserId();
+    if (!userId) return [];
+    const { data, error } = await supabase
+      .from(PRODUCTS_TABLE)
+      .select(PRODUCT_SELECT)
+      .eq('authorId', userId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map(row => ProductMapper.toEntity(row));
+  }
+
+  async updateProduct(id: string, data: ProductChanges): Promise<Product> {
+    const { imageUrls, soldAt, expiresAt, ...plain } = data;
     const { data: product, error } = await supabase
       .from(PRODUCTS_TABLE)
       .update({
-        title: data.title,
-        description: data.description,
-        price: data.price,
-        category: data.category,
-        imageUrl: data.imageUrl,
-        imageUrls: data.imageUrls,
-        contact: data.contact,
-        isActive: data.isActive,
+        ...plain,
+        ...(imageUrls ? { imageUrls, imageUrl: imageUrls[0] ?? null } : {}),
+        ...(soldAt !== undefined ? { sold_at: soldAt } : {}),
+        ...(expiresAt !== undefined ? { expires_at: expiresAt } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
@@ -129,13 +147,27 @@ export class ProductRepositoryImpl implements IProductRepository {
     return ProductMapper.toEntity(product);
   }
 
-  async deleteProduct(id: string): Promise<void> {
-    const { error } = await supabase
+  async deleteProduct(product: Product): Promise<void> {
+    const { data, error } = await supabase
       .from(PRODUCTS_TABLE)
-      .update({ isActive: false })
-      .eq('id', id);
+      .delete()
+      .eq('id', product.id)
+      .select('id');
 
     if (error) throw error;
+    // Without permission the database deletes nothing and gives no error.
+    if (!data?.length) throw new Error('No se pudo eliminar');
+    await this.removeImages(product.imageUrls);
+  }
+
+  async removeImages(urls: string[]): Promise<void> {
+    const paths = urls.map(url => storagePath(url, 'posts')).filter((path): path is string => !!path);
+    if (!paths.length) return;
+    try {
+      await supabase.storage.from('posts').remove(paths);
+    } catch {
+      // the listing is already right; a leftover file harms nobody
+    }
   }
 
   async getFavoriteIds(): Promise<string[]> {
@@ -160,9 +192,10 @@ export class ProductRepositoryImpl implements IProductRepository {
     if (error) throw error;
     return (data ?? [])
       .map((row: any) => row.product)
-      // A product the seller took down stays saved but isn't shown.
-      .filter((product: any) => product && product.isActive)
-      .map((product: any) => ProductMapper.toEntity(product));
+      // One that was sold, expired or taken down stays saved but isn't shown.
+      .filter(Boolean)
+      .map((product: any) => ProductMapper.toEntity(product))
+      .filter(product => listingStatus(product) === 'active');
   }
 
   async addFavorite(productId: string): Promise<void> {

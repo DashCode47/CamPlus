@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { AuthUser } from '../../domain/entities/auth_user.entity';
 import { AuthRepositoryImpl } from '../../data/repositories/auth.repository.impl';
-import { LoginData, RegisterData } from '../../domain/repositories/auth.repository';
+import { LoginData, RegisterData, ResetPasswordData } from '../../domain/repositories/auth.repository';
 import { LoginUseCase } from '../../domain/usecases/login.usecase';
 import { RegisterUseCase } from '../../domain/usecases/register.usecase';
 import { LogoutUseCase } from '../../domain/usecases/logout.usecase';
@@ -19,13 +19,26 @@ const getCurrentUserUseCase = new GetCurrentUserUseCase(repository);
 const updateProfileUseCase = new UpdateProfileUseCase(repository);
 const updateAvatarUseCase = new UpdateAvatarUseCase(repository);
 
+export type RegisterOutcome =
+  | { status: 'signedIn' }
+  | { status: 'confirmEmail' }
+  | { status: 'failed'; message: string; field?: 'email' | 'password' };
+
 interface AuthStore {
   user: AuthUser | null;
   isLoading: boolean;
   error: string | null;
 
   login: (data: LoginData) => Promise<void>;
-  register: (data: RegisterData) => Promise<void>;
+  /** What happened: signed in, waiting for the email to be confirmed, or a problem to show. */
+  register: (data: RegisterData) => Promise<RegisterOutcome>;
+  /** Error message, or null on success. */
+  resendConfirmation: (email: string) => Promise<string | null>;
+  /** Both return an error message, or null on success. */
+  requestPasswordReset: (email: string) => Promise<string | null>;
+  resetPassword: (data: ResetPasswordData) => Promise<string | null>;
+  /** Deletes the account for good and signs out. Error message, or null. */
+  deleteAccount: () => Promise<string | null>;
   logout: () => Promise<void>;
   fetchCurrentUser: () => Promise<void>;
   updateProfile: (data: Partial<AuthUser>) => Promise<void>;
@@ -56,14 +69,43 @@ export const useAuthStore = create<AuthStore>((set) => ({
   register: async (data: RegisterData) => {
     set({ isLoading: true, error: null });
     const result = await registerUseCase.execute(data);
-    if (result.isRight()) {
-      set({ user: result.value, isLoading: false });
-      productAnalytics.identify(result.value);
-      productAnalytics.signUp();
-    } else {
-      set({ error: result.value.message, isLoading: false });
-      throw new Error(result.value.message);
+    if (result.isLeft()) {
+      const { message, field } = result.value;
+      set({ error: message, isLoading: false });
+      return { status: 'failed', message, field };
     }
+    const { user } = result.value as { user: AuthUser | null };
+    productAnalytics.signUp();
+    if (!user) {
+      set({ isLoading: false });
+      return { status: 'confirmEmail' };
+    }
+    set({ user, isLoading: false });
+    productAnalytics.identify(user);
+    return { status: 'signedIn' };
+  },
+
+  resendConfirmation: async email => {
+    const result = await repository.resendConfirmation(email);
+    return result.isLeft() ? result.value.message : null;
+  },
+
+  requestPasswordReset: async email => {
+    const result = await repository.requestPasswordReset(email);
+    return result.isLeft() ? result.value.message : null;
+  },
+
+  resetPassword: async data => {
+    const result = await repository.resetPassword(data);
+    return result.isLeft() ? result.value.message : null;
+  },
+
+  deleteAccount: async () => {
+    const result = await repository.deleteAccount();
+    if (result.isLeft()) {return result.value.message;}
+    resetUserState();
+    set({ user: null, error: null });
+    return null;
   },
 
   logout: async () => {

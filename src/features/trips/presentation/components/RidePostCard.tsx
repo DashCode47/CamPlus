@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, Image } from 'react-native';
-import { Text, Avatar } from 'react-native-paper';
+import { Avatar } from 'react-native-paper';
 import { colors } from '../../../../config/colors';
 import { ReactionBar } from './ReactionBar';
+import { Text } from '../../../../components/ui/Text';
 
 interface Author {
   name: string;
@@ -128,7 +129,7 @@ const styles = StyleSheet.create({
   },
   timeAgo: {
     fontSize: 14,
-    color: '#888888',
+    color: colors.textMuted,
     marginTop: 2,
   },
   content: {

@@ -6,8 +6,6 @@ import {
   Image,
   Dimensions,
   TouchableOpacity,
-  Text,
-  SafeAreaView,
   Linking,
   Alert,
   Share,
@@ -20,6 +18,7 @@ import { Post } from '../../domain/entities/post.entity';
 import { Product } from '../../../marketplace/domain/entities/product.entity';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ReportLink } from '../../../reports/presentation/components/ReportLink';
 import { colors } from '../../../../config/colors';
 import { useHideNavbar } from '../../../../hooks/useHideNavbar';
 import Carousel, { ICarouselInstance } from 'react-native-reanimated-carousel';
@@ -29,6 +28,8 @@ import { useAuthStore, useMarketplaceStore } from '../../../../store';
 import { FormattedText } from '../../../../components/FormattedText';
 import { stripChatFormatting } from '../../../../core/utils/chat-format';
 import { shareLink } from '../../../../services/deep-links';
+import { Button } from '../../../../components/ui/Button';
+import { Text } from '../../../../components/ui/Text';
 
 type PostDetailsScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'PostDetails'>;
 type PostDetailsScreenRouteProp = RouteProp<PostStackParamList, 'PostDetails'>;
@@ -83,7 +84,10 @@ export const PostDetailsScreen = () => {
   return <PostDetailsView postData={postData} productData={productData ?? loaded ?? undefined} />;
 };
 
-const PostDetailsView = ({ postData, productData }: { postData?: Post; productData?: Product }) => {
+const PostDetailsView = ({ postData, productData: opened }: { postData?: Post; productData?: Product }) => {
+  // The author's copy changes when they edit it from here.
+  const own = useMarketplaceStore(s => (opened ? s.myProducts.find(p => p.id === opened.id) : undefined));
+  const productData = own ?? opened;
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<PostDetailsScreenNavigationProp>();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -111,7 +115,7 @@ const PostDetailsView = ({ postData, productData }: { postData?: Post; productDa
 
   if (!data) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.errorContainer}>
           <MaterialCommunityIcons name="alert" size={48} color={colors.primary} />
           <Text style={styles.errorText}>Este anuncio ya no está disponible</Text>
@@ -119,7 +123,7 @@ const PostDetailsView = ({ postData, productData }: { postData?: Post; productDa
             <Text style={styles.errorBackText}>Volver</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -234,13 +238,15 @@ const PostDetailsView = ({ postData, productData }: { postData?: Post; productDa
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="chevron-left" size={24} color={colors.black} />
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Volver">
+          <MaterialCommunityIcons name="arrow-left" size={22} color={colors.black} />
         </TouchableOpacity>
         <View style={styles.headerRight}>
           <TouchableOpacity
@@ -285,7 +291,7 @@ const PostDetailsView = ({ postData, productData }: { postData?: Post; productDa
             />
           ) : (
             <View style={styles.imagePlaceholder}>
-              <MaterialCommunityIcons name="image-off" size={64} color="#999" />
+              <MaterialCommunityIcons name="image-off" size={64} color={colors.textMuted} />
             </View>
           )}
           {images.length > 1 && (
@@ -310,18 +316,6 @@ const PostDetailsView = ({ postData, productData }: { postData?: Post; productDa
           {/* Title */}
           <View style={styles.titleSection}>
             <Text style={styles.productTitle}>{displayData.title}</Text>
-            {isProduct && (
-              <TouchableOpacity
-                style={styles.titleBookmark}
-                onPress={handleToggleSave}
-                accessibilityLabel={isBookmarked ? 'Quitar de guardados' : 'Guardar'}>
-                <MaterialCommunityIcons
-                  name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-                  size={24}
-                  color={isBookmarked ? colors.primary : '#999'}
-                />
-              </TouchableOpacity>
-            )}
           </View>
 
           {/* Price */}
@@ -390,19 +384,40 @@ const PostDetailsView = ({ postData, productData }: { postData?: Post; productDa
               </View>
             </View>
           )}
+          {productData && !isOwnProduct && <ReportLink target="PRODUCT" id={productData.id} />}
         </View>
       </ScrollView>
 
       {/* Footer with Contact Button */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-        <TouchableOpacity
-          style={styles.contactButton}
-          onPress={handleContact}>
-          <MaterialCommunityIcons name="message-text" size={20} color={colors.white} style={{ marginRight: 8 }} />
-          <Text style={styles.contactButtonText}>Contactar vendedor</Text>
-        </TouchableOpacity>
+        {isOwnProduct && productData ? (
+          <View style={styles.ownActions}>
+            <Button
+              label="Mis publicaciones"
+              variant="secondary"
+              onPress={() => navigation.navigate('MyListings')}
+              style={styles.ownAction}
+            />
+            {productData.isActive ? (
+              <Button
+                label="Editar"
+                icon="pencil-outline"
+                onPress={() => navigation.navigate('CreatePost', { product: productData })}
+                style={styles.ownAction}
+              />
+            ) : null}
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.contactButton}
+            accessibilityRole="button"
+            onPress={handleContact}>
+            <MaterialCommunityIcons name="message-text" size={20} color={colors.white} style={{ marginRight: 8 }} />
+            <Text style={styles.contactButtonText}>Contactar vendedor</Text>
+          </TouchableOpacity>
+        )}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -463,7 +478,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -537,9 +552,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#131413',
     lineHeight: 28,
-  },
-  titleBookmark: {
-    padding: 4,
   },
   priceSection: {
     marginTop: 4,
@@ -655,6 +667,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
   },
+  ownActions: { flexDirection: 'row', gap: 12 },
+  ownAction: { flex: 1, paddingHorizontal: 10 },
   contactButton: {
     flex: 1,
     flexDirection: 'row',

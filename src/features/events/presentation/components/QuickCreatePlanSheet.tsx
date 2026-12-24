@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Modal,
   TouchableOpacity,
   TouchableWithoutFeedback,
-  TextInput,
   ScrollView,
   Switch,
   KeyboardAvoidingView,
@@ -21,6 +19,7 @@ import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { PlanCategory } from '../../domain/entities/plan.entity';
 import { usePlanStore } from '../store/plan.store';
 import { PLAN_CATEGORIES, addDays, dayShort, toDateKey } from '../utils/plan-format';
+import { Text, TextInput } from '../../../../components/ui/Text';
 
 interface QuickCreatePlanSheetProps {
   visible: boolean;
@@ -169,7 +168,7 @@ export const QuickCreatePlanSheet: React.FC<QuickCreatePlanSheetProps> = ({
             <TextInput
               style={styles.titleInput}
               placeholder="Fútbol en las canchas, repaso de cálculo…"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.textMuted}
               value={title}
               onChangeText={t => { setTitle(t); if (error) {setError(null);} }}
               maxLength={80}
@@ -207,7 +206,7 @@ export const QuickCreatePlanSheet: React.FC<QuickCreatePlanSheetProps> = ({
             <TextInput
               style={styles.input}
               placeholder="Lugar del campus"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.textMuted}
               value={place}
               onChangeText={setPlace}
               maxLength={60}
@@ -255,7 +254,7 @@ export const QuickCreatePlanSheet: React.FC<QuickCreatePlanSheetProps> = ({
             <TextInput
               style={[styles.input, styles.details]}
               placeholder="Detalles (opcional): qué llevar, nivel…"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.textMuted}
               value={details}
               onChangeText={setDetails}
               multiline

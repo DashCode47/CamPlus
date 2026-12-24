@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Modal,
   TouchableOpacity,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ReportLink } from '../../../reports/presentation/components/ReportLink';
 import { colors } from '../../../../config/colors';
 import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { usePlanDetailSheet } from '../hooks/usePlanDetailSheet';
@@ -20,6 +20,7 @@ import { PlanCommentPreview } from './PlanCommentPreview';
 import { usePlanComments } from '../hooks/usePlanComments';
 import { dayShort, pendingRequests, requestsLabel } from '../utils/plan-format';
 import { shareLink } from '../../../../services/deep-links';
+import { Text } from '../../../../components/ui/Text';
 
 interface PlanDetailSheetProps {
   planId: string | null;
@@ -228,6 +229,7 @@ export const PlanDetailSheet: React.FC<PlanDetailSheetProps> = ({
             onViewAll={handleViewComments}
             onJoinToComment={handleJoinPress}
           />
+          {!plan.isCreator && <ReportLink target="PLAN" id={plan.id} />}
         </ScrollView>
 
         {/* CTA: join / you're in / yours, plus share */}
@@ -504,7 +506,7 @@ const styles = StyleSheet.create({
   leaveLinkText: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.SEMI_BOLD,
-    color: '#EF4444',
+    color: '#C62F22',
   },
   participantsSection: {
     marginTop: 8,
@@ -561,7 +563,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#94A3B8',
+    color: colors.textMuted,
     marginLeft: 8,
   },
   ctaContainer: {

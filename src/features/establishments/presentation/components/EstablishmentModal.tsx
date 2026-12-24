@@ -1,18 +1,19 @@
 import React from 'react';
 import {
-    View,
-    Text,
-    StyleSheet,
-    Modal,
-    TouchableOpacity,
-    Image,
-    Linking,
-    Pressable,
+  View,
+  StyleSheet,
+  Modal,
+  TouchableOpacity,
+  Image,
+  Linking,
+  Pressable,
 } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Svg, Path } from 'react-native-svg';
 import { Establishment } from '../../domain/entities/establishment.entity';
+import { Text } from '../../../../components/ui/Text';
+import { colors } from '../../../../config/colors';
 
 interface EstablishmentModalProps {
     visible: boolean;
@@ -89,8 +90,9 @@ const EstablishmentModal: React.FC<EstablishmentModalProps> = ({
             transparent
             animationType="slide"
             onRequestClose={onClose}>
-            <Pressable style={styles.overlay} onPress={onClose}>
+            <Pressable style={styles.overlay} onPress={onClose} accessible={false}>
                 <Pressable
+                    accessible={false}
                     style={[styles.modalContainer, { paddingBottom: insets.bottom + 32 }]}
                     onPress={(e) => e.stopPropagation()}>
                     <View style={styles.dragHandleContainer}>
@@ -108,7 +110,7 @@ const EstablishmentModal: React.FC<EstablishmentModalProps> = ({
                                             resizeMode="cover"
                                         />
                                     ) : (
-                                        <MaterialCommunityIcons name="store" size={40} color="#94A3B8" />
+                                        <MaterialCommunityIcons name="store" size={40} color={colors.textMuted} />
                                     )}
                                 </View>
                             </View>

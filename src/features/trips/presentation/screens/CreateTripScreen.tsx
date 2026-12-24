@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Text,
-  TextInput,
   Image,
   Modal,
   KeyboardAvoidingView,
@@ -25,8 +24,23 @@ import { useAuthStore } from '../../../../features/auth/presentation/store/auth.
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { cleanPriceInput, parsePrice } from '../../../../core/utils/price';
+import { Text, TextInput } from '../../../../components/ui/Text';
 
 type CreateTripScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'CreateTrip'>;
+
+const VEHICLE_COLORS = [
+  { name: 'Blanco', color: '#FFFFFF' },
+  { name: 'Negro', color: '#222222' },
+  { name: 'Gris', color: colors.textMuted },
+  { name: 'Rojo', color: '#C62F22' },
+  { name: 'Azul', color: '#3B82F6' },
+  { name: 'Verde', color: '#22C55E' },
+  { name: 'Amarillo', color: '#EAB308' },
+  { name: 'Naranja', color: '#F97316' },
+  { name: 'Plata', color: '#C0C0C0' },
+  { name: 'Café', color: '#92400E' },
+];
 
 export const CreateTripScreen = () => {
   const navigation = useNavigation<CreateTripScreenNavigationProp>();
@@ -34,7 +48,7 @@ export const CreateTripScreen = () => {
   const { user: profile } = useAuthStore();
   const { createTrip } = useTripStore();
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState<CreateTripData>({
+  const [formData, setFormData] = useState<Omit<CreateTripData, 'contactPhone' | 'vehicle'>>({
     origin: '',
     destination: '',
     departureTime: new Date().toISOString(),
@@ -45,10 +59,8 @@ export const CreateTripScreen = () => {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [showSeatsPicker, setShowSeatsPicker] = useState(false);
-  const [showPaymentPicker, setShowPaymentPicker] = useState(false);
   const [tempDate, setTempDate] = useState(new Date(formData.departureTime));
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
-  const [priceValue, setPriceValue] = useState('0.00');
+  const [priceValue, setPriceValue] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -58,22 +70,26 @@ export const CreateTripScreen = () => {
   const [contactPhone, setContactPhone] = useState('');
   const [showColorPicker, setShowColorPicker] = useState(false);
 
-  const vehicleColors = [
-    { name: 'Blanco', color: '#FFFFFF' },
-    { name: 'Negro', color: '#222222' },
-    { name: 'Gris', color: '#9E9E9E' },
-    { name: 'Rojo', color: '#EF4444' },
-    { name: 'Azul', color: '#3B82F6' },
-    { name: 'Verde', color: '#22C55E' },
-    { name: 'Amarillo', color: '#EAB308' },
-    { name: 'Naranja', color: '#F97316' },
-    { name: 'Plata', color: '#C0C0C0' },
-    { name: 'Café', color: '#92400E' },
-  ];
-
   useHideNavbar(true);
 
-  const handleInputChange = (field: keyof CreateTripData, value: any) => {
+  // The car and phone rarely change: start with the ones from the last trip.
+  const lastRideKey = profile?.id ? `camplus:last-ride:${profile.id}` : null;
+  useEffect(() => {
+    if (!lastRideKey) {return;}
+    AsyncStorage.getItem(lastRideKey)
+      .then(saved => {
+        if (!saved) {return;}
+        const last = JSON.parse(saved);
+        setVehicleModel(current => current || last.model || '');
+        setVehiclePlate(current => current || last.plate || '');
+        setContactPhone(current => current || last.phone || '');
+        const color = VEHICLE_COLORS.find(c => c.name === last.color);
+        if (color) {setVehicleColor(color);}
+      })
+      .catch(() => {});
+  }, [lastRideKey]);
+
+  const handleInputChange = (field: keyof typeof formData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -174,6 +190,16 @@ export const CreateTripScreen = () => {
       setShowErrorModal(true);
       return false;
     }
+    if (vehicleModel.trim().length < 2) {
+      setErrorMessage('Escribe el modelo del auto para que te reconozcan');
+      setShowErrorModal(true);
+      return false;
+    }
+    if (contactPhone.replace(/\D/g, '').length < 9) {
+      setErrorMessage('Escribe un teléfono válido para que te puedan contactar');
+      setShowErrorModal(true);
+      return false;
+    }
     const departureDate = new Date(formData.departureTime);
     const now = new Date();
     if (departureDate <= now) {
@@ -194,9 +220,16 @@ export const CreateTripScreen = () => {
       await createTrip({
         ...formData,
         notes: formData.notes || undefined,
-        price: priceValue && parseFloat(priceValue) > 0 ? parseFloat(priceValue) : undefined,
-        contactPhone: contactPhone.trim() || undefined,
+        price: parsePrice(priceValue) || undefined,
+        contactPhone: contactPhone.trim(),
+        vehicle: { model: vehicleModel, color: vehicleColor.name, plate: vehiclePlate },
       });
+      if (lastRideKey) {
+        AsyncStorage.setItem(
+          lastRideKey,
+          JSON.stringify({ model: vehicleModel.trim(), color: vehicleColor.name, plate: vehiclePlate.trim(), phone: contactPhone.trim() }),
+        ).catch(() => {});
+      }
       setShowSuccessModal(true);
     } catch (error: any) {
       console.error('Error creating trip:', error);
@@ -254,7 +287,7 @@ export const CreateTripScreen = () => {
               <TextInput
                 style={styles.routeInput}
                 placeholder="¿Desde dónde sales?"
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.textMuted}
                 value={formData.origin}
                 onChangeText={(text) => handleInputChange('origin', text)}
               />
@@ -272,7 +305,7 @@ export const CreateTripScreen = () => {
               <TextInput
                 style={styles.routeInput}
                 placeholder="¿A dónde vas?"
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.textMuted}
                 value={formData.destination}
                 onChangeText={(text) => handleInputChange('destination', text)}
               />
@@ -283,15 +316,16 @@ export const CreateTripScreen = () => {
           <View style={styles.vehicleSection}>
             <View style={styles.vehicleSectionHeader}>
               <MaterialCommunityIcons name="car" size={22} color={colors.primary} />
-              <Text style={styles.vehicleSectionTitle}>Tu Vehículo</Text>
+              <Text style={styles.vehicleSectionTitle}>Tu vehículo</Text>
             </View>
 
-            <Text style={styles.vehicleLabel}>Modelo del Auto</Text>
+            <Text style={styles.vehicleLabel}>Modelo del auto</Text>
             <TextInput
               style={styles.vehicleInput}
               placeholder="Ej. Nissan Versa 2020"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.textMuted}
               value={vehicleModel}
+              maxLength={60}
               onChangeText={setVehicleModel}
             />
 
@@ -299,7 +333,7 @@ export const CreateTripScreen = () => {
             <TextInput
               style={styles.vehicleInput}
               placeholder="Ej. +593 99 999 9999"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.textMuted}
               value={contactPhone}
               onChangeText={setContactPhone}
               keyboardType="phone-pad"
@@ -321,22 +355,26 @@ export const CreateTripScreen = () => {
                     ]}
                   />
                   <Text style={styles.colorPickerText}>{vehicleColor.name}</Text>
-                  <MaterialCommunityIcons name="chevron-down" size={18} color="#999" style={{ marginLeft: 'auto' }} />
+                  <MaterialCommunityIcons name="chevron-down" size={18} color={colors.textMuted} style={{ marginLeft: 'auto' }} />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.vehicleRowItem}>
-                <Text style={styles.vehicleLabel}>Placa (Opcional)</Text>
+                <Text style={styles.vehicleLabel}>Placa (opcional)</Text>
                 <TextInput
                   style={[styles.vehicleInput, styles.vehiclePlateInput]}
                   placeholder="ABC-123"
-                  placeholderTextColor="#999"
+                  placeholderTextColor={colors.textMuted}
                   value={vehiclePlate}
+                  maxLength={12}
                   onChangeText={(text) => setVehiclePlate(text.toUpperCase())}
                   autoCapitalize="characters"
                 />
               </View>
             </View>
+            <Text style={styles.vehicleHint}>
+              El auto y la placa solo los ve quien aceptes. El teléfono sirve para coordinar y se puede usar antes.
+            </Text>
           </View>
 
           {/* Schedule Section */}
@@ -348,7 +386,7 @@ export const CreateTripScreen = () => {
               style={styles.pickerField}
               onPress={openDatePicker}
               activeOpacity={0.7}>
-              <MaterialCommunityIcons name="calendar" size={20} color="#999" />
+              <MaterialCommunityIcons name="calendar" size={20} color={colors.textMuted} />
               <View style={styles.pickerFieldContent}>
                 <Text style={styles.pickerFieldLabel}>Selecciona una fecha</Text>
                 <Text style={styles.pickerFieldValue}>
@@ -358,7 +396,7 @@ export const CreateTripScreen = () => {
               <MaterialCommunityIcons
                 name={showDatePicker ? 'chevron-up' : 'chevron-down'}
                 size={20}
-                color="#999"
+                color={colors.textMuted}
               />
             </TouchableOpacity>
 
@@ -367,7 +405,7 @@ export const CreateTripScreen = () => {
               style={styles.pickerField}
               onPress={openTimePicker}
               activeOpacity={0.7}>
-              <MaterialCommunityIcons name="clock-outline" size={20} color="#999" />
+              <MaterialCommunityIcons name="clock-outline" size={20} color={colors.textMuted} />
               <View style={styles.pickerFieldContent}>
                 <Text style={styles.pickerFieldLabel}>Selecciona una hora de salida</Text>
                 <Text style={styles.pickerFieldValue}>
@@ -377,7 +415,7 @@ export const CreateTripScreen = () => {
               <MaterialCommunityIcons
                 name={showTimePicker ? 'chevron-up' : 'chevron-down'}
                 size={20}
-                color="#999"
+                color={colors.textMuted}
               />
             </TouchableOpacity>
           </View>
@@ -388,13 +426,13 @@ export const CreateTripScreen = () => {
             <TouchableOpacity
               style={styles.pickerField}
               onPress={() => setShowSeatsPicker(true)}
-              activeOpacity={0.7}>
-              <MaterialCommunityIcons name="account" size={20} color="#999" />
+              activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Mi perfil">
+              <MaterialCommunityIcons name="account" size={20} color={colors.textMuted} />
               <View style={styles.pickerFieldContent}>
-                <Text style={styles.pickerFieldLabel}>Seleccione los cupos</Text>
+                <Text style={styles.pickerFieldLabel}>Selecciona los cupos</Text>
                 <Text style={styles.pickerFieldValue}>{formData.availableSeats}</Text>
               </View>
-              <MaterialCommunityIcons name="chevron-down" size={20} color="#999" />
+              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -409,38 +447,15 @@ export const CreateTripScreen = () => {
               <TextInput
                 style={styles.priceInput}
                 placeholder="$ 0.00"
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.textMuted}
                 value={priceValue}
                 onChangeText={(text) => {
-                  setPriceValue(text);
-                  const numValue = parseFloat(text);
-                  if (!isNaN(numValue)) {
-                    handleInputChange('price', numValue);
-                  }
+                  const cleaned = cleanPriceInput(text);
+                  if (cleaned !== null) {setPriceValue(cleaned);}
                 }}
                 keyboardType="decimal-pad"
               />
             </View>
-          </View>
-
-          {/* Payment Methods Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Métodos de pago permitidos</Text>
-            <TouchableOpacity
-              style={styles.pickerField}
-              onPress={() => setShowPaymentPicker(true)}
-              activeOpacity={0.7}>
-              <MaterialCommunityIcons name="cash" size={20} color="#999" />
-              <View style={styles.pickerFieldContent}>
-                <Text style={styles.pickerFieldLabel}>
-                  Seleccione como desea recibir el pago
-                </Text>
-                <Text style={styles.pickerFieldValue}>
-                  {selectedPaymentMethod || 'Sin seleccionar'}
-                </Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-down" size={20} color="#999" />
-            </TouchableOpacity>
           </View>
 
           {/* Action Buttons */}
@@ -471,7 +486,7 @@ export const CreateTripScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar Fecha</Text>
+              <Text style={styles.modalTitle}>Seleccionar fecha</Text>
               <TouchableOpacity
                 onPress={() => setShowDatePicker(false)}
                 style={styles.modalCloseButton}>
@@ -485,13 +500,13 @@ export const CreateTripScreen = () => {
                   <View style={styles.pickerControls}>
                     <TouchableOpacity
                       style={styles.pickerButton}
-                      onPress={() => adjustDate(-1)}>
+                      onPress={() => adjustDate(1)} accessibilityRole="button" accessibilityLabel="Aumentar día">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>{tempDate.getDate()}</Text>
                     <TouchableOpacity
                       style={styles.pickerButton}
-                      onPress={() => adjustDate(1)}>
+                      onPress={() => adjustDate(-1)} accessibilityRole="button" accessibilityLabel="Disminuir día">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -507,7 +522,7 @@ export const CreateTripScreen = () => {
                         if (newDate >= new Date()) {
                           setTempDate(newDate);
                         }
-                      }}>
+                      }} accessibilityRole="button" accessibilityLabel="Aumentar mes">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>
@@ -519,7 +534,7 @@ export const CreateTripScreen = () => {
                         const newDate = new Date(tempDate);
                         newDate.setMonth(newDate.getMonth() + 1);
                         setTempDate(newDate);
-                      }}>
+                      }} accessibilityRole="button" accessibilityLabel="Disminuir mes">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -535,7 +550,7 @@ export const CreateTripScreen = () => {
                         if (newDate >= new Date()) {
                           setTempDate(newDate);
                         }
-                      }}>
+                      }} accessibilityRole="button" accessibilityLabel="Aumentar año">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>{tempDate.getFullYear()}</Text>
@@ -545,7 +560,7 @@ export const CreateTripScreen = () => {
                         const newDate = new Date(tempDate);
                         newDate.setFullYear(newDate.getFullYear() + 1);
                         setTempDate(newDate);
-                      }}>
+                      }} accessibilityRole="button" accessibilityLabel="Disminuir año">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -568,7 +583,7 @@ export const CreateTripScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar Hora</Text>
+              <Text style={styles.modalTitle}>Seleccionar hora</Text>
               <TouchableOpacity
                 onPress={() => setShowTimePicker(false)}
                 style={styles.modalCloseButton}>
@@ -582,7 +597,7 @@ export const CreateTripScreen = () => {
                   <View style={styles.pickerControls}>
                     <TouchableOpacity
                       style={styles.pickerButton}
-                      onPress={() => adjustHour(-1)}>
+                      onPress={() => adjustHour(1)} accessibilityRole="button" accessibilityLabel="Aumentar hora">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>
@@ -590,7 +605,7 @@ export const CreateTripScreen = () => {
                     </Text>
                     <TouchableOpacity
                       style={styles.pickerButton}
-                      onPress={() => adjustHour(1)}>
+                      onPress={() => adjustHour(-1)} accessibilityRole="button" accessibilityLabel="Disminuir hora">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -600,7 +615,7 @@ export const CreateTripScreen = () => {
                   <View style={styles.pickerControls}>
                     <TouchableOpacity
                       style={styles.pickerButton}
-                      onPress={() => adjustMinute(-1)}>
+                      onPress={() => adjustMinute(1)} accessibilityRole="button" accessibilityLabel="Aumentar minutos">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>
@@ -608,7 +623,7 @@ export const CreateTripScreen = () => {
                     </Text>
                     <TouchableOpacity
                       style={styles.pickerButton}
-                      onPress={() => adjustMinute(1)}>
+                      onPress={() => adjustMinute(-1)} accessibilityRole="button" accessibilityLabel="Disminuir minutos">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -631,7 +646,7 @@ export const CreateTripScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar Cupos</Text>
+              <Text style={styles.modalTitle}>Seleccionar cupos</Text>
               <TouchableOpacity
                 onPress={() => setShowSeatsPicker(false)}
                 style={styles.modalCloseButton}>
@@ -645,13 +660,13 @@ export const CreateTripScreen = () => {
                   <View style={styles.pickerControls}>
                     <TouchableOpacity
                       style={styles.pickerButton}
-                      onPress={() => adjustSeats(-1)}>
+                      onPress={() => adjustSeats(1)} accessibilityRole="button" accessibilityLabel="Aumentar cupos">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>{formData.availableSeats}</Text>
                     <TouchableOpacity
                       style={styles.pickerButton}
-                      onPress={() => adjustSeats(1)}>
+                      onPress={() => adjustSeats(-1)} accessibilityRole="button" accessibilityLabel="Disminuir cupos">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -667,48 +682,6 @@ export const CreateTripScreen = () => {
         </View>
       </Modal>
 
-      {/* Payment Method Picker Modal */}
-      <Modal
-        visible={showPaymentPicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowPaymentPicker(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Método de Pago</Text>
-              <TouchableOpacity
-                onPress={() => setShowPaymentPicker(false)}
-                style={styles.modalCloseButton}>
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.pickerContainer}>
-              {['Efectivo', 'Transferencia', 'Ambos'].map((method) => (
-                <TouchableOpacity
-                  key={method}
-                  style={[
-                    styles.paymentOption,
-                    selectedPaymentMethod === method && styles.paymentOptionSelected,
-                  ]}
-                  onPress={() => {
-                    setSelectedPaymentMethod(method);
-                    setShowPaymentPicker(false);
-                  }}>
-                  <Text
-                    style={[
-                      styles.paymentOptionText,
-                      selectedPaymentMethod === method && styles.paymentOptionTextSelected,
-                    ]}>
-                    {method}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
-      </Modal>
-
       {/* Color Picker Modal */}
       <Modal
         visible={showColorPicker}
@@ -718,7 +691,7 @@ export const CreateTripScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar Color</Text>
+              <Text style={styles.modalTitle}>Seleccionar color</Text>
               <TouchableOpacity
                 onPress={() => setShowColorPicker(false)}
                 style={styles.modalCloseButton}>
@@ -726,7 +699,7 @@ export const CreateTripScreen = () => {
               </TouchableOpacity>
             </View>
             <View style={styles.colorGrid}>
-              {vehicleColors.map((vc) => (
+              {VEHICLE_COLORS.map((vc) => (
                 <TouchableOpacity
                   key={vc.name}
                   style={[
@@ -830,7 +803,7 @@ const styles = StyleSheet.create({
   },
   userCareer: {
     fontSize: 14,
-    color: '#999',
+    color: colors.textMuted,
   },
   routeSection: {
     marginBottom: 24,
@@ -895,7 +868,7 @@ const styles = StyleSheet.create({
   vehicleLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#999',
+    color: colors.textMuted,
     marginBottom: 6,
     marginLeft: 4,
   },
@@ -909,6 +882,7 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     marginBottom: 16,
   },
+  vehicleHint: { fontSize: 13, lineHeight: 18, color: '#5F6461', marginTop: 12 },
   vehicleRow: {
     flexDirection: 'row',
     gap: 16,
@@ -1019,7 +993,7 @@ const styles = StyleSheet.create({
   },
   pickerFieldValue: {
     fontSize: 14,
-    color: '#999',
+    color: colors.textMuted,
   },
   priceField: {
     flexDirection: 'row',
@@ -1129,7 +1103,7 @@ const styles = StyleSheet.create({
   },
   pickerLabel: {
     fontSize: 14,
-    color: '#999',
+    color: colors.textMuted,
     marginBottom: 12,
   },
   pickerControls: {
@@ -1157,23 +1131,6 @@ const styles = StyleSheet.create({
   modalConfirmText: {
     fontSize: 16,
     fontWeight: '600',
-    color: colors.white,
-  },
-  paymentOption: {
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    backgroundColor: '#F5F5F5',
-    marginBottom: 12,
-  },
-  paymentOptionSelected: {
-    backgroundColor: colors.primary,
-  },
-  paymentOptionText: {
-    fontSize: 16,
-    color: colors.primaryDark,
-  },
-  paymentOptionTextSelected: {
     color: colors.white,
   },
 });

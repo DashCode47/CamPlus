@@ -15,6 +15,9 @@ export interface Promotion {
   endDate: string;
   category: PromotionCategory;
   discount?: number;
+  /** What the student has to do at the business to get it. */
+  howToUse?: string | null;
+  conditions?: string | null;
   isActive: boolean;
   establishmentId: string;
   createdAt: string;

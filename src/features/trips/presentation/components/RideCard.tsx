@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity, Image } from 'react-native';
-import { Text, Avatar } from 'react-native-paper';
+import { Avatar } from 'react-native-paper';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
+import { Text } from '../../../../components/ui/Text';
 
 export interface Ride {
   id: string;
@@ -10,8 +11,7 @@ export interface Ride {
     id: string;
     name: string;
     avatarUrl?: string | null;
-    isVerified?: boolean;
-    role?: string; // "Conductora verificada" | "Estudiante"
+    role?: string; // "Conductor · 4.8 ⭐" | "Estudiante"
   };
   route: {
     from: string;
@@ -70,7 +70,7 @@ export const RideCard = ({ ride, onJoinPress }: RideCardProps) => {
           <View style={styles.driverInfo}>
             <Text style={styles.driverName}>{ride.driver.name}</Text>
             <Text style={styles.driverRole}>
-              {ride.driver.role || (ride.driver.isVerified ? 'Conductor verificado' : 'Estudiante')}
+              {ride.driver.role || 'Estudiante'}
             </Text>
           </View>
         </View>

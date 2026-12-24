@@ -10,6 +10,8 @@ export interface PromotionRow {
   end_date?: string;
   category: string;
   discount?: number;
+  how_to_use?: string | null;
+  conditions?: string | null;
   isActive: boolean;
   is_active?: boolean;
   establishmentId: string;

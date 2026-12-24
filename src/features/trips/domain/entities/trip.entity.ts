@@ -44,6 +44,13 @@ export interface Rating {
   };
 }
 
+/** Only the driver and accepted passengers receive it. */
+export interface TripVehicle {
+  model: string;
+  color: string | null;
+  plate: string | null;
+}
+
 export interface Trip {
   id: string;
   driverId: string;
@@ -54,6 +61,7 @@ export interface Trip {
   price?: number | null;
   notes?: string | null;
   contactPhone?: string | null;
+  vehicle?: TripVehicle | null;
   status: TripStatus;
   createdAt: string;
   updatedAt: string;

@@ -105,7 +105,7 @@ export class TripRepositoryImpl implements ITripRepository {
     try {
       const { data: row, error } = await supabase
         .from('trips')
-        .select('*, profiles!driver_id(full_name, avatar_url, career)')
+        .select('*, profiles!driver_id(full_name, avatar_url, career), trip_vehicles(model, color, plate)')
         .eq('id', id)
         .single();
       
@@ -137,7 +137,8 @@ export class TripRepositoryImpl implements ITripRepository {
         .maybeSingle();
       
       if (!existingProfile) {
-        const { error: profileError } = await supabase.from('profiles').upsert({
+        // insert, not upsert: an upsert would need to read `email`, which is private.
+        const { error: profileError } = await supabase.from('profiles').insert({
           id: user.id,
           full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Usuario',
           career: user.user_metadata?.career || '',
@@ -159,7 +160,7 @@ export class TripRepositoryImpl implements ITripRepository {
         available_seats: data.availableSeats,
         price: data.price ?? null,
         notes: data.notes?.trim() || null,
-        contact_phone: data.contactPhone?.trim() || null,
+        contact_phone: data.contactPhone.trim(),
         status: 'ACTIVE' as const,
       };
 
@@ -171,7 +172,21 @@ export class TripRepositoryImpl implements ITripRepository {
       
       if (error) return left(new ServerFailure(error.message));
 
-      const trip = TripMapper.mapRowToTrip(inserted as TripRow);
+      const vehicle = {
+        model: data.vehicle.model.trim(),
+        color: data.vehicle.color,
+        plate: data.vehicle.plate?.trim() || null,
+      };
+      const { error: vehicleError } = await supabase
+        .from('trip_vehicles')
+        .insert({ trip_id: inserted.id, ...vehicle });
+      if (vehicleError) {
+        // Without the car the passenger cannot recognize it: do not leave the trip half made.
+        await supabase.from('trips').delete().eq('id', inserted.id);
+        return left(new ServerFailure('No se pudieron guardar los datos del auto. Intenta nuevamente.'));
+      }
+
+      const trip = TripMapper.mapRowToTrip({ ...inserted, trip_vehicles: vehicle } as TripRow);
       return right(trip);
     } catch (e: any) {
       return left(new ServerFailure(e.message));
@@ -198,7 +213,7 @@ export class TripRepositoryImpl implements ITripRepository {
         .update(update)
         .eq('id', id)
         .eq('driver_id', user.id)
-        .select('*, profiles!driver_id(full_name, avatar_url, career)')
+        .select('*, profiles!driver_id(full_name, avatar_url, career), trip_vehicles(model, color, plate)')
         .single();
       
       if (error) return left(new ServerFailure(error.message));

@@ -45,6 +45,7 @@ export type ProductEvent =
   | 'confession_moderated'
   // Home
   | 'home_shortcut'
+  | 'home_confessions'
   // Notifications
   | 'notification_opened'
   | 'notification_pref_changed'

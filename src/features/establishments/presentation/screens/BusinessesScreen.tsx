@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, StyleSheet, StatusBar, TextInput, TouchableOpacity, Keyboard } from 'react-native';
+import { View, StyleSheet, StatusBar, TouchableOpacity, Keyboard } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { colors } from '../../../../config/colors';
@@ -8,6 +8,7 @@ import { SegmentedControl } from '../../../../components/SegmentedControl';
 import { BenefitsStackParamList, BusinessesSegment } from '../../../../navigation/types';
 import { BenefitsList } from './BenefitsList';
 import { PlacesList } from './PlacesList';
+import { TextInput } from '../../../../components/ui/Text';
 
 /**
  * "Negocios" tab: one place for everything about the businesses around campus.
@@ -45,7 +46,7 @@ export const BusinessesScreen: React.FC = () => {
             <StatusBar barStyle="dark-content" backgroundColor={BACKGROUND} />
 
             <ScreenHeader
-                title="Negocios"
+                title="Beneficios"
                 right={
                     <HeaderButton
                         icon={searchOpen ? 'close' : 'magnify'}
@@ -60,18 +61,18 @@ export const BusinessesScreen: React.FC = () => {
                 value={segment}
                 onChange={setSegment}
                 segments={[
-                    { key: 'benefits', label: 'Beneficios', icon: 'ticket-percent-outline', count: counts.benefits },
+                    { key: 'benefits', label: 'Descuentos', icon: 'ticket-percent-outline', count: counts.benefits },
                     { key: 'places', label: 'Lugares', icon: 'storefront-outline', count: counts.places },
                 ]}
             />
 
             {searchOpen && (
                 <View style={styles.searchBox}>
-                    <MaterialCommunityIcons name="magnify" size={20} color="#94A3B8" />
+                    <MaterialCommunityIcons name="magnify" size={20} color={colors.textMuted} />
                     <TextInput
                         style={styles.searchInput}
                         placeholder={segment === 'benefits' ? 'Buscar negocio o beneficio' : 'Buscar lugar'}
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={colors.textMuted}
                         value={query}
                         onChangeText={setQuery}
                         autoFocus
@@ -86,7 +87,7 @@ export const BusinessesScreen: React.FC = () => {
                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                             accessibilityRole="button"
                             accessibilityLabel="Borrar búsqueda">
-                            <MaterialCommunityIcons name="close-circle" size={20} color="#94A3B8" />
+                            <MaterialCommunityIcons name="close-circle" size={20} color={colors.textMuted} />
                         </TouchableOpacity>
                     )}
                 </View>

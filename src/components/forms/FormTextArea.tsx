@@ -1,14 +1,13 @@
 import React from 'react';
 import {
   View,
-  Text,
-  TextInput,
   StyleSheet,
   TextInputProps,
   ViewStyle,
 } from 'react-native';
 import { colors } from '../../config/colors';
 import { FONT_FAMILY } from '../../config/globalStyles';
+import { Text, TextInput } from '../ui/Text';
 
 interface FormTextAreaProps extends TextInputProps {
   label: string;
@@ -25,7 +24,7 @@ export const FormTextArea: React.FC<FormTextAreaProps> = ({
     <View style={[styles.container, containerStyle]}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        placeholderTextColor="#9CA3AF"
+        placeholderTextColor={colors.textMuted}
         multiline
         textAlignVertical="top"
         {...textInputProps}

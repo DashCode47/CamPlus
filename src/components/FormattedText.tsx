@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
-import { StyleProp, StyleSheet, Text, TextProps, TextStyle } from 'react-native';
+import { StyleProp, StyleSheet, TextProps, TextStyle } from 'react-native';
 import { parseChatFormatting } from '../core/utils/chat-format';
+import { Text } from './ui/Text';
 
 interface FormattedTextProps extends TextProps {
   children: string;

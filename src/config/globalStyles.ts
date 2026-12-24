@@ -8,12 +8,12 @@ export const globalStyles = {
   screenHeight: height,
   
   // Bottom navigator height (floating navbar: 48px height + 24px bottom + padding)
-  bottomNavigatorHeight: 48 + 24 + (Platform.OS === 'ios' ? 24 : 16),
+  bottomNavigatorHeight: 52 + 24 + (Platform.OS === 'ios' ? 24 : 16),
   
   // Safe area utilities
   getBottomSafeArea: (insets: { bottom: number }) => {
-    // Floating navbar: 48px height + 24px from bottom + safe area
-    const baseHeight = 48 + 24 + 16;
+    // Floating navbar: 52px items (icon + label) + 24px from bottom + safe area
+    const baseHeight = 52 + 24 + 16;
     return Math.max(insets.bottom, 0) + baseHeight;
   },
   

@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   RefreshControl,
-
   StatusBar,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -20,6 +18,7 @@ import { ClassFormModal } from '../components/ClassFormModal';
 import { classStatus, classesForDay, initials, isoDay, weekDate } from '../../utils/schedule.utils';
 import { REMINDER_MINUTES_BEFORE } from '../../utils/class-reminders';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
 
 const DAYS: DayOfWeek[] = [1, 2, 3, 4, 5, 6];
 
@@ -122,7 +121,7 @@ export const ScheduleScreen: React.FC = () => {
                 </View>
                 {session.classroom ? (
                   <View style={styles.meta}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={14} color="#777" />
+                    <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.textMuted} />
                     <Text style={styles.metaText}>{session.classroom}</Text>
                   </View>
                 ) : null}
@@ -135,7 +134,7 @@ export const ScheduleScreen: React.FC = () => {
                   </View>
                 ) : null}
               </View>
-              <MaterialCommunityIcons name="pencil-outline" size={18} color="#aaa" />
+              <MaterialCommunityIcons name="pencil-outline" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           );
         })}
@@ -220,13 +219,13 @@ const styles = StyleSheet.create({
   colorBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
   timeCol: { width: 48 },
   timeStart: { fontSize: 15, fontWeight: '700', color: colors.primaryDark },
-  timeEnd: { fontSize: 12, color: '#888', marginTop: 2 },
+  timeEnd: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   subjectRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   subject: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: colors.primaryDark },
   nowPill: { backgroundColor: colors.primary, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   nowPillText: { color: colors.white, fontSize: 10, fontWeight: '800' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
-  metaText: { fontSize: 13, color: '#777' },
+  metaText: { fontSize: 13, color: colors.textMuted },
   avatar: { width: 18, height: 18, borderRadius: 9, justifyContent: 'center', alignItems: 'center' },
   avatarText: { fontSize: 9, fontWeight: '800', color: colors.white },
   hint: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, paddingHorizontal: 4 },

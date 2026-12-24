@@ -1,9 +1,10 @@
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text } from 'react-native-paper';
+
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation } from '@react-navigation/native';
 import { colors } from '../../../../config/colors';
+import { Text } from '../../../../components/ui/Text';
 
 interface RidePostHeaderProps {
   title?: string;
@@ -17,8 +18,7 @@ export const RidePostHeader = ({ title = 'Publicación', onMorePress }: RidePost
     <View style={styles.container}>
       <TouchableOpacity
         style={styles.button}
-        onPress={() => navigation.goBack()}
-      >
+        onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Volver">
         <MaterialCommunityIcons name="arrow-left" size={24} color={colors.black} />
       </TouchableOpacity>
       

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   SafeAreaView,
@@ -31,6 +30,7 @@ import {
 } from '../../../../components/forms/CategoryPickerModal';
 import { ParticipantCounter } from '../../../../components/forms/ParticipantCounter';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
 
 type NavigationProp = NativeStackNavigationProp<EventStackParamList, 'EditPlan'>;
 type RouteProps = RouteProp<EventStackParamList, 'EditPlan'>;
@@ -278,7 +278,7 @@ export const EditPlanScreen = () => {
           onPress={handleSubmit}
           disabled={loading}
           activeOpacity={0.9}>
-          <Text style={styles.submitButtonText}>{loading ? 'Guardando...' : 'Guardar Cambios'}</Text>
+          <Text style={styles.submitButtonText}>{loading ? 'Guardando...' : 'Guardar cambios'}</Text>
           {!loading && <MaterialCommunityIcons name="content-save-outline" size={22} color={colors.primary} />}
         </TouchableOpacity>
       </View>
@@ -294,7 +294,7 @@ export const EditPlanScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar Fecha</Text>
+              <Text style={styles.modalTitle}>Seleccionar fecha</Text>
               <TouchableOpacity onPress={() => setShowDatePicker(false)}>
                 <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
@@ -304,11 +304,11 @@ export const EditPlanScreen = () => {
                 <View style={styles.pickerColumn}>
                   <Text style={styles.pickerLabel}>Día</Text>
                   <View style={styles.pickerControls}>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustDate(1)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustDate(1)} accessibilityRole="button" accessibilityLabel="Aumentar día">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>{tempDate.getDate()}</Text>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustDate(-1)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustDate(-1)} accessibilityRole="button" accessibilityLabel="Disminuir día">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -316,11 +316,11 @@ export const EditPlanScreen = () => {
                 <View style={styles.pickerColumn}>
                   <Text style={styles.pickerLabel}>Mes</Text>
                   <View style={styles.pickerControls}>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMonth(1)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMonth(1)} accessibilityRole="button" accessibilityLabel="Aumentar mes">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>{tempDate.toLocaleDateString('es-ES', { month: 'short' })}</Text>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMonth(-1)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMonth(-1)} accessibilityRole="button" accessibilityLabel="Disminuir mes">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -328,11 +328,11 @@ export const EditPlanScreen = () => {
                 <View style={styles.pickerColumn}>
                   <Text style={styles.pickerLabel}>Año</Text>
                   <View style={styles.pickerControls}>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMonth(12)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMonth(12)} accessibilityRole="button" accessibilityLabel="Aumentar año">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>{tempDate.getFullYear()}</Text>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMonth(-12)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMonth(-12)} accessibilityRole="button" accessibilityLabel="Disminuir año">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -344,7 +344,7 @@ export const EditPlanScreen = () => {
                 </Text>
               </View>
               <TouchableOpacity style={styles.confirmPickerButton} onPress={confirmDate}>
-                <Text style={styles.confirmPickerButtonText}>Confirmar Fecha</Text>
+                <Text style={styles.confirmPickerButtonText}>Confirmar fecha</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -355,7 +355,7 @@ export const EditPlanScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Seleccionar Hora</Text>
+              <Text style={styles.modalTitle}>Seleccionar hora</Text>
               <TouchableOpacity onPress={() => setShowTimePicker(false)}>
                 <Text style={styles.modalCancelText}>Cancelar</Text>
               </TouchableOpacity>
@@ -365,11 +365,11 @@ export const EditPlanScreen = () => {
                 <View style={styles.pickerColumn}>
                   <Text style={styles.pickerLabel}>Hora</Text>
                   <View style={styles.pickerControls}>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustHour(1)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustHour(1)} accessibilityRole="button" accessibilityLabel="Aumentar hora">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>{tempTime.hours.toString().padStart(2, '0')}</Text>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustHour(-1)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustHour(-1)} accessibilityRole="button" accessibilityLabel="Disminuir hora">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -377,11 +377,11 @@ export const EditPlanScreen = () => {
                 <View style={styles.pickerColumn}>
                   <Text style={styles.pickerLabel}>Minutos</Text>
                   <View style={styles.pickerControls}>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMinute(15)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMinute(15)} accessibilityRole="button" accessibilityLabel="Aumentar minutos">
                       <MaterialCommunityIcons name="chevron-up" size={24} color={colors.primary} />
                     </TouchableOpacity>
                     <Text style={styles.pickerValue}>{tempTime.minutes.toString().padStart(2, '0')}</Text>
-                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMinute(-15)}>
+                    <TouchableOpacity style={styles.pickerButton} onPress={() => adjustMinute(-15)} accessibilityRole="button" accessibilityLabel="Disminuir minutos">
                       <MaterialCommunityIcons name="chevron-down" size={24} color={colors.primary} />
                     </TouchableOpacity>
                   </View>
@@ -393,7 +393,7 @@ export const EditPlanScreen = () => {
                 </Text>
               </View>
               <TouchableOpacity style={styles.confirmPickerButton} onPress={confirmTime}>
-                <Text style={styles.confirmPickerButtonText}>Confirmar Hora</Text>
+                <Text style={styles.confirmPickerButtonText}>Confirmar hora</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
     borderRadius: 16, paddingHorizontal: 20, paddingVertical: 16,
   },
   selectText: { fontSize: 15, fontFamily: FONT_FAMILY.REGULAR, color: '#1F2937', flex: 1 },
-  selectPlaceholder: { color: '#9CA3AF' },
+  selectPlaceholder: { color: colors.textMuted },
   rowContainer: { flexDirection: 'row', gap: 16 },
   halfWidth: { flex: 1 },
   dateTimeButton: {
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     }),
   },
   submitButtonDisabled: { opacity: 0.7 },
-  submitButtonText: { fontSize: 18, fontFamily: FONT_FAMILY.BOLD, color: colors.primary },
+  submitButtonText: { fontSize: 16, fontFamily: FONT_FAMILY.BOLD, color: colors.primary },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 20 },
   modalHeader: {

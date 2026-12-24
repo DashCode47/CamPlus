@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Linking, Alert } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Image, Linking, Alert } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { analytics } from '../../../../services/analytics.service';
 import { JobPosting, JOB_MODALITY_LABELS, JOB_TYPE_LABELS } from '../../domain/entities/job.entity';
+import { Text } from '../../../../components/ui/Text';
+import { cardSummary } from '../../../../core/utils/a11y';
 
 interface JobCardProps {
   job: JobPosting;
@@ -46,8 +48,11 @@ export const JobCard: React.FC<JobCardProps> = ({ job }) => {
     <TouchableOpacity
       style={[styles.card, job.isFeatured && styles.cardFeatured]}
       onPress={toggle}
+      accessible={false}
       activeOpacity={0.9}>
-      <View style={styles.header}>
+      <View
+        style={styles.header}
+        {...cardSummary(`${job.title}, ${job.company}${job.isFeatured ? ', destacado' : ''}. ${expanded ? 'Toca para cerrar' : 'Toca para ver más'}`, toggle)}>
         {job.companyLogo ? (
           <Image source={{ uri: job.companyLogo }} style={styles.logo} />
         ) : (
@@ -80,13 +85,13 @@ export const JobCard: React.FC<JobCardProps> = ({ job }) => {
         </View>
         {job.location ? (
           <View style={styles.tagPlain}>
-            <MaterialCommunityIcons name="map-marker-outline" size={12} color="#777" />
+            <MaterialCommunityIcons name="map-marker-outline" size={12} color={colors.textMuted} />
             <Text style={styles.tagPlainText}>{job.location}</Text>
           </View>
         ) : null}
         {job.salary ? (
           <View style={styles.tagPlain}>
-            <MaterialCommunityIcons name="cash" size={12} color="#777" />
+            <MaterialCommunityIcons name="cash" size={12} color={colors.textMuted} />
             <Text style={styles.tagPlainText}>{job.salary}</Text>
           </View>
         ) : null}
@@ -106,7 +111,7 @@ export const JobCard: React.FC<JobCardProps> = ({ job }) => {
               {remaining === 0 ? 'Cierra hoy' : `Cierra en ${remaining} día${remaining === 1 ? '' : 's'}`}
             </Text>
           )}
-          <TouchableOpacity style={styles.applyButton} onPress={handleApply} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.applyButton} onPress={handleApply} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Enviar">
             <MaterialCommunityIcons name="send" size={16} color={colors.white} />
             <Text style={styles.applyText}>Postular</Text>
           </TouchableOpacity>
@@ -200,7 +205,7 @@ const styles = StyleSheet.create({
   },
   tagPlainText: {
     fontSize: 11,
-    color: '#777',
+    color: colors.textMuted,
   },
   description: {
     fontSize: 13,

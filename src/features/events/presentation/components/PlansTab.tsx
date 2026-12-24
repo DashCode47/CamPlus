@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { View, Text, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
 import { colors } from '../../../../config/colors';
+import { LoadError } from '../../../../components/LoadError';
 import { FONT_FAMILY } from '../../../../config/globalStyles';
 import { Plan, PlanCategory } from '../../domain/entities/plan.entity';
 import { usePlanStore } from '../store/plan.store';
@@ -18,6 +19,7 @@ import {
   groupPlansByDay,
   isUpcomingPlan,
 } from '../utils/plan-format';
+import { Text } from '../../../../components/ui/Text';
 
 interface PlansTabProps {
   onPlanPress: (planId: string) => void;
@@ -35,6 +37,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onMyPlansPress 
   const plans = usePlanStore(s => s.plans);
   const myPlans = usePlanStore(s => s.myPlans);
   const isLoading = usePlanStore(s => s.isLoading);
+  const loadError = usePlanStore(s => s.error);
   const { fetchPlans, fetchMyPlans, subscribeToPlans, joinPlan } = usePlanStore.getState();
 
   const [category, setCategory] = useState<PlanCategory | 'ALL'>('ALL');
@@ -189,6 +192,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({ onPlanPress, onMyPlansPress 
         <View style={styles.loading}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
+      ) : loadError && plans.length === 0 ? (
+        <LoadError what="los planes" onRetry={() => { fetchPlans(); fetchMyPlans(); }} retrying={isLoading} />
       ) : groups.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyEmoji}>🙌</Text>
@@ -291,7 +296,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: { fontSize: 20, fontFamily: FONT_FAMILY.BOLD, color: colors.primaryDark, letterSpacing: -0.3 },
-  sectionCount: { fontSize: 13, fontFamily: FONT_FAMILY.MEDIUM, color: '#9CA3AF' },
+  sectionCount: { fontSize: 13, fontFamily: FONT_FAMILY.MEDIUM, color: colors.textMuted },
   link: { fontSize: 14, fontFamily: FONT_FAMILY.BOLD, color: colors.primary },
 
   mineList: { paddingHorizontal: 20, gap: 10 },
@@ -322,7 +327,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontSize: 14, fontFamily: FONT_FAMILY.SEMI_BOLD, color: colors.primaryDark },
-  chipCount: { fontSize: 12, fontFamily: FONT_FAMILY.BOLD, color: '#9CA3AF' },
+  chipCount: { fontSize: 12, fontFamily: FONT_FAMILY.BOLD, color: colors.textMuted },
   chipTextActive: { color: colors.white },
 
   rows: { paddingHorizontal: 20 },

@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
 import { Establishment, isPromotionAvailable } from '../../domain/entities/establishment.entity';
+import { Text } from '../../../../components/ui/Text';
 
 interface EstablishmentListItemProps {
     establishment: Establishment;
@@ -57,7 +58,7 @@ export const EstablishmentListItem: React.FC<EstablishmentListItemProps> = ({ es
                     <View style={styles.footerRow}>
                         {address ? (
                             <View style={styles.addressContainer}>
-                                <MaterialCommunityIcons name="map-marker-outline" size={16} color="#94A3B8" />
+                                <MaterialCommunityIcons name="map-marker-outline" size={16} color={colors.textMuted} />
                                 <Text style={styles.addressText} numberOfLines={1}>{address}</Text>
                             </View>
                         ) : <View style={styles.addressContainer} />}

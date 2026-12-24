@@ -1,10 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
-  TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
   Keyboard,
@@ -23,6 +21,7 @@ import { PlanChatMessage, PlanMessageType } from '../../domain/entities/plan.ent
 import { useNavbar } from '../../../../contexts/NavbarContext';
 import { usePlanStore } from '../store/plan.store';
 import { useAuthStore } from '../../../auth/presentation/store/auth.store';
+import { Text, TextInput } from '../../../../components/ui/Text';
 
 type Props = NativeStackScreenProps<EventStackParamList, 'PlanComments'>;
 
@@ -167,8 +166,7 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-        >
+          activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Volver">
           <MaterialCommunityIcons name="arrow-left" size={24} color="#111814" />
         </TouchableOpacity>
         <View style={styles.headerInfo}>
@@ -212,7 +210,7 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
           <TextInput
             style={styles.textInput}
             placeholder="Escribe un comentario..."
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={colors.textMuted}
             value={inputText}
             onChangeText={setInputText}
             multiline
@@ -220,7 +218,7 @@ export const PlanCommentsScreen: React.FC<Props> = ({ navigation, route }) => {
             returnKeyType="default"
           />
         </View>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Enviar comentario"
           style={[styles.sendButton, (!inputText.trim() || sending) && styles.sendButtonDisabled]}
           onPress={handleSend}
           disabled={!inputText.trim() || sending}
@@ -271,7 +269,7 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 13,
     fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     marginTop: 1,
   },
   loadingContainer: {
@@ -300,7 +298,7 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     textAlign: 'center',
   },
   systemMessageContainer: {
@@ -311,7 +309,7 @@ const styles = StyleSheet.create({
   systemMessageText: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
     backgroundColor: '#F9FAFB',
     paddingHorizontal: 12,
     paddingVertical: 4,

@@ -4,10 +4,7 @@ import {
   View,
   StyleSheet,
   ScrollView,
-
   TouchableOpacity,
-  Text,
-  TextInput,
   Image,
   ActivityIndicator,
   RefreshControl,
@@ -17,6 +14,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { colors } from '../../../../config/colors';
+import { LoadError } from '../../../../components/LoadError';
 import { RideStackParamList } from '../../../../navigation/types';
 import { TripStatus, Trip, Rating, TripRequest } from '../../domain/entities/trip.entity';
 import { useAuthStore } from '../../../../features/auth/presentation/store/auth.store';
@@ -25,6 +23,10 @@ import { globalStyles, FONT_FAMILY } from '../../../../config/globalStyles';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
+import { SegmentedControl } from '../../../../components/SegmentedControl';
+import { Text, TextInput } from '../../../../components/ui/Text';
+import { cardSummary } from '../../../../core/utils/a11y';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 type RidesScreenNavigationProp = NativeStackNavigationProp<RideStackParamList, 'RidesList'>;
 
@@ -35,7 +37,7 @@ export const RidesScreen = () => {
   const route = useRoute<any>();
   const insets = useSafeAreaInsets();
   const { user: profile, fetchCurrentUser: fetchProfile } = useAuthStore();
-  const { trips: allTrips, tripsLoading, myTrips: allMyTrips, myTripsLoading, fetchTrips, fetchMyTrips } = useTripStore();
+  const { trips: allTrips, tripsLoading, tripsError, myTrips: allMyTrips, myTripsLoading, myTripsError, fetchTrips, fetchMyTrips } = useTripStore();
   const [refreshing, setRefreshing] = useState(false);
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -130,25 +132,13 @@ export const RidesScreen = () => {
     });
   };
 
-  const formatEstimatedArrival = (departureTime: string, durationMinutes: number = 45) => {
-    const departure = new Date(departureTime);
-    const arrival = new Date(departure.getTime() + durationMinutes * 60000);
-    return arrival.toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-  };
-
-  const formatCurrentDate = () => {
-    const today = new Date();
-    const options: Intl.DateTimeFormatOptions = {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short'
-    };
-    const formatted = today.toLocaleDateString('es-ES', options);
-    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  const formatDay = (dateString: string) => {
+    const date = new Date(dateString);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    if (date.toDateString() === new Date().toDateString()) {return 'Hoy';}
+    if (date.toDateString() === tomorrow.toDateString()) {return 'Mañana';}
+    return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   };
 
   const getSeatsInfo = (availableSeats: number, status: TripStatus) => {
@@ -170,7 +160,7 @@ export const RidesScreen = () => {
       const avg = trip.ratings.reduce((acc: number, r: Rating) => acc + r.rating, 0) / trip.ratings.length;
       return avg.toFixed(1);
     }
-    return '5.0';
+    return null;
   };
 
   const renderTripCard = (trip: Trip, index: number) => {
@@ -188,6 +178,7 @@ export const RidesScreen = () => {
         style={[styles.tripCard, isFull && styles.tripCardFull]}
         onPress={() => !isFull && handleTripPress(trip.id)}
         activeOpacity={isFull ? 1 : 0.7}
+        accessible={false}
         disabled={isFull}>
 
         {/* Full overlay */}
@@ -216,10 +207,12 @@ export const RidesScreen = () => {
                 )}
               </View>
               {/* Rating badge */}
-              <View style={styles.ratingBadge}>
-                <MaterialCommunityIcons name="star" size={10} color={colors.white} />
-                <Text style={styles.ratingText}>{rating}</Text>
-              </View>
+              {rating && (
+                <View style={styles.ratingBadge}>
+                  <MaterialCommunityIcons name="star" size={10} color={colors.white} />
+                  <Text style={styles.ratingText}>{rating}</Text>
+                </View>
+              )}
             </View>
             <View style={styles.driverDetails}>
               <Text style={[styles.driverName, isFull && styles.textMuted]}>
@@ -241,14 +234,19 @@ export const RidesScreen = () => {
         </View>
 
         {/* Route Timeline */}
-        <View style={[styles.routeTimeline, isFull && styles.routeTimelineFull]}>
+        <View
+          style={[styles.routeTimeline, isFull && styles.routeTimelineFull]}
+          {...cardSummary(
+            `De ${trip.origin} a ${trip.destination}, ${formatDay(trip.departureTime)} a las ${formatTime(trip.departureTime)}, con ${trip.driver.name}`,
+            () => !isFull && handleTripPress(trip.id),
+          )}>
           <View style={styles.timeColumn}>
             <Text style={[styles.timeText, styles.timeBold, isFull && styles.textMuted]}>
               {formatTime(trip.departureTime)}
             </Text>
             <View style={styles.timeConnector} />
             <Text style={[styles.timeText, isFull && styles.textMuted]}>
-              {formatEstimatedArrival(trip.departureTime)}
+              {formatDay(trip.departureTime)}
             </Text>
           </View>
 
@@ -274,7 +272,7 @@ export const RidesScreen = () => {
             <MaterialCommunityIcons
               name={isFull ? 'seat' : seatsInfo.isLow ? 'seat-recline-extra' : 'seat-recline-normal'}
               size={18}
-              color={isFull ? '#9CA3AF' : seatsInfo.isLow ? '#EF4444' : '#6B7280'}
+              color={isFull ? colors.textMuted : seatsInfo.isLow ? '#EF4444' : '#6B7280'}
             />
             <Text style={[
               styles.seatsText,
@@ -305,11 +303,11 @@ export const RidesScreen = () => {
   return (
     <View style={styles.container}>
       <ScreenHeader
-        title="Viajes Compartidos"
+        title="Viajes"
         right={
           <HeaderButton
-            icon="shield-check"
-            accessibilityLabel="Plataforma 100% estudiantil"
+            icon="shield-alert-outline"
+            accessibilityLabel="Viaja con cuidado"
             onPress={() => setInfoModalVisible(true)}
           />
         }
@@ -323,13 +321,14 @@ export const RidesScreen = () => {
           <TouchableOpacity
             style={styles.modalOverlay}
             activeOpacity={1}
+            accessible={false}
             onPress={() => setInfoModalVisible(false)}>
             <View style={styles.modalCard}>
-              <MaterialCommunityIcons name="shield-check" size={32} color={colors.primary} style={{ marginBottom: 12 }} />
-              <Text style={styles.modalTitle}>Plataforma 100% estudiantil</Text>
+              <MaterialCommunityIcons name="shield-alert-outline" size={32} color={colors.primary} style={{ marginBottom: 12 }} />
+              <Text style={styles.modalTitle}>Viaja con cuidado</Text>
               <Text style={styles.modalBody}>
-                Todos los viajes en CamPlus son ofrecidos y solicitados exclusivamente por estudiantes verificados de tu institución.{'\n\n'}
-                Viajas con compañeros reales, en un entorno seguro y de confianza.
+                CamPlus conecta a estudiantes que comparten ruta, pero no verifica la identidad de conductores ni pasajeros.{'\n\n'}
+                Confirma por mensaje el auto y la placa, encuéntrense en un lugar concurrido y comparte tu viaje con alguien de confianza.
               </Text>
               <TouchableOpacity style={styles.modalButton} onPress={() => setInfoModalVisible(false)}>
                 <Text style={styles.modalButtonText}>Entendido</Text>
@@ -337,6 +336,17 @@ export const RidesScreen = () => {
             </View>
           </TouchableOpacity>
         </Modal>
+
+      {/* Same section switcher as the other tabs */}
+      <SegmentedControl
+        style={styles.segments}
+        value={travelMode}
+        onChange={setTravelMode}
+        segments={[
+          { key: 'search', label: 'Busco viaje', icon: 'magnify' },
+          { key: 'offer', label: 'Ofrezco viaje', icon: 'steering' },
+        ]}
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -346,34 +356,6 @@ export const RidesScreen = () => {
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-
-        {/* Toggle Switch */}
-        <View style={styles.toggleContainer}>
-          <View style={styles.toggleWrapper}>
-            <TouchableOpacity
-              style={[styles.toggleOption, travelMode === 'search' && styles.toggleOptionActive]}
-              onPress={() => setTravelMode('search')}
-              activeOpacity={0.8}>
-              <Text style={[
-                styles.toggleText,
-                travelMode === 'search' && styles.toggleTextActive
-              ]}>
-                Busco Viaje
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.toggleOption, travelMode === 'offer' && styles.toggleOptionActive]}
-              onPress={() => setTravelMode('offer')}
-              activeOpacity={0.8}>
-              <Text style={[
-                styles.toggleText,
-                travelMode === 'offer' && styles.toggleTextActive
-              ]}>
-                Ofrezco Viaje
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
 
         {travelMode === 'search' ? (
           <>
@@ -389,7 +371,7 @@ export const RidesScreen = () => {
                   <TextInput
                     style={styles.searchInput}
                     placeholder="Origen (ej. Universidad)"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor={colors.textMuted}
                     value={origin}
                     onChangeText={setOrigin}
                   />
@@ -404,7 +386,7 @@ export const RidesScreen = () => {
                   <TextInput
                     style={styles.searchInput}
                     placeholder="Destino (ej. Centro)"
-                    placeholderTextColor="#9CA3AF"
+                    placeholderTextColor={colors.textMuted}
                     value={destination}
                     onChangeText={setDestination}
                   />
@@ -416,7 +398,7 @@ export const RidesScreen = () => {
                   onPress={handleSearchTrips}
                   activeOpacity={0.8}>
                   <MaterialCommunityIcons name="magnify" size={20} color={colors.white} />
-                  <Text style={styles.searchButtonText}>Buscar Ruta</Text>
+                  <Text style={styles.searchButtonText}>Buscar ruta</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -425,10 +407,7 @@ export const RidesScreen = () => {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <MaterialCommunityIcons name="car-multiple" size={22} color={colors.primary} />
-                <Text style={styles.sectionTitle}>Viajes Disponibles</Text>
-              </View>
-              <View style={styles.dateBadge}>
-                <Text style={styles.dateBadgeText}>{formatCurrentDate()}</Text>
+                <Text style={styles.sectionTitle}>Viajes disponibles</Text>
               </View>
             </View>
 
@@ -437,19 +416,15 @@ export const RidesScreen = () => {
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color={colors.primary} />
               </View>
+            ) : tripsError && trips.length === 0 ? (
+              <LoadError what="los viajes" onRetry={() => fetchTrips()} />
             ) : trips.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <MaterialCommunityIcons name="car-off" size={64} color="#D1D5DB" />
-                <Text style={styles.emptyTitle}>No hay viajes disponibles</Text>
-                <Text style={styles.emptySubtitle}>Intenta buscar con otros criterios o crea un nuevo viaje</Text>
-                <TouchableOpacity
-                  style={styles.createTripButton}
-                  onPress={handleCreateTrip}
-                  activeOpacity={0.8}>
-                  <MaterialCommunityIcons name="plus" size={20} color={colors.white} />
-                  <Text style={styles.createTripButtonText}>Crear Viaje</Text>
-                </TouchableOpacity>
-              </View>
+              <EmptyState
+                icon="car-off"
+                title="No hay viajes disponibles"
+                text="Busca con otros criterios o publica tu propio viaje"
+                action={{ label: 'Crear viaje', icon: 'plus', onPress: handleCreateTrip }}
+              />
             ) : (
               <View style={styles.tripsList}>
                 {filteredTrips.map((trip: Trip, index: number) => renderTripCard(trip, index))}
@@ -464,7 +439,7 @@ export const RidesScreen = () => {
               <View style={styles.myTripsContent}>
                 <MaterialCommunityIcons name="history" size={24} color={colors.primary} />
                 <View style={styles.myTripsTextContainer}>
-                  <Text style={styles.myTripsTitle}>Mis Viajes</Text>
+                  <Text style={styles.myTripsTitle}>Mis viajes</Text>
                   <Text style={styles.myTripsSubtitle}>Ver viajes creados y reservados</Text>
                 </View>
               </View>
@@ -490,7 +465,7 @@ export const RidesScreen = () => {
                   onPress={handleCreateTrip}
                   activeOpacity={0.9}>
                   <MaterialCommunityIcons name="plus-circle" size={28} color={colors.primary} />
-                  <Text style={styles.publishButtonText}>Publicar Nueva Ruta</Text>
+                  <Text style={styles.publishButtonText}>Publicar nueva ruta</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -499,7 +474,7 @@ export const RidesScreen = () => {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <MaterialCommunityIcons name="routes" size={22} color={colors.primary} />
-                <Text style={styles.sectionTitle}>Mis Rutas Activas</Text>
+                <Text style={styles.sectionTitle}>Mis rutas activas</Text>
               </View>
             </View>
 
@@ -508,12 +483,14 @@ export const RidesScreen = () => {
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color={colors.primary} />
               </View>
+            ) : myTripsError && myTrips.length === 0 ? (
+              <LoadError what="tus rutas" onRetry={() => { if (profile?.id) {fetchMyTrips(profile.id);} }} />
             ) : myTrips.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <MaterialCommunityIcons name="map-marker-off" size={64} color="#D1D5DB" />
-                <Text style={styles.emptyTitle}>No tienes rutas activas</Text>
-                <Text style={styles.emptySubtitle}>Publica tu primera ruta y comienza a compartir viajes</Text>
-              </View>
+              <EmptyState
+                icon="map-marker-off"
+                title="No tienes rutas activas"
+                text="Publica tu primera ruta y comienza a compartir viajes"
+              />
             ) : (
               <View style={styles.activeRoutesList}>
                 {myTrips.map((trip: Trip) => (
@@ -521,9 +498,12 @@ export const RidesScreen = () => {
                     key={trip.id}
                     style={styles.activeRouteCard}
                     onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
+                    accessible={false}
                     activeOpacity={0.8}>
                     {/* Header with time and status */}
-                    <View style={styles.activeRouteHeader}>
+                    <View
+                      style={styles.activeRouteHeader}
+                      {...cardSummary(`Tu ruta de ${trip.origin} a ${trip.destination}, a las ${formatTime(trip.departureTime)}`, () => navigation.navigate('TripDetail', { tripId: trip.id }))}>
                       <View style={styles.activeRouteTimeContainer}>
                         <Text style={styles.activeRouteTimeLabel}>
                           {(() => {
@@ -611,11 +591,17 @@ export const RidesScreen = () => {
                               <>
                                 <View style={styles.passengerAvatars}>
                                   {acceptedRequests.slice(0, 3).map((request: TripRequest, idx: number) => (
-                                    <Image
-                                      key={request.id}
-                                      source={{ uri: request.passenger.avatarUrl || 'https://via.placeholder.com/32' }}
-                                      style={[styles.passengerAvatar, { marginLeft: idx > 0 ? -8 : 0 }]}
-                                    />
+                                    request.passenger.avatarUrl ? (
+                                      <Image
+                                        key={request.id}
+                                        source={{ uri: request.passenger.avatarUrl }}
+                                        style={[styles.passengerAvatar, { marginLeft: idx > 0 ? -8 : 0 }]}
+                                      />
+                                    ) : (
+                                      <View key={request.id} style={[styles.passengerAvatar, styles.passengerAvatarEmpty, { marginLeft: idx > 0 ? -8 : 0 }]}>
+                                        <MaterialCommunityIcons name="account" size={16} color={colors.primary} />
+                                      </View>
+                                    )
                                   ))}
                                 </View>
                                 <Text style={styles.passengerCount}>
@@ -626,7 +612,7 @@ export const RidesScreen = () => {
                           } else {
                             return (
                               <>
-                                <MaterialCommunityIcons name="seat-recline-normal" size={18} color="#9CA3AF" />
+                                <MaterialCommunityIcons name="seat-recline-normal" size={18} color={colors.textMuted} />
                                 <Text style={styles.seatsAvailable}>{trip.availableSeats} asientos libres</Text>
                               </>
                             );
@@ -716,49 +702,10 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
 
-  // Toggle
-  toggleContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    alignItems: 'center',
-  },
-  toggleWrapper: {
-    flexDirection: 'row',
-    backgroundColor: colors.white,
-    borderRadius: 28,
-    padding: 6,
-    maxWidth: 320,
-    width: '100%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  toggleOption: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  toggleOptionActive: {
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  toggleText: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: '#9CA3AF',
-  },
-  toggleTextActive: {
-    color: colors.white,
+  segments: {
+    marginHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 8,
   },
 
   // Search Card
@@ -854,19 +801,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: FONT_FAMILY.BOLD,
     color: colors.primaryDark,
-  },
-  dateBadge: {
-    backgroundColor: colors.white,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  dateBadgeText: {
-    fontSize: 12,
-    fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
   },
 
   // Trip Cards
@@ -983,7 +917,7 @@ const styles = StyleSheet.create({
   driverCareer: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   priceBadge: {
     backgroundColor: colors.accent,
@@ -1005,7 +939,7 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
   },
   priceTextFull: {
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
 
   // Route Timeline
@@ -1026,7 +960,7 @@ const styles = StyleSheet.create({
   timeText: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   timeBold: {
     fontFamily: FONT_FAMILY.BOLD,
@@ -1074,7 +1008,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   textMuted: {
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
 
   // Trip Card Footer
@@ -1094,10 +1028,10 @@ const styles = StyleSheet.create({
   seatsText: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   seatsTextLow: {
-    color: '#EF4444',
+    color: '#C62F22',
   },
   reserveButton: {
     backgroundColor: `${colors.primary}1A`,
@@ -1117,7 +1051,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   reserveButtonTextDisabled: {
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
 
   // Scroll
@@ -1133,40 +1067,6 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  emptyContainer: {
-    paddingVertical: 60,
-    paddingHorizontal: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.primaryDark,
-    marginTop: 16,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  createTripButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 8,
-    marginTop: 24,
-  },
-  createTripButtonText: {
-    fontSize: 16,
-    fontFamily: FONT_FAMILY.BOLD,
-    color: colors.white,
   },
 
   // My Trips Card
@@ -1199,7 +1099,7 @@ const styles = StyleSheet.create({
   myTripsSubtitle: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
 
   // Offer Tab - Hero Card
@@ -1274,7 +1174,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   publishButtonText: {
-    fontSize: 18,
+    fontSize: 16,
     fontFamily: FONT_FAMILY.BOLD,
     color: colors.primary,
   },
@@ -1311,7 +1211,7 @@ const styles = StyleSheet.create({
   activeRouteTimeLabel: {
     fontSize: 11,
     fontFamily: FONT_FAMILY.BOLD,
-    color: colors.accent,
+    color: '#8F5B00',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1328,7 +1228,7 @@ const styles = StyleSheet.create({
   activeRouteTimePeriod: {
     fontSize: 14,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   activeRouteStatus: {
     flexDirection: 'row',
@@ -1358,7 +1258,7 @@ const styles = StyleSheet.create({
   statusTextPending: {
     fontSize: 11,
     fontFamily: FONT_FAMILY.BOLD,
-    color: '#D97706',
+    color: '#B45309',
   },
   activeRouteTimeline: {
     flexDirection: 'row',
@@ -1406,7 +1306,7 @@ const styles = StyleSheet.create({
   activeRouteLocationLabel: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.REGULAR,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   activeRouteFooter: {
     flexDirection: 'row',
@@ -1425,6 +1325,7 @@ const styles = StyleSheet.create({
   passengerAvatars: {
     flexDirection: 'row',
   },
+  passengerAvatarEmpty: { backgroundColor: '#E6EDEA', alignItems: 'center', justifyContent: 'center' },
   passengerAvatar: {
     width: 32,
     height: 32,
@@ -1435,12 +1336,12 @@ const styles = StyleSheet.create({
   passengerCount: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   seatsAvailable: {
     fontSize: 12,
     fontFamily: FONT_FAMILY.MEDIUM,
-    color: '#9CA3AF',
+    color: colors.textMuted,
   },
   manageText: {
     fontSize: 14,

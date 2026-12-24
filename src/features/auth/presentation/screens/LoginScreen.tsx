@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
 import {
-    View,
-    Text,
-    StyleSheet,
-    KeyboardAvoidingView,
-    Platform,
-    Alert,
-    TextInput,
-    TouchableOpacity,
-    ScrollView,
-    SafeAreaView,
+  View,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  Alert,
+  TouchableOpacity,
+  ScrollView,
+  SafeAreaView,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,6 +17,7 @@ import { AuthStackParamList } from '../../../../navigation/types';
 import { colors } from '../../../../config/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HorizontalIcon } from '../../../../assets/svg/HorizontalIcon';
+import { Text, TextInput } from '../../../../components/ui/Text';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 
@@ -27,13 +26,12 @@ export const LoginScreen = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
-    const [rememberPassword, setRememberPassword] = useState(false);
     const { login, isLoading } = useAuthStore();
     const navigation = useNavigation<LoginScreenNavigationProp>();
 
     const handleLogin = async () => {
         if (!email || !password) {
-            Alert.alert('Error', 'Por favor completa todos los campos');
+            Alert.alert('Faltan datos', 'Escribe tu correo y tu contraseña.');
             return;
         }
 
@@ -41,8 +39,7 @@ export const LoginScreen = () => {
             await login({ email, password });
             // Navigation will be handled automatically by AuthContext's onAuthStateChange
         } catch (error: any) {
-            console.error('Login error:', error.message);
-            Alert.alert('Error', error.message || 'Error al iniciar sesión');
+            Alert.alert('No pudimos iniciar sesión', error.message);
         }
     };
 
@@ -75,13 +72,13 @@ export const LoginScreen = () => {
                         <MaterialCommunityIcons
                             name="email-outline"
                             size={20}
-                            color="#999"
+                            color={colors.textMuted}
                             style={styles.inputIcon}
                         />
                         <TextInput
                             style={styles.input}
                             placeholder="Correo electrónico"
-                            placeholderTextColor="#999"
+                            placeholderTextColor={colors.textMuted}
                             value={email}
                             onChangeText={setEmail}
                             autoCapitalize="none"
@@ -95,13 +92,13 @@ export const LoginScreen = () => {
                         <MaterialCommunityIcons
                             name="lock-outline"
                             size={20}
-                            color="#999"
+                            color={colors.textMuted}
                             style={styles.inputIcon}
                         />
                         <TextInput
                             style={styles.input}
                             placeholder="Contraseña"
-                            placeholderTextColor="#999"
+                            placeholderTextColor={colors.textMuted}
                             value={password}
                             onChangeText={setPassword}
                             secureTextEntry={!showPassword}
@@ -109,31 +106,23 @@ export const LoginScreen = () => {
                             autoCorrect={false}
                         />
                         <TouchableOpacity
-                            onPress={() => setShowPassword(!showPassword)}
+                            onPress={() => setShowPassword(!showPassword)} hitSlop={10} accessibilityRole="button" accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                             style={styles.eyeIcon}>
                             <MaterialCommunityIcons
                                 name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                                 size={20}
-                                color="#999"
+                                color={colors.textMuted}
                             />
                         </TouchableOpacity>
                     </View>
 
-                    {/* Remember Password & Forgot Password */}
+                    {/* Forgot Password */}
                     <View style={styles.optionsRow}>
                         <TouchableOpacity
-                            style={styles.checkboxContainer}
-                            onPress={() => setRememberPassword(!rememberPassword)}
+                            onPress={() => navigation.navigate('ForgotPassword', { email: email.trim() })}
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            accessibilityRole="button"
                             activeOpacity={0.7}>
-                            <View style={[styles.checkbox, rememberPassword && styles.checkboxChecked]}>
-                                {rememberPassword && (
-                                    <MaterialCommunityIcons name="check" size={16} color={colors.white} />
-                                )}
-                            </View>
-                            <Text style={styles.checkboxLabel}>Guardar contraseña</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity activeOpacity={0.7}>
                             <Text style={styles.forgotPassword}>¿Olvidaste la contraseña?</Text>
                         </TouchableOpacity>
                     </View>
@@ -224,32 +213,9 @@ const styles = StyleSheet.create({
     },
     optionsRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
+        justifyContent: 'flex-end',
         alignItems: 'center',
         marginBottom: 32,
-    },
-    checkboxContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    checkbox: {
-        width: 20,
-        height: 20,
-        borderRadius: 4,
-        borderWidth: 2,
-        borderColor: '#999',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    checkboxChecked: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    checkboxLabel: {
-        fontSize: 14,
-        fontWeight: '400',
-        color: colors.primaryDark,
     },
     forgotPassword: {
         fontSize: 14,

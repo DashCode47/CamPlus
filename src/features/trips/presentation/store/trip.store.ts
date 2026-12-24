@@ -10,8 +10,10 @@ const joinTripUseCase = new JoinTripUseCase(repository);
 interface TripStore {
   trips: Trip[];
   tripsLoading: boolean;
+  tripsError: string | null;
   myTrips: Trip[];
   myTripsLoading: boolean;
+  myTripsError: string | null;
 
   fetchTrips: (params?: GetTripsParams) => Promise<void>;
   fetchMyTrips: (userId: string) => Promise<void>;
@@ -29,28 +31,30 @@ interface TripStore {
 export const useTripStore = create<TripStore>((set, get) => ({
   trips: [],
   tripsLoading: false,
+  tripsError: null,
   myTrips: [],
   myTripsLoading: false,
+  myTripsError: null,
 
   fetchTrips: async (params?: GetTripsParams) => {
-    set({ tripsLoading: true });
+    set({ tripsLoading: true, tripsError: null });
     const result = await repository.getTrips({ page: 1, limit: 20, ...params });
     if (result.isRight()) {
       set({ trips: result.value.trips, tripsLoading: false });
     } else {
       console.error('Error fetching trips:', result.value.message);
-      set({ tripsLoading: false });
+      set({ tripsLoading: false, tripsError: result.value.message });
     }
   },
 
   fetchMyTrips: async (userId: string) => {
-    set({ myTripsLoading: true });
+    set({ myTripsLoading: true, myTripsError: null });
     const result = await repository.getUserTrips(userId, { type: 'created' });
     if (result.isRight()) {
       set({ myTrips: result.value, myTripsLoading: false });
     } else {
       console.error('Error fetching my trips:', result.value.message);
-      set({ myTripsLoading: false });
+      set({ myTripsLoading: false, myTripsError: result.value.message });
     }
   },
 

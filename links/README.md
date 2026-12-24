@@ -14,6 +14,10 @@ Sitio pequeño en Vercel para los enlaces compartidos de la app:
 3. `public/.well-known/apple-app-site-association` ya tiene el Team ID (`BM7CJ5U752`) y el bundle `com.camplus`.
 4. En `public/.well-known/assetlinks.json`, agregar la huella SHA-256 de la firma de producción (Play Console → Integridad de la app). La que está es la del `debug.keystore`.
 
+## Seguridad infantil
+
+`/seguridad-infantil` son los estándares contra el abuso y la explotación sexual infantil que exige Google Play. Su URL va en Play Console → Contenido de la app → Estándares de seguridad infantil. Si cambian, hay que actualizar también la sección de los términos en `src/features/legal/legal-texts.ts`.
+
 ## Si cambia el dominio
 
 Hay que cambiarlo en cuatro lugares y volver a compilar la app:

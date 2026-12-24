@@ -37,6 +37,7 @@ const ACTIONS: Record<string, string> = {
   RENEW: 'Renovó',
   CANCEL: 'Canceló',
   KEEP: 'Mantuvo',
+  HIDE: 'Ocultó por reportes',
   REMOVE: 'Eliminó',
 };
 
@@ -49,11 +50,12 @@ const ENTITIES: Record<string, string> = {
   JOB: 'empleo',
   PRODUCT: 'producto',
   PLAN: 'plan',
+  TRIP: 'viaje',
   PLAN_MESSAGE: 'mensaje de plan',
   CONFESSION: 'confesión',
 };
 
-const DANGER = new Set(['BAN', 'DELETE', 'REMOVE', 'HIDE_ALL_CONTENT', 'CANCEL']);
+const DANGER = new Set(['BAN', 'DELETE', 'REMOVE', 'HIDE', 'HIDE_ALL_CONTENT', 'CANCEL']);
 
 function describe(e: Entry) {
   const d = e.details ?? {};

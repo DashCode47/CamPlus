@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 const NAV: { to: string; label: string; icon: string; adminOnly?: boolean; group?: string }[] = [
   { to: '/', label: 'Inicio', icon: '◧', adminOnly: true },
   { to: '/usuarios', label: 'Usuarios', icon: '👤', adminOnly: true, group: 'Comunidad' },
+  { to: '/reportes', label: 'Reportes', icon: '🚩', adminOnly: true, group: 'Comunidad' },
   { to: '/confesiones', label: 'Confesiones', icon: '🛡', group: 'Comunidad' },
   { to: '/eventos', label: 'Eventos', icon: '📅', adminOnly: true, group: 'Contenido' },
   { to: '/planes', label: 'Planes', icon: '🤝', adminOnly: true, group: 'Contenido' },

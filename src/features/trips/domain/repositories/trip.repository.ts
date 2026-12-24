@@ -1,6 +1,6 @@
 import { Either } from '../../../../core/utils/either';
 import { Failure } from '../../../../core/errors/failure';
-import { Trip, TripType, TripRequest, Rating } from '../entities/trip.entity';
+import { Trip, TripVehicle, TripType, TripRequest, Rating } from '../entities/trip.entity';
 
 export interface GetTripsParams {
   origin?: string;
@@ -21,7 +21,8 @@ export interface CreateTripData {
   availableSeats: number;
   price?: number;
   notes?: string;
-  contactPhone?: string;
+  contactPhone: string;
+  vehicle: TripVehicle;
 }
 
 export interface UpdateTripData {
@@ -29,7 +30,8 @@ export interface UpdateTripData {
   destination?: string;
   departureTime?: string;
   availableSeats?: number;
-  price?: number;
+  /** null removes the price. */
+  price?: number | null;
   notes?: string;
 }
 

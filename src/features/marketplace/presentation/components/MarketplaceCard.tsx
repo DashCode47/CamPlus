@@ -1,11 +1,13 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity, Image, View, Text, Dimensions, Alert } from 'react-native';
+import { StyleSheet, TouchableOpacity, Image, View, Dimensions, Alert } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Product } from '../../domain/entities/product.entity';
 import { colors } from '../../../../config/colors';
 import { formatListingPrice, openWhatsApp } from '../../../../core/utils/monetization';
 import { analytics } from '../../../../services/analytics.service';
 import { useMarketplaceStore } from '../store/marketplace.store';
+import { Text } from '../../../../components/ui/Text';
+import { cardSummary } from '../../../../core/utils/a11y';
 
 interface MarketplaceCardProps {
   product: Product;
@@ -66,6 +68,7 @@ export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
     <TouchableOpacity
       style={[styles.card, product.isFeatured && styles.cardFeatured]}
       onPress={handlePress}
+      accessible={false}
       activeOpacity={0.8}>
       {/* Product Image */}
       <View style={styles.imageContainer}>
@@ -86,7 +89,7 @@ export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
           onPress={handleToggleSave}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityRole="button"
-          accessibilityLabel={isSaved ? 'Quitar de guardados' : 'Guardar'}>
+          accessibilityLabel={`${isSaved ? 'Quitar de guardados' : 'Guardar'}: ${product.title}`}>
           <MaterialCommunityIcons
             name={isSaved ? 'bookmark' : 'bookmark-outline'}
             size={18}
@@ -103,12 +106,14 @@ export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
 
       {/* Product Info */}
       <View style={styles.productInfo}>
-        <Text style={styles.productName} numberOfLines={1}>
-          {product.title}
-        </Text>
-
-        {/* Price */}
-        <Text style={styles.priceText}>{formatPrice(product.price, product.category)}</Text>
+        <View
+          style={styles.summary}
+          {...cardSummary(`${product.title}, ${formatPrice(product.price, product.category)}, ${getCategoryLabel(product.category)}`, handlePress)}>
+          <Text style={styles.productName} numberOfLines={1}>
+            {product.title}
+          </Text>
+          <Text style={styles.priceText}>{formatPrice(product.price, product.category)}</Text>
+        </View>
 
         {/* Profile Picture and Contact Button */}
         <View style={styles.footer}>
@@ -123,6 +128,9 @@ export const MarketplaceCard = ({ product, onPress }: MarketplaceCardProps) => {
           </View>
           <TouchableOpacity
             style={styles.contactButton}
+            hitSlop={{ top: 6, bottom: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Contactar por ${product.title}`}
             onPress={(e) => {
               e.stopPropagation();
               handleContact();
@@ -215,17 +223,16 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 8,
   },
+  summary: { gap: 4 },
   productName: {
     fontSize: 14,
     fontWeight: '600',
     color: colors.primaryDark,
-    lineHeight: 18,
   },
   priceText: {
     fontSize: 16,
     fontWeight: '700',
     color: colors.primary,
-    lineHeight: 20,
   },
   footer: {
     flexDirection: 'row',
@@ -255,13 +262,13 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     backgroundColor: colors.primary,
     borderRadius: 8,
-    paddingVertical: 6,
+    minHeight: 34,
     paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   contactButtonText: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.white,
   },

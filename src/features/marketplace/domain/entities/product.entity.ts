@@ -18,7 +18,11 @@ export interface Product {
   authorId: string;
   author?: ProductAuthor;
   contact?: string;
+  /** False only when an administrator took it down. */
   isActive: boolean;
+  soldAt: string | null;
+  /** After this date only its author sees it, until it is renewed. */
+  expiresAt: string | null;
   /** True only while the paid featured period is active. */
   isFeatured: boolean;
   featuredUntil?: string | null;

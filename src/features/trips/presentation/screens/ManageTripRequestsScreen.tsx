@@ -3,9 +3,9 @@ import {
   View,
   StyleSheet,
   ScrollView,
+  Share,
   SafeAreaView,
   TouchableOpacity,
-  Text,
   Image,
   ActivityIndicator,
 } from 'react-native';
@@ -21,6 +21,7 @@ import { ConfirmationModal } from '../../../../components/modals/ConfirmationMod
 import { SuccessModal } from '../../../../components/modals/SuccessModal';
 import { ErrorModal } from '../../../../components/modals/ErrorModal';
 import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { Text } from '../../../../components/ui/Text';
 
 type ManageTripRequestsScreenRouteProp = RouteProp<RideStackParamList, 'ManageTripRequests'>;
 type ManageTripRequestsScreenNavigationProp = NativeStackNavigationProp<
@@ -113,7 +114,7 @@ export const ManageTripRequestsScreen = () => {
 
   const pendingRequests = trip?.requests?.filter((req: TripRequest) => req.status === 'PENDING') || [];
   const confirmedPassengers = trip?.requests?.filter((req: TripRequest) => req.status === 'ACCEPTED') || [];
-  const availableSeats = trip ? trip.availableSeats - confirmedPassengers.length : 0;
+  const availableSeats = trip?.availableSeats ?? 0;
 
   if (loading) {
     return (
@@ -153,17 +154,15 @@ export const ManageTripRequestsScreen = () => {
               {pendingRequests.map((request: TripRequest) => (
                 <View key={request.id} style={styles.requestCard}>
                   <View style={styles.requestHeader}>
-                    <Image
-                      source={{
-                        uri:
-                          request.passenger.avatarUrl ||
-                          'https://via.placeholder.com/48',
-                      }}
-                      style={styles.avatar}
-                    />
+                    {request.passenger.avatarUrl ? (
+                      <Image source={{ uri: request.passenger.avatarUrl }} style={styles.avatar} />
+                    ) : (
+                      <View style={[styles.avatar, styles.avatarEmpty]}>
+                        <MaterialCommunityIcons name="account" size={26} color={colors.primary} />
+                      </View>
+                    )}
                     <View style={styles.requestInfo}>
                       <Text style={styles.passengerName}>{request.passenger.name}</Text>
-                      <Text style={styles.passengerUniversity}>Universidad de Ejemplo</Text>
                       <Text style={styles.passengerCareer}>
                         {request.passenger.career || 'Carrera no especificada'}
                       </Text>
@@ -209,12 +208,17 @@ export const ManageTripRequestsScreen = () => {
             <TouchableOpacity
               style={styles.shareButton}
               onPress={() => {
-                // TODO: Implementar compartir viaje
-                console.log('Compartir viaje');
+                if (!trip) {return;}
+                const when = new Date(trip.departureTime).toLocaleString('es-ES', {
+                  weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+                });
+                Share.share({
+                  message: `Comparto viaje: ${trip.origin} → ${trip.destination}\n${when}\nBúscalo en Viajes, en CamPlus.`,
+                }).catch(() => {});
               }}
               activeOpacity={0.8}>
               <MaterialCommunityIcons name="share" size={18} color={colors.white} />
-              <Text style={styles.shareButtonText}>Compartir Viaje</Text>
+              <Text style={styles.shareButtonText}>Compartir viaje</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -223,7 +227,7 @@ export const ManageTripRequestsScreen = () => {
       {/* Modals */}
       <ConfirmationModal
         visible={showRejectModal}
-        title="Rechazar Solicitud"
+        title="Rechazar solicitud"
         message="¿Estás seguro de que deseas rechazar esta solicitud? Esta acción no se puede deshacer."
         confirmText="Rechazar"
         cancelText="Cancelar"
@@ -328,6 +332,7 @@ const styles = StyleSheet.create({
     gap: 16,
     marginBottom: 16,
   },
+  avatarEmpty: { backgroundColor: `${colors.primary}15`, alignItems: 'center', justifyContent: 'center' },
   avatar: {
     width: 48,
     height: 48,
@@ -352,7 +357,7 @@ const styles = StyleSheet.create({
   passengerCareer: {
     fontSize: 14,
     fontWeight: '400',
-    color: '#999',
+    color: colors.textMuted,
   },
   requestActions: {
     flexDirection: 'row',

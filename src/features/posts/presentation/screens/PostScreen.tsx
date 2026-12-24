@@ -5,11 +5,9 @@ import {
   FlatList,
   RefreshControl,
   ActivityIndicator,
-  Text,
-  TouchableOpacity,
-  TextInput,
-
   ScrollView,
+  BackHandler,
+  TouchableOpacity,
 } from 'react-native';
 // import LinearGradient from 'react-native-linear-gradient';
 import { Appbar, Chip } from 'react-native-paper';
@@ -25,40 +23,60 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { globalStyles } from '../../../../config/globalStyles';
 import { colors } from '../../../../config/colors';
-import { ScreenHeader } from '../../../../components/ScreenHeader';
+import { LoadError } from '../../../../components/LoadError';
+import { ScreenHeader, HeaderButton } from '../../../../components/ScreenHeader';
+import { SegmentedControl } from '../../../../components/SegmentedControl';
+import { JobsBoard } from '../../../jobs/presentation/components/JobsBoard';
+import { MAX_SCALE_CONTROL, Text, TextInput } from '../../../../components/ui/Text';
+import { Chip as FilterChip } from '../../../../components/ui/Chip';
+import { EmptyState } from '../../../../components/ui/EmptyState';
 
 type PostScreenNavigationProp = NativeStackNavigationProp<PostStackParamList, 'Feed'>;
 
-// Category mapping for filtering
-const categoryMapping: { [key: string]: ProductCategory | undefined } = {
-  'Todo': undefined,
-  'Libros': 'BOOKS',
-  'Uniformes': 'UNIFORMS',
-  'Tecnología': 'TECHNOLOGY',
-  'Hogar': 'HOME',
-  'Arriendos': 'HOUSING',
-  'Servicios': 'SERVICES',
-  'Otros': 'OTHER',
-};
+/**
+ * The Mercado tab has three sections and one personal list:
+ * - "Productos": things for sale, filtered by category chips (housing left out).
+ * - "Arriendos": housing only, priced per month; no chips.
+ * - "Empleos": job and internship offers (JobsBoard).
+ * - "Guardados": saved products, opened from the bookmark in the header.
+ */
+type MarketSection = 'products' | 'housing' | 'jobs';
 
-const SAVED_LABEL = 'Guardados';
+const SECTIONS: { key: MarketSection; label: string; icon: string }[] = [
+  { key: 'products', label: 'Productos', icon: 'shopping-outline' },
+  { key: 'housing', label: 'Arriendos', icon: 'home-city-outline' },
+  { key: 'jobs', label: 'Empleos', icon: 'briefcase-outline' },
+];
+
+const ALL_CATEGORIES = 'Todo';
+
+// Chips of the products section. Housing has its own section.
+const PRODUCT_CATEGORIES: { label: string; value?: ProductCategory }[] = [
+  { label: ALL_CATEGORIES },
+  { label: 'Libros', value: 'BOOKS' },
+  { label: 'Tecnología', value: 'TECHNOLOGY' },
+  { label: 'Uniformes', value: 'UNIFORMS' },
+  { label: 'Hogar', value: 'HOME' },
+  { label: 'Servicios', value: 'SERVICES' },
+  { label: 'Otros', value: 'OTHER' },
+];
 
 export const PostScreen = () => {
   const insets = useSafeAreaInsets();
   const [selectedType, setSelectedType] = useState<PostType>('MARKETPLACE');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('Todo');
+  const [section, setSection] = useState<MarketSection>('products');
+  const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORIES);
+  const [showingSaved, setShowingSaved] = useState(false);
   const navigation = useNavigation<PostScreenNavigationProp>();
 
   const { user } = useAuthStore();
   const { posts, isLoading: postsLoading, fetchPosts } = usePostStore();
-  const { products, isLoading: productsLoading, fetchProducts } = useMarketplaceStore();
+  const { products, isLoading: productsLoading, fetchProducts, productsError, favoritesError } = useMarketplaceStore();
   const favoriteProducts = useMarketplaceStore(s => s.favoriteProducts);
   const isLoadingFavorites = useMarketplaceStore(s => s.isLoadingFavorites);
   const { fetchFavoriteIds, fetchFavoriteProducts } = useMarketplaceStore.getState();
 
-  // "Guardados" isn't a product category: it lists what the user saved.
-  const showingSaved = selectedCategory === SAVED_LABEL;
   const loading = postsLoading || (showingSaved ? isLoadingFavorites : productsLoading);
 
   // Saved products are few, so the search box filters them on the phone.
@@ -69,55 +87,72 @@ export const PostScreen = () => {
       })
     : products;
 
+  const loadProducts = () => {
+    if (showingSaved) {
+      fetchFavoriteProducts();
+      return;
+    }
+    if (section === 'jobs') {return;} // JobsBoard loads its own list
+    const search = searchQuery.trim() || undefined;
+    if (section === 'housing') {
+      fetchProducts({ category: 'HOUSING', search });
+    } else {
+      const category = PRODUCT_CATEGORIES.find(c => c.label === selectedCategory)?.value;
+      fetchProducts(category ? { category, search } : { excludeCategory: 'HOUSING', search });
+    }
+  };
+
   useEffect(() => {
     if (user) fetchFavoriteIds();
   }, [user]);
 
   useEffect(() => {
-    if (user) {
-      if (selectedType === 'MARKETPLACE') {
-        if (showingSaved) {
-          fetchFavoriteProducts();
-        } else {
-          fetchProducts({
-            category: categoryMapping[selectedCategory],
-            search: searchQuery || undefined,
-          });
-        }
-      } else {
-        fetchPosts(selectedType);
-      }
-    }
-  }, [selectedType, user, selectedCategory]);
+    if (!user) return;
+    if (selectedType === 'MARKETPLACE') loadProducts();
+    else fetchPosts(selectedType);
+  }, [selectedType, user, section, selectedCategory, showingSaved]);
 
-  // Debounced search
+  // Debounced search (saved products are filtered on the phone).
   useEffect(() => {
     if (selectedType === 'MARKETPLACE' && user && !showingSaved) {
-      const timer = setTimeout(() => {
-        fetchProducts({
-          category: categoryMapping[selectedCategory],
-          search: searchQuery || undefined,
-        });
-      }, 300);
+      const timer = setTimeout(loadProducts, 300);
       return () => clearTimeout(timer);
     }
   }, [searchQuery]);
 
+  // Android back closes "Guardados" instead of leaving the tab.
+  useEffect(() => {
+    if (!showingSaved) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeSaved();
+      return true;
+    });
+    return () => sub.remove();
+  }, [showingSaved]);
+
   const handleRefresh = () => {
-    if (selectedType === 'MARKETPLACE' && showingSaved) {
-      fetchFavoriteProducts();
-    } else if (selectedType === 'MARKETPLACE') {
-      fetchProducts({
-        category: categoryMapping[selectedCategory],
-        search: searchQuery || undefined,
-      });
-    } else {
-      fetchPosts(selectedType);
-    }
+    if (selectedType === 'MARKETPLACE') loadProducts();
+    else fetchPosts(selectedType);
+  };
+
+  const changeSection = (next: MarketSection) => {
+    if (next === section) return;
+    setSection(next);
+    setSelectedCategory(ALL_CATEGORIES);
+  };
+
+  const openSaved = () => {
+    setSearchQuery('');
+    setShowingSaved(true);
+  };
+
+  const closeSaved = () => {
+    setSearchQuery('');
+    setShowingSaved(false);
   };
 
   const handleCreatePost = () => {
-    navigation.navigate('CreatePost');
+    navigation.navigate('CreatePost', section === 'housing' ? { category: 'HOUSING' } : undefined);
   };
 
   const renderPostItem = ({ item }: { item: any }) => {
@@ -138,18 +173,24 @@ export const PostScreen = () => {
       );
     }
 
+    const loadFailed = showingSaved ? !!favoritesError && favoriteProducts.length === 0 : !!productsError;
+    if (loadFailed && visibleProducts.length === 0) {
+      return <LoadError what={showingSaved ? 'tus guardados' : section === 'housing' ? 'los arriendos' : 'los productos'} onRetry={loadProducts} />;
+    }
+
     if (visibleProducts.length === 0) {
       return (
-        <View style={styles.emptyContainer}>
-          <MaterialCommunityIcons name={showingSaved ? 'bookmark-outline' : 'package-variant'} size={64} color="#ccc" />
-          <Text style={styles.emptyText}>
-            {showingSaved
-              ? searchQuery.trim()
-                ? 'Ningún guardado coincide con tu búsqueda'
-                : 'Aún no guardas productos.\nToca el marcador en un producto para guardarlo aquí.'
-              : 'No hay productos disponibles'}
-          </Text>
-        </View>
+        <EmptyState
+          icon={showingSaved ? 'bookmark-outline' : section === 'housing' ? 'home-city-outline' : 'package-variant'}
+          title={
+            searchQuery.trim()
+              ? showingSaved ? 'Ningún guardado coincide con tu búsqueda' : 'Nada coincide con tu búsqueda'
+              : showingSaved
+                ? 'Aún no guardas nada'
+                : section === 'housing' ? 'Todavía no hay arriendos publicados' : 'No hay productos disponibles'
+          }
+          text={showingSaved && !searchQuery.trim() ? 'Toca el marcador en un anuncio para guardarlo aquí.' : undefined}
+        />
       );
     }
 
@@ -215,85 +256,110 @@ export const PostScreen = () => {
     </View>
   );
 
-  const categories = [
-    { label: 'Todo', icon: 'view-grid' },
-    { label: SAVED_LABEL, icon: 'bookmark' },
-    { label: 'Arriendos', icon: 'home-city' },
-    { label: 'Libros', icon: 'book-open-variant' },
-    { label: 'Tecnología', icon: 'laptop' },
-    { label: 'Uniformes', icon: 'tshirt-crew' },
-    { label: 'Hogar', icon: 'sofa' },
-    { label: 'Servicios', icon: 'room-service-outline' },
-    { label: 'Otros', icon: 'dots-horizontal' },
-  ];
 
   if (selectedType === 'MARKETPLACE') {
+    const placeholder = showingSaved
+      ? 'Buscar en guardados...'
+      : section === 'housing'
+        ? 'Buscar arriendos...'
+        : 'Buscar productos...';
+
     return (
       <View style={styles.container}>
-        <ScreenHeader title="Marketplace" />
+        {showingSaved ? (
+          <ScreenHeader title="Guardados" onBack={closeSaved} />
+        ) : (
+          <ScreenHeader
+            title="Mercado"
+            left={
+              section !== 'jobs' ? (
+                <HeaderButton icon="bookmark-outline" onPress={openSaved} accessibilityLabel="Guardados" />
+              ) : null
+            }
+            right={
+              section !== 'jobs' ? (
+                <HeaderButton
+                  icon="plus"
+                  onPress={handleCreatePost}
+                  accessibilityLabel={section === 'housing' ? 'Publicar arriendo' : 'Publicar producto'}
+                />
+              ) : null
+            }
+          />
+        )}
+
+        {/* Sections: productos, arriendos, empleos */}
+        {!showingSaved && (
+          <SegmentedControl
+            style={styles.segments}
+            value={section}
+            onChange={changeSection}
+            segments={SECTIONS}
+          />
+        )}
+
+        {section === 'jobs' && !showingSaved ? (
+          <JobsBoard />
+        ) : (
+        <>
         <View style={styles.marketplaceHeader}>
           <View style={styles.searchContainer}>
             <View style={styles.searchInputContainer}>
               <MaterialCommunityIcons
                 name="magnify"
                 size={20}
-                color="#B6B6B6"
+                color={colors.textMuted}
                 style={styles.searchIcon}
               />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Buscar productos..."
-                placeholderTextColor="#B6B6B6"
+                placeholder={placeholder}
+                placeholderTextColor={colors.textMuted}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
               />
             </View>
+            {!showingSaved ? (
+              <TouchableOpacity
+                style={styles.mineButton}
+                onPress={() => navigation.navigate('MyListings')}
+                accessibilityRole="button"
+                accessibilityLabel="Mis publicaciones"
+                activeOpacity={0.8}>
+                <MaterialCommunityIcons name="tag-outline" size={18} color={colors.primary} />
+                <Text style={styles.mineText} maxFontSizeMultiplier={MAX_SCALE_CONTROL}>Mis anuncios</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
 
-        {/* Category Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.categoryChipsScrollView}
-          contentContainerStyle={styles.categoryChipsContainer}>
-          {categories.map((cat) => {
-            const isActive = selectedCategory === cat.label;
-            return (
-              <TouchableOpacity
+        {/* Category filters: products section only */}
+        {!showingSaved && section === 'products' && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.categoryChipsScrollView}
+            contentContainerStyle={styles.categoryChipsContainer}>
+            {PRODUCT_CATEGORIES.map(cat => (
+              <FilterChip
                 key={cat.label}
-                style={[
-                  styles.categoryChip,
-                  isActive && styles.categoryChipActive,
-                ]}
+                label={cat.label}
+                selected={selectedCategory === cat.label}
                 onPress={() => setSelectedCategory(cat.label)}
-                activeOpacity={0.8}>
-                <MaterialCommunityIcons
-                  name={cat.icon}
-                  size={20}
-                  color={isActive ? colors.white : colors.primary}
-                />
-                <Text
-                  style={[
-                    styles.categoryChipText,
-                    isActive && styles.categoryChipTextActive,
-                  ]}>
-                  {cat.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+              />
+            ))}
+          </ScrollView>
+        )}
+
+        {!showingSaved && section === 'housing' && (
+          <Text style={styles.sectionNote}>Cuartos y departamentos · precios por mes</Text>
+        )}
+
         {/* Grid Content */}
         {renderMarketplaceGrid()}
+        </>
+        )}
 
-        {/* Floating Action Button */}
-        <TouchableOpacity
-          style={[styles.fab, { bottom: insets.bottom + 74 }]}
-          onPress={handleCreatePost}
-          activeOpacity={0.8}>
-          <MaterialCommunityIcons name="plus" size={32} color={colors.white} />
-        </TouchableOpacity>
       </View>
     );
   }
@@ -360,6 +426,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     height: 48,
   },
+  mineButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 48,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.white,
+  },
+  mineText: { fontSize: 14, fontWeight: '700', color: colors.primary },
   searchIcon: {
     marginRight: 8,
   },
@@ -369,34 +445,24 @@ const styles = StyleSheet.create({
     color: '#131413',
     paddingVertical: 0,
   },
+  segments: {
+    marginHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  // Lighter than the sections above: these only filter inside a section.
   categoryChipsContainer: {
     paddingHorizontal: 20,
-    paddingVertical: 12,
-    gap: 10,
-    alignItems: 'center',
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingBottom: 12,
     gap: 8,
+    alignItems: 'center',
+  },
+  sectionNote: {
     paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    backgroundColor: colors.white,
-    elevation: 2,
-  },
-  categoryChipActive: {
-    backgroundColor: colors.primary,
-  },
-  categoryChipText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  categoryChipTextActive: {
-    color: '#fff',
+    paddingBottom: 12,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
   chipContainer: {
     flexDirection: 'row',
@@ -435,34 +501,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingTop: 50,
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 50,
-  },
-  emptyText: {
-    marginTop: 16,
-    paddingHorizontal: 32,
-    textAlign: 'center',
-    fontSize: 16,
-    color: colors.black,
-    fontWeight: '600',
-  },
-  fab: {
-    position: 'absolute',
-    right: 24,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.secondary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 8,
   },
 });
