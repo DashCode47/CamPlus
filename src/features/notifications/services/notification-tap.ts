@@ -13,7 +13,7 @@ const openRoute = (route?: NotificationRoute) => {
   else if (route === 'benefits' || route === 'establishments') {
     nav.navigate('Main', { screen: 'posts', params: { screen: 'BenefitsList', params: { segment: 'benefits' } } });
   }
-  else if (route === 'schedule') {nav.navigate('Main', { screen: 'home', params: { screen: 'Schedule' } });}
+  else if (route === 'schedule') {nav.navigate('Main', { screen: 'home', params: { screen: 'Schedule', initial: false } });}
 };
 
 const handleOpen = (data?: Record<string, unknown>) => {

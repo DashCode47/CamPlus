@@ -8,6 +8,7 @@ import { MarketplaceStack } from './MarketplaceStack';
 import { RideStack } from './RideStack';
 import { EventStack } from './EventStack';
 import { BenefitsNavigator } from './BenefitsNavigator';
+import { toTabRoot } from './tab-root';
 import { useNavbar } from '../contexts/NavbarContext';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -49,6 +50,9 @@ export const MainTabNavigator = () => {
                             <AnimatedNavigator
                                 currentRoute={currentRoute}
                                 onNavigate={(route) => {
+                                    // A tab always opens on its first screen, not on the last one left open.
+                                    const toRoot = toTabRoot(props.state, route);
+                                    if (toRoot) {props.navigation.dispatch(toRoot);}
                                     props.navigation.navigate(route);
                                 }}
                             />
