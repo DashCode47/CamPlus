@@ -185,6 +185,15 @@ export const ValleyHero: React.FC<Props> = ({
             <Text style={[styles.greeting, { color: ink }]} numberOfLines={1}>
               {dragged !== null ? `A las ${clock(shownHour)}` : `${greeting(realHour)}, ${name}`}
             </Text>
+            {/* Always here: the yellow button stops leading to the schedule once classes are over. */}
+            <TouchableOpacity
+              style={styles.schedule}
+              accessibilityRole="button"
+              accessibilityLabel="Mi horario"
+              onPress={onOpenSchedule}
+              hitSlop={{ top: 6, bottom: 6, left: 6 }}>
+              <MaterialCommunityIcons name="calendar-clock" size={24} color={valley.selva} />
+            </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mi perfil" onPress={onOpenProfile} hitSlop={6}>
               {avatarUrl ? (
                 <Image source={{ uri: avatarUrl }} style={styles.avatar} />
@@ -225,6 +234,15 @@ const styles = StyleSheet.create({
   text: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 22 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   greeting: { flex: 1, fontSize: 16, fontWeight: '600' },
+  schedule: {
+    width: 46,
+    height: 46,
+    borderRadius: 6,
+    borderTopLeftRadius: 23,
+    backgroundColor: valley.papel,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   avatar: { width: 46, height: 46, borderRadius: 23, borderBottomRightRadius: 6 },
   avatarEmpty: { backgroundColor: valley.papel, alignItems: 'center', justifyContent: 'center' },
   title: { fontWeight: '800', letterSpacing: -0.6, marginTop: 6 },
