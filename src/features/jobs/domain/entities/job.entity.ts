@@ -17,6 +17,8 @@ export interface JobPosting {
   /** Paid highlight: companies pay extra to appear first. */
   isFeatured: boolean;
   expiresAt?: string | null;
+  /** Website it was brought from. Its modality is unknown, so don't show it. */
+  sourceName?: string | null;
   createdAt: string;
 }
 

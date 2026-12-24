@@ -14,5 +14,6 @@ export interface JobPostingRow {
   is_featured: boolean | null;
   is_active: boolean;
   expires_at: string | null;
+  source_name?: string | null;
   created_at: string;
 }

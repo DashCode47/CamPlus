@@ -49,7 +49,12 @@ export const JobCard: React.FC<JobCardProps> = ({ job }) => {
   };
 
   const look = JOB_LOOKS[job.jobType] ?? JOB_LOOKS.FREELANCE;
-  const facts = [JOB_TYPE_LABELS[job.jobType], JOB_MODALITY_LABELS[job.modality].toLowerCase(), job.location].filter(Boolean).join(', ');
+  const facts = [
+    JOB_TYPE_LABELS[job.jobType],
+    job.sourceName ? null : JOB_MODALITY_LABELS[job.modality].toLowerCase(),
+    job.location,
+    job.sourceName ? `vía ${job.sourceName}` : null,
+  ].filter(Boolean).join(', ');
   const closing = remaining === null ? null : remaining === 0 ? 'Cierra hoy' : `Cierra en ${remaining} día${remaining === 1 ? '' : 's'}`;
 
   return (

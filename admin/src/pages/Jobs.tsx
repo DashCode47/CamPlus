@@ -42,20 +42,36 @@ type Job = {
   is_active: boolean;
   expires_at: string | null;
   created_at: string;
+  source_name: string | null;
+  source_url: string | null;
+  needs_review: boolean;
 };
 
+const in30Days = () => new Date(Date.now() + 30 * 86400000).toISOString();
+
 const live = (j: Job) => j.is_active && (!j.expires_at || new Date(j.expires_at).getTime() > Date.now());
+
+type View = 'REVIEW' | 'LIVE' | 'OFF';
+const viewOf = (j: Job): View => (j.needs_review ? 'REVIEW' : live(j) ? 'LIVE' : 'OFF');
 
 export default function Jobs() {
   const jobs = useLoader(async () =>
     unwrap(await supabase.from('job_postings').select('*').order('created_at', { ascending: false })) as Job[],
   );
-  const [view, setView] = useState<'LIVE' | 'OFF'>('LIVE');
+  const [view, setView] = useState<View>('LIVE');
   const [editing, setEditing] = useState<Partial<Job> | null>(null);
   const { run } = useAction();
   const confirm = useConfirm();
 
-  const rows = (jobs.data ?? []).filter((j) => (view === 'LIVE' ? live(j) : !live(j)));
+  const rows = (jobs.data ?? []).filter((j) => viewOf(j) === view);
+
+  const count = (v: View) => (jobs.data ? jobs.data.filter((j) => viewOf(j) === v).length : null);
+
+  // Without the company, approving opens the form to complete it.
+  const approve = (j: Job) =>
+    j.company.trim()
+      ? patch(j, { is_active: true, needs_review: false, expires_at: in30Days() }, 'APPROVE', 'Oferta publicada por 30 días.')
+      : setEditing({ ...j, is_active: true, expires_at: in30Days() });
 
   const patch = async (j: Job, p: Partial<Job>, action: string, ok: string) => {
     if (
@@ -90,8 +106,9 @@ export default function Jobs() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'LIVE', label: 'Publicadas', count: jobs.data ? jobs.data.filter(live).length : null },
-            { value: 'OFF', label: 'Vencidas o apagadas', count: jobs.data ? jobs.data.filter((j) => !live(j)).length : null },
+            { value: 'REVIEW', label: 'Por aprobar', count: count('REVIEW') },
+            { value: 'LIVE', label: 'Publicadas', count: count('LIVE') },
+            { value: 'OFF', label: 'Vencidas o apagadas', count: count('OFF') },
           ]}
         />
       </div>
@@ -113,22 +130,34 @@ export default function Jobs() {
                       <div className="flex items-center gap-2 font-medium">
                         {j.title} {j.is_featured && <Badge tone="gold">Destacada</Badge>}
                       </div>
-                      <div className="text-xs text-stone-500">{j.company}{j.location ? ` · ${j.location}` : ''}</div>
+                      <div className="text-xs text-stone-500">
+                        {j.company || <span className="text-amber-700">Falta la empresa</span>}
+                        {j.location ? ` · ${j.location}` : ''}
+                        {j.source_url && (
+                          <>
+                            {' · '}
+                            <a href={j.source_url} target="_blank" rel="noreferrer" className="underline">Abrir aviso en {j.source_name}</a>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </Td>
                 <Td className="whitespace-nowrap text-stone-600">
-                  {JOB_TYPES[j.job_type] ?? j.job_type} · {JOB_MODALITIES[j.modality] ?? j.modality}
+                  {JOB_TYPES[j.job_type] ?? j.job_type}{j.source_name ? '' : ` · ${JOB_MODALITIES[j.modality] ?? j.modality}`}
                 </Td>
                 <Td className="text-stone-600">{j.careers?.length ? j.careers.join(', ') : 'Todas'}</Td>
                 <Td className="whitespace-nowrap text-stone-600">{j.expires_at ? formatDate(j.expires_at, false) : 'Sin vencimiento'}</Td>
                 <Td>
                   <div className="flex justify-end gap-1">
+                    {view === 'REVIEW' && (
+                      <Button size="sm" variant="primary" onClick={() => approve(j)}>Aprobar</Button>
+                    )}
                     {view === 'OFF' && (
                       <Button
                         size="sm"
                         onClick={() =>
-                          patch(j, { is_active: true, expires_at: new Date(Date.now() + 30 * 86400000).toISOString() }, 'RENEW', 'Renovada por 30 días.')
+                          patch(j, { is_active: true, expires_at: in30Days() }, 'RENEW', 'Renovada por 30 días.')
                         }
                       >
                         Renovar 30 días
@@ -138,7 +167,7 @@ export default function Jobs() {
                       <Button size="sm" variant="ghost" onClick={() => patch(j, { is_active: false }, 'DISABLE', 'Oferta apagada.')}>Apagar</Button>
                     )}
                     <Button size="sm" variant="ghost" onClick={() => setEditing(j)}>Editar</Button>
-                    <Button size="sm" variant="ghost" className="text-red-600" onClick={() => remove(j)}>Borrar</Button>
+                    <Button size="sm" variant="ghost" className="text-red-600" onClick={() => remove(j)}>{view === 'REVIEW' ? 'Descartar' : 'Borrar'}</Button>
                   </div>
                 </Td>
               </tr>
@@ -187,6 +216,8 @@ function JobForm({ initial, onClose, onSaved }: { initial: Partial<Job>; onClose
       contact_email: f.contact_email.trim() || null,
       is_featured: f.is_featured,
       is_active: f.is_active,
+      // Published from the form: it was reviewed.
+      ...(f.is_active ? { needs_review: false } : {}),
       expires_at: f.expires_at ? new Date(`${f.expires_at}T23:59:59`).toISOString() : null,
     };
     if (!payload.title || !payload.company || !payload.description) throw new Error('Completa puesto, empresa y descripción.');

@@ -18,6 +18,7 @@ export class JobMapper {
       contactEmail: row.contact_email,
       isFeatured: !!row.is_featured,
       expiresAt: row.expires_at,
+      sourceName: row.source_name ?? null,
       createdAt: row.created_at,
     };
   }
