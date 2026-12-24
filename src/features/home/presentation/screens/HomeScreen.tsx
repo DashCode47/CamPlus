@@ -5,7 +5,6 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
-  Image,
   Linking,
 } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
@@ -30,13 +29,13 @@ import { useDigestScheduler } from '../../../notifications/presentation/hooks/us
 import { ValleyHero } from '../../valley/ValleyHero';
 import { INK_LIGHT, colorAt, hourOf, inkAt } from '../../valley/valley-scene';
 import { BenefitTicket } from '../components/BenefitTicket';
+import { SponsorWall } from '../components/SponsorWall';
 import { isSetupDone } from '../../../onboarding/utils/setup-storage';
 import { ConfessionsHighlight } from '../../../confessions/presentation/components/ConfessionsHighlight';
 import { Text } from '../../../../components/ui/Text';
 
 type NavigationProp = NativeStackNavigationProp<HomeStackParamList>;
 
-const BANNER_WIDTH = 220;
 const MAX_BENEFITS = 8;
 
 const SectionHeader: React.FC<{ title: string; action?: string; onAction?: () => void }> = ({ title, action, onAction }) => (
@@ -199,38 +198,7 @@ export const HomeScreen: React.FC = () => {
         />
 
         {/* 3. Destacados (patrocinados) */}
-        {banners.length > 0 && (
-          <View style={styles.block}>
-            <SectionHeader title="Destacados" />
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.hScroll}
-              snapToInterval={BANNER_WIDTH + 12}
-              decelerationRate="fast">
-              {banners.map(banner => (
-                <TouchableOpacity
-                  key={banner.id}
-                  style={styles.bannerCard}
-                  activeOpacity={0.9}
-                  onPress={() => handleBannerPress(banner)}>
-                  {banner.imageUrl ? (
-                    <Image source={{ uri: banner.imageUrl }} style={styles.fill} resizeMode="cover" />
-                  ) : (
-                    <View style={[styles.fill, styles.bannerPlaceholder]}>
-                      <MaterialCommunityIcons name="image" size={40} color="rgba(255,255,255,0.5)" />
-                    </View>
-                  )}
-                  {banner.sponsorName ? (
-                    <View style={styles.sponsorTag}>
-                      <Text style={styles.sponsorTagText} numberOfLines={1}>Patrocinado · {banner.sponsorName}</Text>
-                    </View>
-                  ) : null}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        )}
+        {banners.length > 0 ? <SponsorWall banners={banners} onPress={handleBannerPress} /> : null}
 
         {/* 4. Beneficios: un solo carrusel (antes: lista completa + chips) */}
         <View style={styles.block}>
@@ -280,7 +248,6 @@ const styles = StyleSheet.create({
   skyBehind: { position: 'absolute', top: 0, left: 0, right: 0, height: 420 },
   // One point of overlap hides the seam under the valley.
   sheet: { marginTop: -1, backgroundColor: valley.papel },
-  fill: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
 
   block: { marginBottom: 28 },
   sectionHeader: {
@@ -291,16 +258,6 @@ const styles = StyleSheet.create({
   sectionAction: { flexDirection: 'row', alignItems: 'center' },
   sectionActionText: { fontSize: 14, fontWeight: '600', color: colors.primary },
   hScroll: { paddingHorizontal: 22, gap: 12 },
-
-  bannerCard: {
-    width: BANNER_WIDTH, height: 270, borderRadius: 6, borderTopRightRadius: 48, overflow: 'hidden', backgroundColor: '#e8ece9',
-  },
-  bannerPlaceholder: { backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center' },
-  sponsorTag: {
-    position: 'absolute', top: 10, left: 10, right: 10, alignSelf: 'flex-start',
-    backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3,
-  },
-  sponsorTagText: { color: colors.white, fontSize: 11, fontWeight: '600' },
 
   emptyStateText: { paddingHorizontal: 22, fontSize: 15, color: colors.textSecondary },
 });

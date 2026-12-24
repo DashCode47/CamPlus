@@ -60,5 +60,6 @@ Versiones revisadas en npm el 24 de diciembre de 2026.
 - **Hechos también:** Mi horario y Mi perfil, con sus formularios, y los planes: detalle, crear, editar, Mis planes, participantes y comentarios. Cada plan es un cartel del color de su tipo.
 - **Crear y editar evento:** hecho (24 dic 2026). Se llena sobre su propio cartel, que es el mismo que saldrá en Comunidad.
 - **Crear y editar anuncio:** hecho (24 dic 2026). Se llena sobre su puesto, con el toldo del color de la categoría, o sobre su casa si es un arriendo.
+- **Destacados en Inicio:** hechos (24 dic 2026). Carteles pegados con cinta en un muro; el patrocinador va en una franja debajo y nunca tapa el arte.
 - **Secundarias:** hechas (24 dic 2026). Notificaciones con la fecha de cada aviso, Legales con índice, Eliminar cuenta con el sol que se pone al escribir la palabra, y Moderación con ventanas encendidas (visibles) y apagadas (ocultas).
 - **Siguiente:** probar todo en un Android de gama baja, en un iPhone real y con VoiceOver.
